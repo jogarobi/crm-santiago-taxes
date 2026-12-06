@@ -1084,6 +1084,13 @@ export type Database = {
             referencedColumns: ['id'];
           },
           {
+            foreignKeyName: 'Tasks_previousTaskId_fkey';
+            columns: ['previousTaskId'];
+            isOneToOne: true;
+            referencedRelation: 'Tasks';
+            referencedColumns: ['id'];
+          },
+          {
             foreignKeyName: 'tasks_staffid_fkey';
             columns: ['staffId'];
             isOneToOne: false;
@@ -1097,17 +1104,39 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      complete_recurring_task: {
-        Args: { p_expected_updated_at: string | null; p_next_due: string; p_task: number; p_update: Json };
+      case_template_tasks: {
+        Args: {
+          p_actor_staff: number | null;
+          p_actor_uid: string;
+          p_case: number;
+          p_stage: number | null;
+        };
         Returns: number;
       };
-      case_template_tasks: {
-        Args: { p_actor_staff: number | null; p_actor_uid: string; p_case: number; p_stage: number | null };
+      complete_recurring_task: {
+        Args: {
+          p_expected_updated_at: string | null;
+          p_next_due: string;
+          p_task: number;
+          p_update: Json;
+        };
         Returns: number;
       };
       move_case_stage: {
-        Args: { p_actor_staff: number | null; p_actor_uid: string; p_case: number; p_stage: number; p_update: Json };
-        Returns: { is_terminal: boolean; moved: boolean; stage_name: string; tasks_created: number; was_closed: boolean }[];
+        Args: {
+          p_actor_staff: number | null;
+          p_actor_uid: string;
+          p_case: number;
+          p_stage: number;
+          p_update: Json;
+        };
+        Returns: {
+          is_terminal: boolean;
+          moved: boolean;
+          stage_name: string;
+          tasks_created: number;
+          was_closed: boolean;
+        }[];
       };
       open_case: {
         Args: {
@@ -1120,11 +1149,10 @@ export type Database = {
           p_service: number;
           p_staff: number | null;
         };
-        Returns: { case_id: number; tasks_created: number }[];
-      };
-      update_case_stage_definition: {
-        Args: { p_actor_uid: string; p_service: number; p_stage: number; p_update: Json };
-        Returns: Database['public']['Tables']['ServiceStages']['Row'][];
+        Returns: {
+          case_id: number;
+          tasks_created: number;
+        }[];
       };
       search_crm: {
         Args: { max_results?: number; q: string };
@@ -1139,6 +1167,29 @@ export type Database = {
           phone: string;
           rank: number;
         }[];
+      };
+      update_case_stage_definition: {
+        Args: {
+          p_actor_uid: string;
+          p_service: number;
+          p_stage: number;
+          p_update: Json;
+        };
+        Returns: {
+          createdAt: string;
+          createdBy: string;
+          id: number;
+          isTerminal: boolean;
+          name: string;
+          position: number;
+          serviceId: number;
+        }[];
+        SetofOptions: {
+          from: '*';
+          to: 'ServiceStages';
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
       };
     };
     Enums: {

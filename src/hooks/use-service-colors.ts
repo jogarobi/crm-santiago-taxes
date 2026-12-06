@@ -4,7 +4,7 @@ import { serviceColor as fallbackColor } from '@/lib/service-colors';
 
 /**
  * Color for a service, by name (appointments and cases carry the service
- * name) or id. Uses the color set in Settings; falls back to a stable
+ * name) or id. Uses the color set on the Services page; falls back to a stable
  * name-based color while loading or for names not in the catalog.
  */
 export function useServiceColor() {

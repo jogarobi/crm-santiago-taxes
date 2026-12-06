@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { Loader2, ShieldCheckIcon } from 'lucide-react';
+import { ArrowRightIcon, Loader2, ShieldCheckIcon } from 'lucide-react';
 import {
   Table,
   TableBody,
@@ -13,7 +13,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { ServiceStagesEditor } from '@/components/settings/ServiceStagesEditor';
+import { Button } from '@/components/ui/button';
 import { GeneralSettings } from '@/components/settings/GeneralSettings';
 import type { Action, PermissionCheck, Resource, Role } from '@/lib/auth-utils';
 
@@ -134,7 +134,7 @@ export default function SettingsPage() {
 
   return (
     <div className='flex flex-col gap-6'>
-      <div className='flex items-center justify-between'>
+      <div className='flex flex-wrap items-center justify-between gap-3'>
         <h1 className='text-2xl font-semibold'>Settings</h1>
         <Link
           href='/settings/security'
@@ -144,7 +144,14 @@ export default function SettingsPage() {
         </Link>
       </div>
       <GeneralSettings />
-      <ServiceStagesEditor />
+      <section className='flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-background p-4 sm:p-6'>
+        <h2 className='text-lg font-semibold'>Services &amp; stages</h2>
+        <Button asChild variant='outline'>
+          <Link href='/services'>
+            Go to Services <ArrowRightIcon />
+          </Link>
+        </Button>
+      </section>
       <PermissionsTable />
     </div>
   );
