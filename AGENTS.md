@@ -167,3 +167,17 @@ Never commit `.env` or print secret values.
 - Default branch: `main`. GitHub Actions run Claude Code Review on PRs (`.github/workflows`).
 - Keep changes minimal and consistent with the surrounding code style (2-space indent, single
   quotes, named exports for hooks and utilities).
+
+## Agent skills
+
+### Issue tracker
+
+Issues are tracked in GitHub Issues for `jogarobi/crm-santiago-taxes` via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one root `GLOSSARY.md` plus `docs/adr/`. See `docs/agents/domain.md`.
