@@ -2,6 +2,7 @@
 
 import { differenceInCalendarDays, format } from 'date-fns';
 import { useCurrentUser } from '@/hooks/use-current-user';
+import { useMonthContext } from '@/hooks/use-dashboard';
 
 /** Next April 15 on or after today (federal filing deadline). */
 function nextTaxDay(now: Date): Date {
@@ -20,6 +21,7 @@ function greeting(hour: number): string {
 export function HomeGreeting() {
   const { data: me } = useCurrentUser();
   const now = new Date();
+  const { data: month } = useMonthContext(now);
   const days = differenceInCalendarDays(nextTaxDay(now), now);
   const firstName = me?.name?.split(/[\s@]/)[0];
 
@@ -41,6 +43,18 @@ export function HomeGreeting() {
         >
           {days === 0 ? 'Tax day is today' : `${days} days until April 15`}
         </span>
+        {month && (
+          <>
+            <span className='mx-1.5 text-neutral-300'>·</span>
+            {month.clients.total.toLocaleString()} clients
+            {month.clients.newInMonth > 0 && (
+              <span className='text-emerald-700'>
+                {' '}
+                (+{month.clients.newInMonth} this month)
+              </span>
+            )}
+          </>
+        )}
       </p>
     </div>
   );

@@ -5,11 +5,10 @@ import Link from 'next/link';
 import { addDays, format, isToday } from 'date-fns';
 import {
   CalendarDaysIcon,
-  CheckCircle2Icon,
+  FileTextIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   DollarSignIcon,
-  UserPlusIcon,
   UsersIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -20,17 +19,18 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useDayStats } from '@/hooks/use-dashboard';
+import { useDayStats, useMonthContext } from '@/hooks/use-dashboard';
 import { serviceColor } from '@/lib/service-colors';
+import { cn } from '@/lib/utils';
 import type { AgendaItem, DayStats, DayVisit } from '@/lib/types/dashboard';
 import {
   Card,
   IconBadge,
   Pill,
   ServiceDot,
+  money,
   type Tone,
 } from '@/components/home/ui';
-import { money } from '@/components/home/OverviewCards';
 
 type Row = {
   key: string;
@@ -107,29 +107,43 @@ function Stat({
   tone,
   label,
   value,
+  sub,
+  subTone,
   loading,
 }: {
   icon: React.ReactNode;
   tone: Tone;
   label: string;
   value: React.ReactNode;
+  sub?: React.ReactNode;
+  subTone?: 'warn' | 'muted';
   loading: boolean;
 }) {
   return (
-    <div className='flex items-center gap-3 rounded-xl bg-neutral-50 px-3.5 py-2.5'>
-      <IconBadge tone={tone} size='sm'>
-        {icon}
-      </IconBadge>
-      <div className='min-w-0'>
-        <p className='truncate text-xs text-neutral-500'>{label}</p>
-        {loading ? (
-          <Skeleton className='mt-1 h-5 w-10' />
-        ) : (
-          <p className='text-lg leading-tight font-semibold text-neutral-900'>
-            {value}
-          </p>
-        )}
+    <div className='flex flex-col gap-2 rounded-xl bg-neutral-50 px-4 py-3'>
+      <div className='flex items-center gap-2'>
+        <IconBadge tone={tone} size='sm'>
+          {icon}
+        </IconBadge>
+        <span className='truncate text-sm text-neutral-600'>{label}</span>
       </div>
+      {loading ? (
+        <Skeleton className='h-7 w-16' />
+      ) : (
+        <p className='text-2xl leading-none font-semibold tracking-tight text-neutral-900'>
+          {value}
+        </p>
+      )}
+      <p
+        className={cn(
+          'min-h-4 truncate text-xs',
+          subTone === 'warn'
+            ? 'font-medium text-amber-700'
+            : 'text-neutral-500',
+        )}
+      >
+        {loading ? '' : sub}
+      </p>
     </div>
   );
 }
@@ -172,6 +186,10 @@ export function DayOverview({
   const [pickerOpen, setPickerOpen] = useState(false);
   const rows = useMemo(() => (data ? buildRows(data) : []), [data]);
   const loading = isLoading || !data;
+  const { data: month } = useMonthContext(day);
+  const unconfirmed = (data?.agenda ?? []).filter(
+    (a) => a.status === 'PENDING',
+  ).length;
 
   return (
     <Card className='flex flex-col gap-4 p-6'>
@@ -237,46 +255,79 @@ export function DayOverview({
         </Link>
       </div>
 
-      <div className='grid grid-cols-2 gap-2.5 md:grid-cols-4'>
+      <div className='grid grid-cols-2 gap-2.5 lg:grid-cols-4'>
+        <Stat
+          loading={loading}
+          tone='blue'
+          icon={<CalendarDaysIcon size={14} />}
+          label='Appointments'
+          value={data?.agenda.length}
+          sub={
+            unconfirmed > 0
+              ? `${unconfirmed} unconfirmed`
+              : data?.agenda.length
+                ? 'All confirmed'
+                : 'None booked'
+          }
+          subTone={unconfirmed > 0 ? 'warn' : 'muted'}
+        />
         <Stat
           loading={loading}
           tone='purple'
           icon={<UsersIcon size={14} />}
           label='People served'
           value={data?.peopleServed}
-        />
-        <Stat
-          loading={loading}
-          tone='blue'
-          icon={<UserPlusIcon size={14} />}
-          label='New clients'
-          value={data?.newClients}
+          sub={
+            data &&
+            [
+              data.newClients > 0 && `${data.newClients} new`,
+              data.servicesFinished > 0 && `${data.servicesFinished} finished`,
+              month && `${month.servedInMonth} this month`,
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          }
         />
         <Stat
           loading={loading}
           tone='green'
-          icon={<CheckCircle2Icon size={14} />}
-          label='Services finished'
-          value={data?.servicesFinished}
-        />
-        <Stat
-          loading={loading}
-          tone='amber'
           icon={<DollarSignIcon size={14} />}
           label='Collected'
           value={
             !data?.canSeePayments ? (
-              <span className='text-sm font-normal text-neutral-400'>
+              <span className='text-base font-normal text-neutral-400'>
                 Hidden
               </span>
             ) : data.collected ? (
               money(data.collected.cents, data.collected.currency)
             ) : (
-              <span className='text-sm font-normal text-neutral-400'>
+              <span className='text-base font-normal text-neutral-400'>
                 Unavailable
               </span>
             )
           }
+          sub={
+            month?.collectedMonth &&
+            `${money(month.collectedMonth.collected.cents, month.collectedMonth.collected.currency)} ${format(day, 'MMMM')}${
+              month.collectedMonth.pending.cents > 0
+                ? ` · ${money(month.collectedMonth.pending.cents, month.collectedMonth.pending.currency)} pending`
+                : ''
+            }`
+          }
+        />
+        <Stat
+          loading={!month}
+          tone='amber'
+          icon={<FileTextIcon size={14} />}
+          label='Returns in progress'
+          value={month?.returns.inProgress}
+          sub={
+            month &&
+            (month.returns.waitingDocs > 0
+              ? `${month.returns.waitingDocs} waiting on documents`
+              : 'Open now')
+          }
+          subTone={month && month.returns.waitingDocs > 0 ? 'warn' : 'muted'}
         />
       </div>
 
