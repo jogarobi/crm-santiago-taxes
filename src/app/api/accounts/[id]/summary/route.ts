@@ -69,7 +69,7 @@ export async function GET(
         .maybeSingle(),
       supabaseAdmin
         .from('Tasks')
-        .select('staffId, Staff(firstName, lastName)')
+        .select('staffId, Staff!tasks_staffid_fkey(firstName, lastName)')
         .eq('clientId', accountId)
         .neq('status', 'done'),
       supabaseAdmin
