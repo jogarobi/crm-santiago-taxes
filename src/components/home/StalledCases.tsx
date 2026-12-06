@@ -29,10 +29,10 @@ export function StalledCases() {
       {isLoading ? (
         <Loader2 className='size-4 animate-spin text-purple' />
       ) : !cases || cases.length === 0 ? (
-        <p className='py-4 text-sm text-neutral-500'>Nothing stalled. 🎉</p>
+        <p className='py-4 text-sm text-neutral-500'>Nothing stalled.</p>
       ) : (
-        <div className='grid gap-2 md:grid-cols-2'>
-          {cases.slice(0, 8).map((c) => (
+        <div className='flex flex-col gap-2'>
+          {cases.slice(0, 4).map((c) => (
             <CaseCard
               key={c.id}
               c={c}
@@ -40,9 +40,9 @@ export function StalledCases() {
               onClick={() => setSelected(c.id)}
             />
           ))}
-          {cases.length > 8 && (
+          {cases.length > 4 && (
             <p className='text-xs text-neutral-500'>
-              and {cases.length - 8} more
+              and {cases.length - 4} more
             </p>
           )}
         </div>

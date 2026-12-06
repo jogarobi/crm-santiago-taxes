@@ -23,7 +23,7 @@ function Action({
   href?: string;
 }) {
   const className =
-    'flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-neutral-200 px-3 py-3.5 text-sm font-medium text-neutral-700 transition-all hover:-translate-y-px hover:border-purple/40 hover:shadow-sm';
+    'flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border border-neutral-200 px-3 py-2.5 text-sm font-medium text-neutral-700 transition-all hover:-translate-y-px hover:border-purple/40 hover:shadow-sm';
   const body = (
     <>
       <IconBadge tone={tone}>{icon}</IconBadge>
