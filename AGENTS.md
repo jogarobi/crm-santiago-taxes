@@ -160,6 +160,10 @@ Known permission issues:
 
 - Shared client: `import { square } from '@/app/api/clients'`. The environment is chosen by
   `SQUARE_ENVIRONMENT` (`production` or sandbox).
+- Payments and sales read Square live through `src/lib/server/sales.ts` (`listPayments` pages
+  through a whole date range, `loadOrderLines`, `resolveCustomers` matches `Clients.squareId`
+  first). Results are cached in memory for a few minutes per server instance (`ttl-cache.ts`).
+  Ranges are capped at 366 days. CSV exports need `report:export`.
 - Appointments are synced from Square (`/api/appointments/sync`, `/api/appointments/[id]/sync`)
   and via the webhook at `/api/webhooks/square`, which logs activities.
 
