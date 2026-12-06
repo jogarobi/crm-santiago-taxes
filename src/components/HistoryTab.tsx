@@ -165,19 +165,21 @@ function HistoryItem({
 export function HistoryTab({
   accountId,
   businessId,
+  caseId,
   onLogContact,
   onAddNote,
   onNoteClick,
 }: {
   accountId?: number;
   businessId?: number;
+  caseId?: number;
   onLogContact?: () => void;
   onAddNote?: () => void;
   onNoteClick?: (note: Note) => void;
 }) {
   const [category, setCategory] = useState<HistoryCategory | undefined>();
   const { data, isLoading, isError, fetchNextPage, hasNextPage, isFetchingNextPage } =
-    useHistory({ accountId, businessId, category });
+    useHistory({ accountId, businessId, caseId, category });
 
   const groups = useMemo(() => {
     const entries = data?.pages.flatMap((p) => p.entries) ?? [];

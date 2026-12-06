@@ -47,6 +47,7 @@ type LinkType = 'none' | 'client' | 'business';
 interface TasksListProps {
   accountId?: number;
   businessId?: number;
+  caseId?: number;
   dateFrom?: string;
   dateTo?: string;
 }
@@ -97,7 +98,7 @@ function getStatusLabel(status: TaskStatus): string {
   }
 }
 
-export function TasksList({ accountId, businessId, dateFrom, dateTo }: TasksListProps) {
+export function TasksList({ accountId, businessId, caseId, dateFrom, dateTo }: TasksListProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [limit, setLimit] = useState(10);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
@@ -117,6 +118,7 @@ export function TasksList({ accountId, businessId, dateFrom, dateTo }: TasksList
   const { data: tasksResponse, isLoading } = useTasks({
     accountId,
     businessId,
+    caseId,
     search: searchQuery || undefined,
     dateFrom,
     dateTo,

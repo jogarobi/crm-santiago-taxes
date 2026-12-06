@@ -18,6 +18,7 @@ import {
 import {
   Building2Icon,
   CalendarIcon,
+  BookOpenCheckIcon,
   CheckCheckIcon,
   ChevronUp,
   DollarSignIcon,
@@ -74,6 +75,11 @@ const items = [
     title: 'Tasks',
     url: '/tasks',
     icon: CheckCheckIcon,
+  },
+  {
+    title: 'Bookkeeping',
+    url: '/bookkeeping',
+    icon: BookOpenCheckIcon,
   },
 ];
 

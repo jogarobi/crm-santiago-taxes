@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import {
+  BriefcaseIcon,
   Building2Icon,
   CalendarIcon,
   CalendarPlusIcon,
@@ -137,6 +138,7 @@ export function ClientSummaryHeader({
   onLogCall,
   onAddNote,
   onNewTask,
+  onOpenCase,
   onBookAppointment,
   onEdit,
   onManageContacts,
@@ -150,6 +152,7 @@ export function ClientSummaryHeader({
   onLogCall: () => void;
   onAddNote: () => void;
   onNewTask: () => void;
+  onOpenCase: () => void;
   onBookAppointment: () => void;
   onEdit: () => void;
   onManageContacts: () => void;
@@ -328,6 +331,14 @@ export function ClientSummaryHeader({
             onClick={onNewTask}
           >
             <ListTodoIcon /> New task
+          </Button>
+          <Button
+            variant='outline'
+            size='sm'
+            className='cursor-pointer'
+            onClick={onOpenCase}
+          >
+            <BriefcaseIcon /> Open case
           </Button>
           <Button
             variant='outline'
