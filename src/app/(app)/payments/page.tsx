@@ -35,6 +35,7 @@ import { methodColor, statusPill } from '@/components/payments/shared';
 import { csvUrl, usePayments } from '@/hooks/use-payments';
 import { useCurrentUser } from '@/hooks/use-current-user';
 import { cn } from '@/lib/utils';
+import { MobileList, MobileListItem } from '@/components/ui/mobile-list';
 import type { PaymentSort } from '@/lib/types/payment';
 
 const ALL = 'all';
@@ -213,7 +214,7 @@ export default function PaymentsPage() {
                   setPageIndex(0);
                 }}
                 placeholder='Search customer, receipt # or card…'
-                className='h-9 w-full rounded-md border pr-3 pl-9 text-sm'
+                className='h-9 w-full rounded-md border border-input bg-transparent pr-3 pl-9 text-sm shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50'
               />
             </div>
             <Select value={status} onValueChange={update(setStatus)}>
@@ -290,84 +291,122 @@ export default function PaymentsPage() {
             {filtersActive ? 'match these filters' : 'in this period'}.
           </div>
         ) : (
-          <div className='overflow-x-auto'>
-            <table className='w-full text-sm'>
-              <thead className='border-y bg-neutral-50 text-left text-xs text-neutral-500'>
-                <tr>
-                  <th className='px-5 py-2.5 font-medium'>Date</th>
-                  <th className='px-5 py-2.5 font-medium'>Customer</th>
-                  <th className='px-5 py-2.5 font-medium'>Method</th>
-                  <th className='px-5 py-2.5 font-medium'>Status</th>
-                  <th className='px-5 py-2.5 text-right font-medium'>Amount</th>
-                  <th className='px-5 py-2.5 text-right font-medium'>Net</th>
-                </tr>
-              </thead>
-              <tbody className='divide-y divide-neutral-100'>
-                {data.data.map((p) => (
-                  <tr
-                    key={p.id}
-                    onClick={() => setOpenId(p.id)}
-                    className='cursor-pointer hover:bg-neutral-50/70'
-                  >
-                    <td className='px-5 py-3 whitespace-nowrap text-neutral-600'>
-                      {format(new Date(p.createdAt), 'MMM d, h:mm a')}
-                    </td>
-                    <td className='px-5 py-3'>
-                      {p.customer?.accountId ? (
-                        <Link
-                          href={`/clients/${p.customer.accountId}`}
-                          onClick={(e) => e.stopPropagation()}
-                          className='font-medium text-neutral-900 hover:text-purple'
-                        >
-                          {p.customer.name}
-                        </Link>
-                      ) : (
-                        <span
-                          className={cn(
-                            p.customer
-                              ? 'text-neutral-800'
-                              : 'text-neutral-400',
-                          )}
-                        >
-                          {p.customer?.name ?? 'No customer'}
-                        </span>
-                      )}
-                    </td>
-                    <td className='px-5 py-3 whitespace-nowrap text-neutral-700'>
-                      <span className='flex items-center gap-2'>
-                        <span
-                          className='size-2 rounded-full'
-                          style={{
-                            backgroundColor: methodColor(
-                              p.sourceType === 'CARD' ? 'Card' : p.methodLabel,
-                              data.facets.methods,
-                            ),
-                          }}
-                        />
-                        {p.methodLabel}
-                      </span>
-                    </td>
-                    <td className='px-5 py-3'>
-                      {statusPill(p.status, p.refundCents)}
-                    </td>
-                    <td className='px-5 py-3 text-right font-medium whitespace-nowrap tabular-nums'>
+          <>
+            <MobileList className='border-t'>
+              {data.data.map((p) => (
+                <MobileListItem
+                  key={p.id}
+                  onClick={() => setOpenId(p.id)}
+                  title={
+                    <span className={cn(!p.customer && 'text-neutral-400')}>
+                      {p.customer?.name ?? 'No customer'}
+                    </span>
+                  }
+                  aside={
+                    <span className='text-right font-medium tabular-nums'>
                       {money(p.grossCents, p.currency)}
                       {p.refundCents > 0 && (
                         <span className='block text-xs font-normal text-amber-700'>
                           −{money(p.refundCents, p.currency)} refunded
                         </span>
                       )}
-                    </td>
-                    <td className='px-5 py-3 text-right whitespace-nowrap text-neutral-600 tabular-nums'>
-                      {p.status === 'COMPLETED'
-                        ? money(p.netCents, p.currency)
-                        : '—'}
-                    </td>
+                      {p.status !== 'COMPLETED' && (
+                        <span className='mt-1 block'>
+                          {statusPill(p.status, p.refundCents)}
+                        </span>
+                      )}
+                    </span>
+                  }
+                  meta={[
+                    format(new Date(p.createdAt), 'MMM d, h:mm a'),
+                    p.methodLabel,
+                  ]}
+                />
+              ))}
+            </MobileList>
+            <div className='hidden overflow-x-auto md:block'>
+              <table className='w-full text-sm'>
+                <thead className='border-y bg-neutral-50 text-left text-xs text-neutral-500'>
+                  <tr>
+                    <th className='px-5 py-2.5 font-medium'>Date</th>
+                    <th className='px-5 py-2.5 font-medium'>Customer</th>
+                    <th className='px-5 py-2.5 font-medium'>Method</th>
+                    <th className='px-5 py-2.5 font-medium'>Status</th>
+                    <th className='px-5 py-2.5 text-right font-medium'>
+                      Amount
+                    </th>
+                    <th className='px-5 py-2.5 text-right font-medium'>Net</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className='divide-y divide-neutral-100'>
+                  {data.data.map((p) => (
+                    <tr
+                      key={p.id}
+                      onClick={() => setOpenId(p.id)}
+                      className='cursor-pointer hover:bg-neutral-50/70'
+                    >
+                      <td className='px-5 py-3 whitespace-nowrap text-neutral-600'>
+                        {format(new Date(p.createdAt), 'MMM d, h:mm a')}
+                      </td>
+                      <td className='px-5 py-3'>
+                        {p.customer?.accountId ? (
+                          <Link
+                            href={`/clients/${p.customer.accountId}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className='font-medium text-neutral-900 hover:text-purple'
+                          >
+                            {p.customer.name}
+                          </Link>
+                        ) : (
+                          <span
+                            className={cn(
+                              p.customer
+                                ? 'text-neutral-800'
+                                : 'text-neutral-400',
+                            )}
+                          >
+                            {p.customer?.name ?? 'No customer'}
+                          </span>
+                        )}
+                      </td>
+                      <td className='px-5 py-3 whitespace-nowrap text-neutral-700'>
+                        <span className='flex items-center gap-2'>
+                          <span
+                            className='size-2 rounded-full'
+                            style={{
+                              backgroundColor: methodColor(
+                                p.sourceType === 'CARD'
+                                  ? 'Card'
+                                  : p.methodLabel,
+                                data.facets.methods,
+                              ),
+                            }}
+                          />
+                          {p.methodLabel}
+                        </span>
+                      </td>
+                      <td className='px-5 py-3'>
+                        {statusPill(p.status, p.refundCents)}
+                      </td>
+                      <td className='px-5 py-3 text-right font-medium whitespace-nowrap tabular-nums'>
+                        {money(p.grossCents, p.currency)}
+                        {p.refundCents > 0 && (
+                          <span className='block text-xs font-normal text-amber-700'>
+                            −{money(p.refundCents, p.currency)} refunded
+                          </span>
+                        )}
+                      </td>
+                      <td className='px-5 py-3 text-right whitespace-nowrap text-neutral-600 tabular-nums'>
+                        {p.status === 'COMPLETED'
+                          ? money(p.netCents, p.currency)
+                          : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
 
         {data && data.meta.totalPages > 1 && (

@@ -13,6 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { MobileList, MobileListItem } from '@/components/ui/mobile-list';
 import { Button } from '@/components/ui/button';
 import {
   Loader2,
@@ -96,6 +97,35 @@ export default function ServicesPage() {
     );
   };
 
+  const serviceActions = (service: (typeof services)[number]) => (
+    <div className='flex items-center gap-2'>
+      {canUpdate && (
+        <>
+          <ServiceStagesEditor service={service} />
+          <Button
+            variant='ghost'
+            size='icon-sm'
+            onClick={() => handleEditClick(service)}
+            aria-label={`Edit ${service.name}`}
+          >
+            <Pencil />
+          </Button>
+        </>
+      )}
+      {canDelete && (
+        <Button
+          variant='ghost'
+          size='icon-sm'
+          onClick={() => handleDeleteClick(service)}
+          aria-label={`Delete ${service.name}`}
+          className='text-destructive hover:text-destructive'
+        >
+          <Trash2 />
+        </Button>
+      )}
+    </div>
+  );
+
   return (
     <div className='flex flex-col gap-6'>
       <div className='flex flex-wrap items-center justify-between gap-3'>
@@ -137,7 +167,7 @@ export default function ServicesPage() {
         </div>
       )}
 
-      {!isLoading && !error && (services.length === 0) && (
+      {!isLoading && !error && services.length === 0 && (
         <div className='bg-white border rounded-lg p-12 text-center'>
           <PackageIcon
             className='w-8 h-8 text-neutral-400 mx-auto mb-4'
@@ -162,65 +192,58 @@ export default function ServicesPage() {
 
       {!isLoading && !error && services.length > 0 && (
         <div className='bg-white border rounded-lg overflow-hidden'>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className='p-4'>Name</TableHead>
-                <TableHead className='p-4'>Status</TableHead>
-                <TableHead className='p-4'>Created</TableHead>
-                <TableHead className='p-4'>Created By</TableHead>
-                {showActions && <TableHead className='p-4'>Actions</TableHead>}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {services.map((service) => (
-                <TableRow key={service.id}>
-                  <TableCell className='font-medium p-4'>
-                    <ServiceBadge name={service.name} variant='dot' />
-                  </TableCell>
-                  <TableCell className='p-4'>
-                    {getStatusBadge(service.isActive)}
-                  </TableCell>
-                  <TableCell className='p-4'>
-                    {formatDate(service.createdAt)}
-                  </TableCell>
-                  <TableCell className='p-4'>
-                    <StaffName id={service.createdBy} />
-                  </TableCell>
+          <MobileList>
+            {services.map((service) => (
+              <MobileListItem
+                key={service.id}
+                title={<ServiceBadge name={service.name} variant='dot' />}
+                aside={getStatusBadge(service.isActive)}
+                meta={[
+                  `Added ${formatDate(service.createdAt)}`,
+                  <StaffName key='by' id={service.createdBy} />,
+                ]}
+                actions={showActions && serviceActions(service)}
+              />
+            ))}
+          </MobileList>
+          <div className='hidden md:block'>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className='px-4'>Name</TableHead>
+                  <TableHead className='px-4'>Status</TableHead>
+                  <TableHead className='px-4'>Created</TableHead>
+                  <TableHead className='px-4'>Created By</TableHead>
                   {showActions && (
-                    <TableCell className='p-4'>
-                      <div className='flex items-center gap-2'>
-                        {canUpdate && (
-                          <>
-                            <ServiceStagesEditor service={service} />
-                            <Button
-                              variant='ghost'
-                              size='icon-sm'
-                              onClick={() => handleEditClick(service)}
-                              aria-label={`Edit ${service.name}`}
-                            >
-                              <Pencil />
-                            </Button>
-                          </>
-                        )}
-                        {canDelete && (
-                          <Button
-                            variant='ghost'
-                            size='icon-sm'
-                            onClick={() => handleDeleteClick(service)}
-                            aria-label={`Delete ${service.name}`}
-                            className='text-destructive hover:text-destructive'
-                          >
-                            <Trash2 />
-                          </Button>
-                        )}
-                      </div>
-                    </TableCell>
+                    <TableHead className='px-4'>Actions</TableHead>
                   )}
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {services.map((service) => (
+                  <TableRow key={service.id}>
+                    <TableCell className='font-medium px-4 py-3'>
+                      <ServiceBadge name={service.name} variant='dot' />
+                    </TableCell>
+                    <TableCell className='px-4 py-3'>
+                      {getStatusBadge(service.isActive)}
+                    </TableCell>
+                    <TableCell className='px-4 py-3'>
+                      {formatDate(service.createdAt)}
+                    </TableCell>
+                    <TableCell className='px-4 py-3'>
+                      <StaffName id={service.createdBy} />
+                    </TableCell>
+                    {showActions && (
+                      <TableCell className='px-4 py-3'>
+                        {serviceActions(service)}
+                      </TableCell>
+                    )}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         </div>
       )}
 

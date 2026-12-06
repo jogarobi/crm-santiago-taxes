@@ -2,7 +2,15 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { addDays, format, isToday } from 'date-fns';
+import {
+  addDays,
+  addMonths,
+  addWeeks,
+  addYears,
+  format,
+  isSameMonth,
+  isToday,
+} from 'date-fns';
 import {
   CalendarDaysIcon,
   FileTextIcon,
@@ -19,7 +27,14 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useDayStats, useMonthContext } from '@/hooks/use-dashboard';
+import {
+  periodRange,
+  useDayStats,
+  useMonthContext,
+  usePeriodCollected,
+  type Period,
+} from '@/hooks/use-dashboard';
+import { Segmented } from '@/components/ui/segmented';
 import { useServiceColor } from '@/hooks/use-service-colors';
 import { StatusBadge } from '@/components/StatusBadge';
 import { cn } from '@/lib/utils';
@@ -167,9 +182,52 @@ function Chips({
   );
 }
 
+const PERIODS = [
+  { value: 'day', label: 'Day' },
+  { value: 'week', label: 'Week' },
+  { value: 'month', label: 'Month' },
+  { value: 'year', label: 'Year' },
+] as const;
+
+/** Longer periods list only the most recent rows. */
+const MAX_ROWS = 10;
+
+function shift(day: Date, period: Period, n: number) {
+  if (period === 'week') return addWeeks(day, n);
+  if (period === 'month') return addMonths(day, n);
+  if (period === 'year') return addYears(day, n);
+  return addDays(day, n);
+}
+
+/** Heading for the period, e.g. "Today Dec 6", "This week Dec 6 – 12". */
+function periodTitle(day: Date, period: Period, current: boolean) {
+  const { start, end } = periodRange(day, period);
+  switch (period) {
+    case 'week':
+      return {
+        main: current ? 'This week' : 'Week',
+        sub: `${format(start, 'MMM d')} – ${format(end, isSameMonth(start, end) ? 'd' : 'MMM d')}`,
+      };
+    case 'month':
+      return current
+        ? { main: 'This month', sub: format(day, 'MMMM') }
+        : { main: format(day, 'MMMM'), sub: format(day, 'yyyy') };
+    case 'year':
+      return current
+        ? { main: 'This year', sub: format(day, 'yyyy') }
+        : { main: format(day, 'yyyy'), sub: '' };
+    default:
+      return {
+        main: isToday(day) ? 'Today' : format(day, 'EEEE'),
+        sub: format(day, 'MMM d'),
+      };
+  }
+}
+
 /**
- * The day at a glance, with day navigation: numbers, the day's appointments
- * and visits in one list, and a service / team breakdown.
+ * A day, week, month or year at a glance, with navigation: numbers, the
+ * period's appointments and visits in one list, and a service / team
+ * breakdown.
  */
 export function DayOverview({
   day,
@@ -179,9 +237,26 @@ export function DayOverview({
   onDayChange: (d: Date) => void;
 }) {
   const colorFor = useServiceColor();
-  const { data, isLoading } = useDayStats(day);
+  const [period, setPeriod] = useState<Period>('day');
+  const { data, isLoading } = useDayStats(day, period);
+  const { data: paid, isLoading: paidLoading } = usePeriodCollected(
+    day,
+    period,
+  );
   const [pickerOpen, setPickerOpen] = useState(false);
   const rows = useMemo(() => (data ? buildRows(data) : []), [data]);
+  const { start, end } = periodRange(day, period);
+  const now = new Date();
+  const current = start <= now && now <= end;
+  const title = periodTitle(day, period, current);
+  const isDay = period === 'day';
+  // A day reads in time order; longer periods show the latest first.
+  const shown = isDay ? rows : [...rows].reverse().slice(0, MAX_ROWS);
+  const periodWord = isDay
+    ? isToday(day)
+      ? 'today'
+      : 'this day'
+    : `this ${period}`;
   const loading = isLoading || !data;
   const { data: month } = useMonthContext(day);
   const unconfirmed = (data?.agenda ?? []).filter(
@@ -195,8 +270,8 @@ export function DayOverview({
           <Button
             variant='ghost'
             size='icon'
-            aria-label='Previous day'
-            onClick={() => onDayChange(addDays(day, -1))}
+            aria-label={`Previous ${period}`}
+            onClick={() => onDayChange(shift(day, period, -1))}
           >
             <ChevronLeftIcon />
           </Button>
@@ -206,10 +281,12 @@ export function DayOverview({
                 type='button'
                 className='flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-lg font-semibold text-neutral-900 hover:bg-neutral-50'
               >
-                {isToday(day) ? 'Today' : format(day, 'EEEE')}
-                <span className='font-normal text-neutral-500'>
-                  {format(day, 'MMM d')}
-                </span>
+                {title.main}
+                {title.sub && (
+                  <span className='font-normal text-neutral-500'>
+                    {title.sub}
+                  </span>
+                )}
                 <CalendarDaysIcon className='size-4 text-neutral-400' />
               </button>
             </PopoverTrigger>
@@ -228,12 +305,12 @@ export function DayOverview({
           <Button
             variant='ghost'
             size='icon'
-            aria-label='Next day'
-            onClick={() => onDayChange(addDays(day, 1))}
+            aria-label={`Next ${period}`}
+            onClick={() => onDayChange(shift(day, period, 1))}
           >
             <ChevronRightIcon />
           </Button>
-          {!isToday(day) && (
+          {!current && (
             <Button
               variant='outline'
               size='sm'
@@ -244,12 +321,20 @@ export function DayOverview({
             </Button>
           )}
         </div>
-        <Link
-          href='/appointments'
-          className='text-sm text-purple hover:underline'
-        >
-          Calendar
-        </Link>
+        <div className='flex items-center gap-3'>
+          <Segmented
+            label='Period'
+            value={period}
+            onChange={setPeriod}
+            options={PERIODS}
+          />
+          <Link
+            href='/appointments'
+            className='text-sm text-purple hover:underline'
+          >
+            Calendar
+          </Link>
+        </div>
       </div>
 
       <div className='grid grid-cols-2 gap-2.5 lg:grid-cols-4'>
@@ -277,26 +362,26 @@ export function DayOverview({
           sub={
             data &&
             [
-              data.newClients > 0 && `${data.newClients} new`,
+              data.newClients > 0 && `${data.newClients.toLocaleString()} new`,
               data.servicesFinished > 0 && `${data.servicesFinished} finished`,
-              month && `${month.servedInMonth} this month`,
+              isDay && month && `${month.servedInMonth} this month`,
             ]
               .filter(Boolean)
               .join(' · ')
           }
         />
         <Stat
-          loading={loading}
+          loading={paidLoading || !paid}
           tone='green'
           icon={<DollarSignIcon size={14} />}
           label='Collected'
           value={
-            !data?.canSeePayments ? (
+            !paid?.canSeePayments ? (
               <span className='text-base font-normal text-neutral-400'>
                 Hidden
               </span>
-            ) : data.collected ? (
-              money(data.collected.cents, data.collected.currency)
+            ) : paid.collected ? (
+              money(paid.collected.cents, paid.collected.currency)
             ) : (
               <span className='text-base font-normal text-neutral-400'>
                 Unavailable
@@ -304,12 +389,15 @@ export function DayOverview({
             )
           }
           sub={
-            month?.collectedMonth &&
-            `${money(month.collectedMonth.collected.cents, month.collectedMonth.collected.currency)} ${format(day, 'MMMM')}${
-              month.collectedMonth.pending.cents > 0
-                ? ` · ${money(month.collectedMonth.pending.cents, month.collectedMonth.pending.currency)} pending`
-                : ''
-            }`
+            !isDay
+              ? paid?.collected &&
+                `${paid.collected.payments.toLocaleString()} payment${paid.collected.payments === 1 ? '' : 's'}`
+              : month?.collectedMonth &&
+                `${money(month.collectedMonth.collected.cents, month.collectedMonth.collected.currency)} ${format(day, 'MMMM')}${
+                  month.collectedMonth.pending.cents > 0
+                    ? ` · ${money(month.collectedMonth.pending.cents, month.collectedMonth.pending.currency)} pending`
+                    : ''
+                }`
           }
         />
         <Stat
@@ -336,14 +424,20 @@ export function DayOverview({
         </div>
       ) : rows.length === 0 ? (
         <p className='py-6 text-center text-sm text-neutral-500'>
-          No appointments or visits {isToday(day) ? 'today' : 'this day'}.
+          No appointments or visits {periodWord}.
         </p>
       ) : (
         <ul className='divide-y divide-neutral-100'>
-          {rows.map((r) => (
+          {!isDay && rows.length > MAX_ROWS && (
+            <li className='pb-2 text-xs text-neutral-500'>
+              The {MAX_ROWS} most recent of {rows.length.toLocaleString()}{' '}
+              appointments and visits {periodWord}
+            </li>
+          )}
+          {shown.map((r) => (
             <li key={r.key} className='flex items-center gap-4 py-3'>
               <span className='w-16 shrink-0 text-sm text-neutral-500 tabular-nums'>
-                {format(new Date(r.time), 'h:mm a')}
+                {format(new Date(r.time), isDay ? 'h:mm a' : 'MMM d')}
               </span>
               <span
                 className='h-9 w-1 shrink-0 rounded-full'

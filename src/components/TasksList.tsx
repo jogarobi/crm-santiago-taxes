@@ -7,6 +7,8 @@ import {
   ChevronRightIcon,
   Loader2,
   RepeatIcon,
+  Building2Icon,
+  UserIcon,
   SearchIcon,
 } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -15,6 +17,7 @@ import { ServiceBadge } from '@/components/ServiceBadge';
 import { useTasks, useUpdateTask } from '@/hooks/use-tasks';
 import { groupTasks, taskGroup } from '@/lib/tasks';
 import { cn } from '@/lib/utils';
+import { toTitleCase } from '@/lib/utils/string';
 import type { Task, TaskScope } from '@/lib/types/task';
 
 interface TasksListProps {
@@ -54,8 +57,9 @@ function TaskRow({
   const party = task.businessName ?? task.accountName;
 
   return (
-    <li className='group flex items-center gap-3 border-b px-2 py-2.5 last:border-b-0 hover:bg-neutral-50'>
+    <li className='group flex items-start gap-3 border-b border-neutral-100 px-4 py-3 last:border-b-0 hover:bg-neutral-50/80'>
       <Checkbox
+        className='mt-0.5'
         checked={done}
         disabled={update.isPending}
         aria-label={done ? 'Mark as not done' : 'Mark as done'}
@@ -69,48 +73,63 @@ function TaskRow({
       <button
         type='button'
         onClick={onOpen}
-        className='flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left'
+        className='flex min-w-0 flex-1 cursor-pointer items-start gap-4 text-left'
       >
-        <span
-          className={cn(
-            'min-w-0 flex-1 truncate text-[15px]',
-            done && 'text-neutral-400 line-through',
-          )}
-        >
-          {task.title}
-          {task.recurrence && (
-            <RepeatIcon size={12} className='ml-1.5 inline text-neutral-400' />
+        <span className='flex min-w-0 flex-1 flex-col gap-1'>
+          <span
+            className={cn(
+              'truncate text-[15px] leading-snug text-neutral-900',
+              done && 'text-neutral-400 line-through',
+            )}
+          >
+            {task.title}
+            {task.recurrence && (
+              <RepeatIcon
+                size={12}
+                className='ml-1.5 inline text-neutral-400'
+                aria-label='Repeats'
+              />
+            )}
+          </span>
+          {((showParty && (party || task.caseServiceName)) ||
+            (task.waitingOn && !done)) && (
+            <span className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-500'>
+              {showParty && party && (
+                <span className='flex min-w-0 items-center gap-1 text-purple'>
+                  {task.businessName ? (
+                    <Building2Icon size={12} className='shrink-0' />
+                  ) : (
+                    <UserIcon size={12} className='shrink-0' />
+                  )}
+                  <span className='max-w-56 truncate'>
+                    {task.businessName ?? toTitleCase(task.accountName)}
+                  </span>
+                </span>
+              )}
+              {showParty && task.caseServiceName && (
+                <ServiceBadge name={task.caseServiceName} />
+              )}
+              {task.waitingOn && !done && (
+                <span className='max-w-56 truncate rounded-full bg-amber-50 px-2 py-0.5 text-amber-800'>
+                  Waiting on {task.waitingOn}
+                </span>
+              )}
+            </span>
           )}
         </span>
-        {task.waitingOn && !done && (
-          <span className='hidden max-w-48 truncate rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800 md:inline'>
-            Waiting: {task.waitingOn}
-          </span>
-        )}
-        {showParty && task.caseServiceName && (
-          <ServiceBadge
-            name={task.caseServiceName}
-            className='hidden lg:inline-flex'
-          />
-        )}
-        {showParty && party && (
-          <span className='hidden max-w-40 truncate rounded-full border px-2 py-0.5 text-xs text-purple md:inline'>
-            {party}
-          </span>
-        )}
         <span
           title={task.assigneeName ?? undefined}
-          className='flex size-6 shrink-0 items-center justify-center rounded-full bg-purple/10 text-[10px] font-semibold text-purple'
+          className='flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-soft text-[11px] font-semibold text-brand'
         >
           {initials(task.assigneeName)}
         </span>
         <span
           className={cn(
-            'w-20 shrink-0 text-right text-xs',
+            'w-20 shrink-0 pt-1 text-right text-xs tabular-nums',
             overdue ? 'font-medium text-red-700' : 'text-neutral-500',
           )}
         >
-          {task.dueAt ? dueLabel(task.dueAt) : '—'}
+          {task.dueAt ? dueLabel(task.dueAt) : 'No date'}
         </span>
       </button>
     </li>
@@ -159,7 +178,7 @@ export function TasksList({
   const doneTasks = done?.tasks ?? [];
 
   return (
-    <div className='flex flex-col gap-4'>
+    <div className='flex flex-col gap-5'>
       <div className='relative'>
         <SearchIcon
           size={16}
@@ -170,7 +189,7 @@ export function TasksList({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder='Search tasks...'
-          className='w-full rounded-lg border py-2 pr-3 pl-9 text-sm'
+          className='h-9 w-full rounded-md border border-input bg-transparent pr-3 pl-9 text-sm shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50'
         />
       </div>
 
@@ -188,13 +207,16 @@ export function TasksList({
           <section key={g.key}>
             <h4
               className={cn(
-                'mb-1 px-2 text-xs font-semibold tracking-wide uppercase',
-                g.key === 'overdue' ? 'text-red-700' : 'text-neutral-500',
+                'mb-2 flex items-center gap-2 px-1 text-sm font-semibold',
+                g.key === 'overdue' ? 'text-red-700' : 'text-neutral-900',
               )}
             >
-              {g.label} <span className='font-normal'>({g.tasks.length})</span>
+              {g.label}
+              <span className='rounded-full bg-neutral-100 px-1.5 text-xs font-medium text-neutral-600 tabular-nums'>
+                {g.tasks.length}
+              </span>
             </h4>
-            <ul className='rounded-lg border bg-white'>
+            <ul className='overflow-hidden rounded-xl border bg-white'>
               {g.tasks.map((t) => (
                 <TaskRow
                   key={t.id}
@@ -212,7 +234,7 @@ export function TasksList({
         <button
           type='button'
           onClick={() => setShowDone((v) => !v)}
-          className='flex cursor-pointer items-center gap-1 px-2 text-xs font-semibold tracking-wide text-neutral-500 uppercase'
+          className='flex cursor-pointer items-center gap-1 px-1 text-sm font-medium text-neutral-500 hover:text-neutral-900'
         >
           {showDone ? (
             <ChevronDownIcon size={14} />
@@ -229,7 +251,7 @@ export function TasksList({
               Nothing done yet.
             </p>
           ) : (
-            <ul className='mt-1 rounded-lg border bg-white'>
+            <ul className='mt-2 overflow-hidden rounded-xl border bg-white'>
               {doneTasks.map((t) => (
                 <TaskRow
                   key={t.id}

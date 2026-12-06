@@ -11,6 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { MobileList, MobileListItem } from '@/components/ui/mobile-list';
 import { Button } from '@/components/ui/button';
 import {
   Loader2,
@@ -117,6 +118,64 @@ export default function StaffPage() {
     refetch();
   };
 
+  const staffActions = (member: (typeof staffMembers)[number]) => (
+    <div className='flex gap-2'>
+      <Button
+        variant='outline'
+        size='sm'
+        onClick={(e) => {
+          e.stopPropagation();
+          handleEditClick(member);
+        }}
+        className='h-8'
+      >
+        <Pencil className='w-4 h-4 mr-1' />
+        Edit
+      </Button>
+      {isOwner && member.userId && (
+        <Button
+          variant='outline'
+          size='sm'
+          className='h-8'
+          title='Remove their authenticator; they set up a new one at next sign-in'
+          onClick={async (e) => {
+            e.stopPropagation();
+            if (
+              !confirm(
+                `Reset two-step login for ${member.firstName} ${member.lastName}? They'll set up a new authenticator at their next sign-in.`,
+              )
+            )
+              return;
+            const res = await fetch(`/api/staff/${member.id}/reset-2fa`, {
+              method: 'POST',
+            });
+            const body = await res.json().catch(() => ({}));
+            alert(
+              res.ok
+                ? 'Two-step login reset.'
+                : body.message || body.error || 'Reset failed.',
+            );
+          }}
+        >
+          <ShieldOffIcon className='mr-1 h-4 w-4' />
+          Reset 2FA
+        </Button>
+      )}
+      <Button
+        variant='outline'
+        size='sm'
+        onClick={(e) => {
+          e.stopPropagation();
+          handleDeleteClick(member);
+        }}
+        className='h-8 text-red-600 hover:text-red-700 hover:bg-red-50'
+      >
+        <Trash2 className='w-4 h-4 mr-1' />
+        Delete
+      </Button>
+    </div>
+  );
+
   const getStatusBadge = (status: string) => {
     const statusLower = status.toLowerCase();
     if (statusLower === 'active') {
@@ -196,125 +255,87 @@ export default function StaffPage() {
 
       {!isLoading && !error && staffMembers && staffMembers.length > 0 && (
         <div className='bg-white border rounded-lg overflow-hidden'>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className='p-4'>Name</TableHead>
-                <TableHead className='p-4'>Role</TableHead>
-                <TableHead className='p-4'>Email</TableHead>
-                <TableHead className='p-4'>Status</TableHead>
-                <TableHead className='p-4'>Created</TableHead>
-                <TableHead className='hidden p-4 2xl:table-cell'>Created By</TableHead>
-                <TableHead className='p-4'>Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {staffMembers.map((member) => (
-                <TableRow key={member.id}>
-                  <TableCell className='font-medium p-4'>
-                    <div className='flex items-center gap-3'>
-                      <span>
-                        {member.firstName} {member.lastName}
-                      </span>
-                    </div>
-                  </TableCell>
-                  <TableCell className='p-4'>
-                    {member.role ? (
-                      <Badge
-                        variant='secondary'
-                        className={
-                          member.role === 'owner'
-                            ? 'bg-brand-soft text-brand'
-                            : member.role === 'admin'
-                              ? 'bg-blue-100 text-blue-800'
-                              : 'bg-gray-100 text-gray-800'
-                        }
-                      >
-                        {member.role.charAt(0).toUpperCase() +
-                          member.role.slice(1)}
-                      </Badge>
-                    ) : (
-                      <span className='text-neutral-400'>—</span>
-                    )}
-                  </TableCell>
-                  <TableCell className='p-4'>
-                    {member.email || (
-                      <span className='text-neutral-400'>—</span>
-                    )}
-                  </TableCell>
-                  <TableCell className='p-4'>
-                    {getStatusBadge(member.status)}
-                  </TableCell>
-                  <TableCell className='p-4'>
-                    {formatDate(member.createdAt)}
-                  </TableCell>
-                  <TableCell className='hidden p-4 text-neutral-600 2xl:table-cell'>
-                    <StaffName id={member.createdBy} />
-                  </TableCell>
-                  <TableCell className='p-4'>
-                    <div className='flex gap-2'>
-                      <Button
-                        variant='outline'
-                        size='sm'
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleEditClick(member);
-                        }}
-                        className='h-8'
-                      >
-                        <Pencil className='w-4 h-4 mr-1' />
-                        Edit
-                      </Button>
-                      {isOwner && member.userId && (
-                        <Button
-                          variant='outline'
-                          size='sm'
-                          className='h-8'
-                          title='Remove their authenticator; they set up a new one at next sign-in'
-                          onClick={async (e) => {
-                            e.stopPropagation();
-                            if (
-                              !confirm(
-                                `Reset two-step login for ${member.firstName} ${member.lastName}? They'll set up a new authenticator at their next sign-in.`,
-                              )
-                            )
-                              return;
-                            const res = await fetch(
-                              `/api/staff/${member.id}/reset-2fa`,
-                              {
-                                method: 'POST',
-                              },
-                            );
-                            const body = await res.json().catch(() => ({}));
-                            alert(
-                              res.ok
-                                ? 'Two-step login reset.'
-                                : body.message || body.error || 'Reset failed.',
-                            );
-                          }}
-                        >
-                          <ShieldOffIcon className='mr-1 h-4 w-4' />
-                          Reset 2FA
-                        </Button>
-                      )}
-                      <Button
-                        variant='outline'
-                        size='sm'
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteClick(member);
-                        }}
-                        className='h-8 text-red-600 hover:text-red-700 hover:bg-red-50'
-                      >
-                        <Trash2 className='w-4 h-4 mr-1' />
-                        Delete
-                      </Button>
-                    </div>
-                  </TableCell>
+          <MobileList>
+            {staffMembers.map((member) => (
+              <MobileListItem
+                key={member.id}
+                title={`${member.firstName} ${member.lastName}`}
+                aside={getStatusBadge(member.status)}
+                meta={[
+                  member.role &&
+                    member.role.charAt(0).toUpperCase() + member.role.slice(1),
+                  member.email,
+                ]}
+                actions={staffActions(member)}
+              />
+            ))}
+          </MobileList>
+          <div className='hidden md:block'>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className='px-4'>Name</TableHead>
+                  <TableHead className='px-4'>Role</TableHead>
+                  <TableHead className='px-4'>Email</TableHead>
+                  <TableHead className='px-4'>Status</TableHead>
+                  <TableHead className='px-4'>Created</TableHead>
+                  <TableHead className='hidden px-4 2xl:table-cell'>
+                    Created By
+                  </TableHead>
+                  <TableHead className='px-4'>Actions</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {staffMembers.map((member) => (
+                  <TableRow key={member.id}>
+                    <TableCell className='font-medium px-4 py-3'>
+                      <div className='flex items-center gap-3'>
+                        <span>
+                          {member.firstName} {member.lastName}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell className='px-4 py-3'>
+                      {member.role ? (
+                        <Badge
+                          variant='secondary'
+                          className={
+                            member.role === 'owner'
+                              ? 'bg-brand-soft text-brand'
+                              : member.role === 'admin'
+                                ? 'bg-blue-100 text-blue-800'
+                                : 'bg-gray-100 text-gray-800'
+                          }
+                        >
+                          {member.role.charAt(0).toUpperCase() +
+                            member.role.slice(1)}
+                        </Badge>
+                      ) : (
+                        <span className='text-neutral-400'>—</span>
+                      )}
+                    </TableCell>
+                    <TableCell className='px-4 py-3'>
+                      {member.email || (
+                        <span className='text-neutral-400'>—</span>
+                      )}
+                    </TableCell>
+                    <TableCell className='px-4 py-3'>
+                      {getStatusBadge(member.status)}
+                    </TableCell>
+                    <TableCell className='px-4 py-3'>
+                      {formatDate(member.createdAt)}
+                    </TableCell>
+                    <TableCell className='hidden px-4 py-3 text-neutral-600 2xl:table-cell'>
+                      <StaffName id={member.createdBy} />
+                    </TableCell>
+                    <TableCell className='px-4 py-3'>
+                      {staffActions(member)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
 
           <div className='flex items-center justify-between p-5 border-t'>
             <div className='flex items-center gap-4'>

@@ -18,7 +18,19 @@ import {
   UserIcon,
   XIcon,
   LinkIcon,
+  IdCardIcon,
+  MoreHorizontalIcon,
 } from 'lucide-react';
+import Link from 'next/link';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { EntityBadge, entityLabel } from '@/components/EntityBadge';
+import { toTitleCase } from '@/lib/utils/string';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import {
@@ -174,75 +186,58 @@ export default function BusinessDetailPage({ params }: Props) {
   }
 
   return (
-    <div className='flex flex-col gap-8 pt-3'>
-      <div className='flex items-center gap-8 bg-white border rounded-xl p-8'>
-        <div className='text-3xl font-semibold h-20 w-20 rounded-full bg-purple text-white flex items-center justify-center'>
-          <Building2Icon strokeWidth={1.4} size={36} />
+    <div className='flex flex-col gap-6 pt-3'>
+      <div className='flex flex-wrap items-start gap-4 rounded-2xl border border-neutral-200/80 bg-white p-6 shadow-xs'>
+        <div className='flex size-12 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand sm:size-16'>
+          <Building2Icon className='size-6 sm:size-7' strokeWidth={1.6} />
         </div>
 
-        <div className='flex flex-col gap-3'>
-          <h1 className='text-2xl font-semibold tracking-tight'>
+        <div className='flex min-w-0 flex-1 basis-56 flex-col gap-1.5'>
+          <h1 className='text-2xl font-semibold tracking-tight text-neutral-900'>
             {business.registeredName}
           </h1>
-
-          <div className='flex items-center gap-3'>
+          {business.establishedDate && (
+            <p className='flex items-center gap-1.5 text-sm text-neutral-500'>
+              Incorporated {fmtDate(business.establishedDate)}
+              <span aria-hidden='true'>·</span>
+              <ClockIcon size={13} />
+              Anniversary{' '}
+              {getTimeUntilAnniversary(business.establishedDate).toLowerCase()}
+            </p>
+          )}
+          <div className='mt-1 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm text-neutral-700'>
             {business.entity?.name && (
-              <div className='flex gap-2 items-center'>
-                <span className='text-sm font-medium bg-neutral-100 rounded-full px-3 py-1 capitalize'>
-                  {business.entity.name}
-                </span>
-              </div>
+              <EntityBadge name={business.entity.name} />
             )}
-
             {business.ein && (
-              <div className='flex gap-2 items-center'>
-                <span className='text-[16px]'>
-                  EIN: {formatEIN(business.ein)}
-                </span>
-              </div>
-            )}
-
-            {business.establishedDate && (
-              <div className='flex gap-2 items-center'>
-                <Building2Icon
-                  size={18}
-                  className='inline-block text-neutral-500'
-                />
-                <span className='text-[16px] text-neutral-600'>
-                  Incorporated {fmtDate(business.establishedDate)}
-                </span>
-              </div>
+              <span className='flex items-center gap-1.5 tabular-nums'>
+                <IdCardIcon size={14} className='text-neutral-400' />
+                EIN {formatEIN(business.ein)}
+              </span>
             )}
           </div>
-
-          <div className='flex items-center gap-4 flex-wrap'>
-            {business.establishedDate && (
-              <div className='flex gap-2 items-center'>
-                <ClockIcon size={16} className='inline-block' />
-                <span className='text-[15px]'>
-                  Anniversary:{' '}
-                  {getTimeUntilAnniversary(business.establishedDate)}
-                </span>
-              </div>
-            )}
-
+          <div className='mt-1 flex flex-wrap gap-2'>
             {linkedAccounts && linkedAccounts.length > 0
               ? linkedAccounts.map((link) => (
-                  <div key={link.id} className='flex items-center gap-1'>
-                    <button
-                      className='flex items-center gap-1.5 text-[15px] text-purple hover:underline'
-                      onClick={() => {
-                        window.location.href = `/clients/${link.account.id}`;
-                      }}
+                  <span
+                    key={link.id}
+                    className='flex max-w-full items-center gap-1.5 rounded-full bg-purple/5 py-0.5 pr-1 pl-2.5 text-sm text-purple ring-1 ring-purple/15'
+                  >
+                    <Link
+                      href={`/clients/${link.account.id}`}
+                      className='flex min-w-0 items-center gap-1.5 hover:underline'
                     >
-                      <UserIcon size={15} />
-                      <span>
-                        {link.account.firstName} {link.account.lastName}
+                      <UserIcon size={13} className='shrink-0' />
+                      <span className='truncate'>
+                        {toTitleCase(
+                          `${link.account.firstName} ${link.account.lastName}`,
+                        )}
                       </span>
-                    </button>
+                    </Link>
                     <button
                       disabled={removeBusinessAccount.isPending}
-                      className='text-neutral-300 hover:text-red-400 transition-colors ml-0.5 disabled:opacity-40'
+                      className='flex size-5 cursor-pointer items-center justify-center rounded-full text-purple/50 transition-colors hover:bg-purple/10 hover:text-red-600 disabled:opacity-40'
+                      aria-label={`Unlink ${link.account.firstName} ${link.account.lastName}`}
                       title='Unlink person'
                       onClick={() =>
                         removeBusinessAccount.mutate({
@@ -251,50 +246,61 @@ export default function BusinessDetailPage({ params }: Props) {
                         })
                       }
                     >
-                      <XIcon size={13} />
+                      <XIcon size={12} />
                     </button>
-                  </div>
+                  </span>
                 ))
               : business.account?.id && (
-                  <button
-                    className='flex items-center gap-1.5 text-[15px] text-purple hover:underline'
-                    onClick={() => {
-                      window.location.href = `/clients/${business.account!.id}`;
-                    }}
+                  <Link
+                    href={`/clients/${business.account.id}`}
+                    className='flex max-w-full items-center gap-1.5 rounded-full bg-purple/5 px-2.5 py-0.5 text-sm text-purple ring-1 ring-purple/15 hover:bg-purple/10'
                   >
-                    <UserIcon size={15} />
-                    <span>
-                      {business.account.firstName} {business.account.lastName}
+                    <UserIcon size={13} className='shrink-0' />
+                    <span className='truncate'>
+                      {toTitleCase(
+                        `${business.account.firstName} ${business.account.lastName}`,
+                      )}
                     </span>
-                  </button>
+                  </Link>
                 )}
           </div>
         </div>
 
-        <div className='ml-auto flex flex-col gap-3'>
-          <div
-            className='flex items-center gap-2 text-purple cursor-pointer'
-            onClick={() => setEditBusinessDialogOpen(true)}
+        <div className='flex shrink-0 items-center gap-2'>
+          <Button
+            className='cursor-pointer'
+            onClick={() => setOpenCaseDialogOpen(true)}
           >
-            <Edit2Icon size={15} strokeWidth={2.4} />
-            <span className='text-[15px] font-medium'>Edit</span>
-          </div>
-
-          <div
-            className='flex items-center gap-2 text-purple cursor-pointer'
-            onClick={() => setAddAccountDialogOpen(true)}
-          >
-            <LinkIcon size={15} strokeWidth={2.4} />
-            <span className='text-[15px] font-medium'>Link Person</span>
-          </div>
-
-          <div
-            className='text-red-700 flex items-center gap-2 cursor-pointer'
-            onClick={() => setDeleteBusinessDialogOpen(true)}
-          >
-            <TrashIcon size={15} strokeWidth={2.4} />
-            <span className='text-[15px] font-medium'>Delete</span>
-          </div>
+            <PlusIcon /> Open case
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant='outline' size='icon' aria-label='More actions'>
+                <MoreHorizontalIcon />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align='end'>
+              <DropdownMenuItem
+                className='cursor-pointer'
+                onClick={() => setEditBusinessDialogOpen(true)}
+              >
+                <Edit2Icon /> Edit business
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className='cursor-pointer'
+                onClick={() => setAddAccountDialogOpen(true)}
+              >
+                <LinkIcon /> Link person
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className='cursor-pointer text-red-700 focus:text-red-700'
+                onClick={() => setDeleteBusinessDialogOpen(true)}
+              >
+                <TrashIcon className='text-red-700' /> Delete business
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
@@ -502,8 +508,8 @@ export default function BusinessDetailPage({ params }: Props) {
                   <label className='text-sm text-neutral-500'>
                     Entity Type
                   </label>
-                  <p className='font-medium text-[15px] capitalize'>
-                    {business.entity.name}
+                  <p className='font-medium text-[15px]'>
+                    {entityLabel(business.entity.name)}
                   </p>
                 </div>
               )}

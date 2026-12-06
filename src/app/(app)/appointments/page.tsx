@@ -42,6 +42,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/StatusBadge';
+import { Segmented } from '@/components/ui/segmented';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -73,17 +75,15 @@ import { useCurrentUser } from '@/hooks/use-current-user';
 import { fmtDateTime } from '@/lib/dates';
 import { StaffName } from '@/components/StaffName';
 
+// Validated categorical palette (same as Reports), assigned in staff order.
 const STAFF_COLORS = [
   '#5b4bc4',
-  '#2563eb',
-  '#059669',
-  '#d97706',
-  '#db2777',
-  '#0891b2',
-  '#65a30d',
-  '#dc2626',
-  '#9333ea',
-  '#0d9488',
+  '#1f9d74',
+  '#e0663a',
+  '#3b8fe0',
+  '#d6487e',
+  '#a87b12',
+  '#0e9aa7',
 ];
 const UNASSIGNED_COLOR = '#6B7280';
 
@@ -595,7 +595,9 @@ export default function Appointments() {
           <div className='h-[calc(100vh-120px)] pt-2 flex flex-col gap-2'>
             <div className='flex flex-wrap items-center justify-between gap-3'>
               <div className='flex flex-wrap items-center gap-x-6 gap-y-1'>
-                <h1 className='text-2xl font-semibold tracking-tight'>Appointments</h1>
+                <h1 className='text-2xl font-semibold tracking-tight'>
+                  Appointments
+                </h1>
                 {legend}
               </div>
               {viewToggle}
@@ -624,7 +626,9 @@ export default function Appointments() {
         ) : (
           <div className='h-[calc(100vh-120px)] pt-2 flex flex-col gap-3'>
             <div className='flex items-center justify-between gap-3'>
-              <h1 className='text-2xl font-semibold tracking-tight'>Appointments</h1>
+              <h1 className='text-2xl font-semibold tracking-tight'>
+                Appointments
+              </h1>
               {viewToggle}
             </div>
             <div className='flex items-center justify-between gap-3 flex-wrap'>
@@ -655,19 +659,16 @@ export default function Appointments() {
                     <ChevronRight className='w-4 h-4' />
                   </Button>
                 </div>
-                <Select
+                <Segmented
+                  label='List range'
                   value={currentView}
-                  onValueChange={(v: CalendarView) => setCurrentView(v)}
-                >
-                  <SelectTrigger size='sm' className='w-[110px] bg-white'>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value='day'>Day</SelectItem>
-                    <SelectItem value='week'>Week</SelectItem>
-                    <SelectItem value='month'>Month</SelectItem>
-                  </SelectContent>
-                </Select>
+                  onChange={(v) => setCurrentView(v)}
+                  options={[
+                    { value: 'day', label: 'Day' },
+                    { value: 'week', label: 'Week' },
+                    { value: 'month', label: 'Month' },
+                  ]}
+                />
                 <span className='text-sm font-medium text-neutral-700'>
                   {rangeLabel}
                 </span>
@@ -687,87 +688,105 @@ export default function Appointments() {
                   <p className='text-sm'>No appointments in this period</p>
                 </div>
               ) : (
-                <div className='flex flex-col gap-5'>
-                  {listAppointments.map((appointment) => {
-                    const { date, time } = formatDateTime(
-                      appointment.startAt || '',
-                      appointment.endAt,
-                    );
-                    return (
-                      <div
-                        key={appointment.id}
-                        onClick={() => {
-                          setSelectedAppointment(appointment);
-                          setIsDialogOpen(true);
-                        }}
-                        className='block bg-white border rounded-lg p-4 hover:shadow-xs transition-shadow cursor-pointer'
-                        style={{
-                          borderLeftColor: getStaffColor(appointment.staffId),
-                          borderLeftWidth: 4,
-                        }}
-                      >
-                        <div className='flex items-start justify-between'>
-                          <div className='flex-1 min-w-0'>
-                            <div className='flex items-center gap-3 justify-between mb-2'>
-                              <div className='flex items-center gap-2 min-w-0'>
-                                <div className='font-semibold text-neutral-900 truncate'>
-                                  {appointment.service || 'Appointment'}
-                                </div>
-                                {!appointment.accountId && (
-                                  <AlertTriangleIcon className='w-4 h-4 text-amber-600 shrink-0' />
-                                )}
-                              </div>
-                              {appointment.status && (
-                                <Badge
-                                  variant='secondary'
-                                  className={clsx(
-                                    getStatusColor(appointment.status),
-                                    'text-[13px] font-medium shrink-0',
-                                  )}
-                                >
-                                  {capitalizeFirst(appointment.status)}
-                                </Badge>
-                              )}
-                            </div>
-
-                            <div className='mb-3 flex items-center gap-3 flex-wrap'>
-                              {appointment.accountName && (
-                                <span className='text-[15px] text-neutral-700'>
-                                  {appointment.accountName}
-                                </span>
-                              )}
-                              <span className='flex items-center gap-1.5 text-[15px] text-neutral-700'>
-                                <span
-                                  className='inline-block w-2.5 h-2.5 rounded-full'
-                                  style={{
-                                    backgroundColor: getStaffColor(
-                                      appointment.staffId,
-                                    ),
+                <div className='flex flex-col gap-6'>
+                  {(() => {
+                    // One section per day, in list order.
+                    const days: {
+                      key: string;
+                      items: typeof listAppointments;
+                    }[] = [];
+                    for (const a of listAppointments) {
+                      const key = (a.startAt || '').slice(0, 10)
+                        ? format(new Date(a.startAt || ''), 'yyyy-MM-dd')
+                        : 'none';
+                      const last = days[days.length - 1];
+                      if (last && last.key === key) last.items.push(a);
+                      else days.push({ key, items: [a] });
+                    }
+                    return days.map(({ key, items }) => (
+                      <section key={key} className='flex flex-col gap-2'>
+                        <h2 className='flex items-baseline gap-2 px-1 text-sm font-semibold text-neutral-900'>
+                          {formatDateTime(items[0].startAt || '').date}
+                          <span className='text-xs font-normal text-neutral-500'>
+                            {items.length} appointment
+                            {items.length === 1 ? '' : 's'}
+                          </span>
+                        </h2>
+                        <ul className='divide-y divide-neutral-100 overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-xs'>
+                          {items.map((appointment) => {
+                            const start = appointment.startAt
+                              ? new Date(appointment.startAt)
+                              : null;
+                            const end = appointment.endAt
+                              ? new Date(appointment.endAt)
+                              : null;
+                            return (
+                              <li key={appointment.id}>
+                                <button
+                                  type='button'
+                                  onClick={() => {
+                                    setSelectedAppointment(appointment);
+                                    setIsDialogOpen(true);
                                   }}
-                                />
-                                {staffNameById(appointment.staffId)}
-                              </span>
-                            </div>
-
-                            <div className='flex items-center justify-between'>
-                              <div className='flex items-center gap-2'>
-                                <CalendarIcon className='w-4 h-4 text-neutral-500' />
-                                <span className='text-sm font-medium text-neutral-500'>
-                                  {date}
-                                </span>
-                              </div>
-                              <div className='flex items-center gap-2'>
-                                <ClockIcon className='w-4 h-4 text-neutral-500' />
-                                <span className='text-sm text-neutral-600'>
-                                  {time}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
+                                  className='flex w-full cursor-pointer items-center gap-4 px-4 py-3 text-left transition-colors hover:bg-neutral-50/80 focus-visible:bg-neutral-50 focus-visible:outline-none'
+                                >
+                                  <div className='w-20 shrink-0 tabular-nums'>
+                                    <div className='text-sm font-semibold text-neutral-900'>
+                                      {start ? format(start, 'h:mm a') : '—'}
+                                    </div>
+                                    {end && (
+                                      <div className='text-xs text-neutral-500'>
+                                        {format(end, 'h:mm a')}
+                                      </div>
+                                    )}
+                                  </div>
+                                  <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+                                    <div className='flex min-w-0 items-center gap-2'>
+                                      <span className='truncate font-medium text-neutral-900'>
+                                        {appointment.accountName || 'No client'}
+                                      </span>
+                                      {!appointment.accountId && (
+                                        <span
+                                          className='flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800'
+                                          title='This booking is not linked to a client in the CRM'
+                                        >
+                                          <AlertTriangleIcon className='size-3' />
+                                          Not linked
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-neutral-500'>
+                                      <span className='truncate'>
+                                        {appointment.service || 'Appointment'}
+                                      </span>
+                                      <span className='flex items-center gap-1.5'>
+                                        <span
+                                          className='size-2 rounded-full'
+                                          style={{
+                                            backgroundColor: getStaffColor(
+                                              appointment.staffId,
+                                            ),
+                                          }}
+                                        />
+                                        {staffNameById(appointment.staffId)}
+                                      </span>
+                                    </div>
+                                  </div>
+                                  {appointment.status && (
+                                    <StatusBadge
+                                      kind='appointment'
+                                      status={appointment.status}
+                                      className='shrink-0'
+                                    />
+                                  )}
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </section>
+                    ));
+                  })()}
                 </div>
               )}
             </div>

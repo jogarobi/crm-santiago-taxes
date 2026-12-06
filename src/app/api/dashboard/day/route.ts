@@ -2,9 +2,16 @@ import { NextResponse } from 'next/server';
 import { apiRequirePermission, hasPermission } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { sumSquarePayments } from '@/lib/server/square-payments';
-import type { AgendaItem, DayStats, DayVisit } from '@/lib/types/dashboard';
+import { newClientsFrom } from '@/lib/server/new-clients';
+import type {
+  AgendaItem,
+  DayStats,
+  DayVisit,
+  PeriodCollected,
+} from '@/lib/types/dashboard';
 
-const MAX_RANGE_MS = 48 * 60 * 60 * 1000;
+/** Up to a year (the home card's Year view), with slack for DST and leap days. */
+const MAX_RANGE_MS = 367 * 24 * 60 * 60 * 1000;
 
 type Person = { firstName: string; lastName: string } | null;
 const fullName = (p: Person) =>
@@ -21,9 +28,11 @@ function countBy(values: (string | null)[]) {
 /**
  * GET /api/dashboard/day?from=<ISO>&to=<ISO>
  *
- * One day on the home screen: tiles, agenda, and who was seen (one row per
- * client, from history entries and appointments that day). The browser sends
- * its local day's start and end.
+ * One period on the home screen (a day, week, month or year): tiles, agenda,
+ * and who was seen (one row per client, from history entries and
+ * appointments in the period). The browser sends its local period's start
+ * and end; the range is capped at a year. `payments=0` skips the Square
+ * total, and `only=collected` returns just that total.
  */
 export async function GET(request: Request) {
   try {
@@ -44,10 +53,30 @@ export async function GET(request: Request) {
     const span = Date.parse(toIso) - Date.parse(fromIso);
     if (span <= 0 || span > MAX_RANGE_MS) {
       return NextResponse.json(
-        { error: 'Range must be one day' },
+        { error: 'Range must be at most a year' },
         { status: 400 },
       );
     }
+
+    // ?only=collected returns just the Square total. Paging a year of Square
+    // payments takes seconds, so the home card loads it separately.
+    if (searchParams.get('only') === 'collected') {
+      const canSeePayments = await hasPermission({ payment: ['read'] });
+      const payments = canSeePayments
+        ? await sumSquarePayments(fromIso, toIso)
+        : null;
+      return NextResponse.json<PeriodCollected>({
+        canSeePayments,
+        collected: payments
+          ? {
+              cents: payments.collected,
+              currency: payments.currency,
+              payments: payments.payments,
+            }
+          : null,
+      });
+    }
+    const withPayments = searchParams.get('payments') !== '0';
 
     const [acts, appts, closed, staff, created] = await Promise.all([
       supabaseAdmin
@@ -60,7 +89,7 @@ export async function GET(request: Request) {
         .neq('category', 'system')
         .not('clientId', 'is', null)
         .order('occurredAt', { ascending: true })
-        .limit(2000),
+        .limit(20000),
       supabaseAdmin
         .from('Appointments')
         .select(
@@ -69,21 +98,23 @@ export async function GET(request: Request) {
         .gte('startAt', fromIso)
         .lte('startAt', toIso)
         .not('status', 'ilike', 'CANCELLED%')
-        .order('startAt', { ascending: true }),
+        .order('startAt', { ascending: true })
+        .limit(10000),
       supabaseAdmin
         .from('Cases')
         .select('id', { count: 'exact', head: true })
         .gte('closedAt', fromIso)
         .lte('closedAt', toIso),
       supabaseAdmin.from('Staff').select('id, firstName, lastName'),
-      // Every client created that day, visit or not.
+      // Every client created in the period, visit or not (imports excluded).
       supabaseAdmin
         .from('Clients')
         .select('id', { count: 'exact', head: true })
-        .gte('createdAt', fromIso)
+        .gte('createdAt', newClientsFrom(fromIso))
         .lte('createdAt', toIso),
     ]);
-    for (const r of [acts, appts, closed, staff, created]) if (r.error) throw r.error;
+    for (const r of [acts, appts, closed, staff, created])
+      if (r.error) throw r.error;
 
     const staffName = new Map(
       (staff.data ?? []).map((s) => [s.id, fullName(s)]),
@@ -134,8 +165,9 @@ export async function GET(request: Request) {
       for (const s of data ?? []) serviceName.set(s.id, s.name);
     }
 
+    const newFromIso = newClientsFrom(fromIso);
     const isNew = (createdAt: string | undefined) =>
-      !!createdAt && createdAt >= fromIso && createdAt <= toIso;
+      !!createdAt && createdAt >= newFromIso && createdAt <= toIso;
 
     const visits = new Map<number, DayVisit>();
     for (const a of acts.data ?? []) {
@@ -213,9 +245,10 @@ export async function GET(request: Request) {
       a.time.localeCompare(b.time),
     );
     const canSeePayments = await hasPermission({ payment: ['read'] });
-    const payments = canSeePayments
-      ? await sumSquarePayments(fromIso, toIso)
-      : null;
+    const payments =
+      canSeePayments && withPayments
+        ? await sumSquarePayments(fromIso, toIso)
+        : null;
 
     return NextResponse.json<DayStats>({
       peopleServed: rows.filter(

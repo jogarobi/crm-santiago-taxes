@@ -4,7 +4,6 @@ import { useMemo } from 'react';
 import Link from 'next/link';
 import { format, parseISO, startOfMonth, startOfWeek } from 'date-fns';
 import {
-  ArrowDownToLineIcon,
   CreditCardIcon,
   DollarSignIcon,
   ReceiptIcon,
@@ -20,7 +19,6 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Button } from '@/components/ui/button';
 import { ServiceBadge } from '@/components/ServiceBadge';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -38,8 +36,7 @@ import {
   Tile,
 } from '@/components/reports/parts';
 import { money } from '@/components/home/ui';
-import { csvUrl, useSalesReport } from '@/hooks/use-payments';
-import { useCurrentUser } from '@/hooks/use-current-user';
+import { useSalesReport } from '@/hooks/use-payments';
 import { cn } from '@/lib/utils';
 import type { SalesDay } from '@/lib/types/sales';
 
@@ -104,7 +101,6 @@ const chartConfig = {
 
 /** Square sales for a date range: totals, trend, what sold and who paid. */
 export function SalesReport({ range }: { range: RangeValue }) {
-  const { data: me } = useCurrentUser();
   const { data, isLoading, isError, isFetching } = useSalesReport(
     range.from,
     range.to,
@@ -139,16 +135,6 @@ export function SalesReport({ range }: { range: RangeValue }) {
 
   return (
     <div className='flex flex-col gap-6'>
-      <div className='flex justify-end'>
-        {(me?.role === 'owner' || me?.role === 'admin') && (
-          <Button variant='outline' size='sm' asChild>
-            <a href={csvUrl.sales(range.from, range.to)}>
-              <ArrowDownToLineIcon /> Export daily CSV
-            </a>
-          </Button>
-        )}
-      </div>
-
       {isError && (
         <p className='rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800'>
           Couldn&apos;t load sales from Square. Try again in a moment.
