@@ -39,6 +39,9 @@ export function TotpEnroll({
       }
       const { data, error } = await supabase.auth.mfa.enroll({
         factorType: 'totp',
+        // Name shown in the authenticator app. Without it Supabase uses the
+        // project's Site URL (e.g. "localhost:3000").
+        issuer: 'Santiago Taxes CRM',
         friendlyName: `Authenticator ${new Date().toISOString().slice(0, 16)}`,
       });
       if (error || !data) {
