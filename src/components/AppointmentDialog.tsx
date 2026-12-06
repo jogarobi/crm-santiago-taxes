@@ -47,6 +47,8 @@ interface AppointmentDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   selectedDateTime?: Date;
+  /** Preselects the client, for example when booking from a client profile. */
+  defaultAccount?: Account;
 }
 
 type SelectedSegment = {
@@ -81,6 +83,7 @@ export function AppointmentDialog({
   open,
   onOpenChange,
   selectedDateTime,
+  defaultAccount,
 }: AppointmentDialogProps) {
   const [accountId, setAccountId] = useState<string>('');
   const [selectedAccount, setSelectedAccount] = useState<Account | null>(null);
@@ -115,6 +118,14 @@ export function AppointmentDialog({
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  useEffect(() => {
+    if (open && defaultAccount && !selectedAccount) {
+      setSelectedAccount(defaultAccount);
+      setAccountId(defaultAccount.squareId || '');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, defaultAccount]);
 
   useEffect(() => {
     if (open && selectedDateTime) {

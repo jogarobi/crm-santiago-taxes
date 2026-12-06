@@ -7,15 +7,18 @@ import {
 } from '@tanstack/react-query';
 import { useState } from 'react';
 import { historyKeys } from '@/hooks/use-history';
+import { accountSummaryKeys } from '@/hooks/use-account-summary';
 
 export function QueryProvider({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(() => {
     const client: QueryClient = new QueryClient({
       // Most mutations (tasks, notes, contacts, logins, touchpoints) write a
-      // history entry on the server, so refresh history after any of them.
+      // history entry on the server and can change a client's summary header,
+      // so refresh both after any of them.
       mutationCache: new MutationCache({
         onSuccess: () => {
           client.invalidateQueries({ queryKey: historyKeys.all });
+          client.invalidateQueries({ queryKey: accountSummaryKeys.all });
         },
       }),
       defaultOptions: {
