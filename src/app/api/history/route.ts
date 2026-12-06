@@ -53,13 +53,13 @@ export async function GET(request: Request) {
     const rawCursor = searchParams.get('cursor');
     const limit = Math.min(
       Math.max(parseInt(searchParams.get('limit') || '') || DEFAULT_LIMIT, 1),
-      MAX_LIMIT
+      MAX_LIMIT,
     );
 
     if (!accountId && !businessId && !caseId && !taskId) {
       return NextResponse.json(
         { error: 'One of accountId, businessId, caseId or taskId is required' },
-        { status: 400 }
+        { status: 400 },
       );
     }
     if (category && !HISTORY_CATEGORIES.includes(category as HistoryCategory)) {
@@ -69,20 +69,26 @@ export async function GET(request: Request) {
     let query = supabaseAdmin
       .from('Activities')
       .select(
-        'id, clientId, businessId, caseId, category, title, body, entity, entityId, typeId, staffId, occurredAt, createdAt, Staff(firstName, lastName)'
+        'id, clientId, businessId, caseId, category, title, body, entity, entityId, typeId, staffId, occurredAt, createdAt, Staff(firstName, lastName), Cases(Services(name))',
       );
 
     if (accountId) {
       const id = parseInt(accountId);
       if (isNaN(id)) {
-        return NextResponse.json({ error: 'Invalid account ID' }, { status: 400 });
+        return NextResponse.json(
+          { error: 'Invalid account ID' },
+          { status: 400 },
+        );
       }
       query = query.eq('clientId', id);
     }
     if (businessId) {
       const id = parseInt(businessId);
       if (isNaN(id)) {
-        return NextResponse.json({ error: 'Invalid business ID' }, { status: 400 });
+        return NextResponse.json(
+          { error: 'Invalid business ID' },
+          { status: 400 },
+        );
       }
       query = query.eq('businessId', id);
     }
@@ -108,7 +114,7 @@ export async function GET(request: Request) {
         return NextResponse.json({ error: 'Invalid cursor' }, { status: 400 });
       }
       query = query.or(
-        `occurredAt.lt."${cursor.at}",and(occurredAt.eq."${cursor.at}",id.lt.${cursor.id})`
+        `occurredAt.lt."${cursor.at}",and(occurredAt.eq."${cursor.at}",id.lt.${cursor.id})`,
       );
     }
 
@@ -123,18 +129,23 @@ export async function GET(request: Request) {
 
     // Activity types and services have no FK to embed; resolve them in bulk.
     const typeIds = Array.from(
-      new Set(rows.map((r) => r.typeId).filter((id): id is number => id !== null))
+      new Set(
+        rows.map((r) => r.typeId).filter((id): id is number => id !== null),
+      ),
     );
     const serviceIds = Array.from(
       new Set(
         rows
           .filter((r) => r.entity === 'service' && r.entityId !== null)
-          .map((r) => r.entityId as number)
-      )
+          .map((r) => r.entityId as number),
+      ),
     );
     const [types, services] = await Promise.all([
       typeIds.length
-        ? supabaseAdmin.from('ActitityTypes').select('id, name, icon').in('id', typeIds)
+        ? supabaseAdmin
+            .from('ActitityTypes')
+            .select('id, name, icon')
+            .in('id', typeIds)
         : Promise.resolve({ data: [], error: null }),
       serviceIds.length
         ? supabaseAdmin.from('Services').select('id, name').in('id', serviceIds)
@@ -144,7 +155,9 @@ export async function GET(request: Request) {
     if (services.error) throw services.error;
 
     const typeMap = new Map((types.data ?? []).map((t) => [t.id, t]));
-    const serviceMap = new Map((services.data ?? []).map((s) => [s.id, s.name]));
+    const serviceMap = new Map(
+      (services.data ?? []).map((s) => [s.id, s.name]),
+    );
 
     const entries: HistoryEntry[] = rows.map((r) => {
       const staff = r.Staff as { firstName: string; lastName: string } | null;
@@ -154,6 +167,9 @@ export async function GET(request: Request) {
         accountId: r.clientId,
         businessId: r.businessId,
         caseId: r.caseId,
+        caseName:
+          (r.Cases as { Services: { name: string | null } | null } | null)
+            ?.Services?.name ?? null,
         category: r.category as HistoryCategory,
         title: r.title,
         body: r.body,
@@ -176,13 +192,18 @@ export async function GET(request: Request) {
     return NextResponse.json<HistoryPage>({
       entries,
       nextCursor:
-        hasMore && last ? encodeCursor({ at: last.occurredAt, id: last.id }) : null,
+        hasMore && last
+          ? encodeCursor({ at: last.occurredAt, id: last.id })
+          : null,
     });
   } catch (error) {
     console.error(
       'Error fetching history:',
-      error instanceof Error ? error.message : 'unknown error'
+      error instanceof Error ? error.message : 'unknown error',
     );
-    return NextResponse.json({ error: 'Failed to fetch history' }, { status: 500 });
+    return NextResponse.json(
+      { error: 'Failed to fetch history' },
+      { status: 500 },
+    );
   }
 }

@@ -1,13 +1,20 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { format, isToday, isYesterday } from 'date-fns';
+import { useState } from 'react';
+import {
+  differenceInCalendarDays,
+  format,
+  isToday,
+  isYesterday,
+} from 'date-fns';
 import {
   BriefcaseIcon,
   CalendarIcon,
+  CheckIcon,
   CreditCardIcon,
   Loader2,
   MailIcon,
+  MessageCircleIcon,
   PhoneIcon,
   PlusIcon,
   SettingsIcon,
@@ -15,7 +22,6 @@ import {
   UserIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { useHistory } from '@/hooks/use-history';
 import { cn } from '@/lib/utils';
 import type { HistoryCategory, HistoryEntry } from '@/lib/types/history';
@@ -30,39 +36,77 @@ const FILTERS: { label: string; value: HistoryCategory | undefined }[] = [
   { label: 'Payments', value: 'payment' },
 ];
 
-const CATEGORY_LABELS: Record<HistoryCategory, string> = {
-  work: 'Work',
-  contact: 'Contact',
-  note: 'Note',
-  appointment: 'Appointment',
-  payment: 'Payment',
-  system: 'Change',
-};
+type Look = { icon: React.ReactNode; className: string };
 
-function EntryIcon({ entry }: { entry: HistoryEntry }) {
+function look(entry: HistoryEntry): Look {
   const props = { size: 16, strokeWidth: 2.25 };
-  if (entry.category === 'contact') {
-    if (entry.typeIcon === 'Phone') return <PhoneIcon {...props} />;
-    if (entry.typeIcon === 'Mail') return <MailIcon {...props} />;
-    return <UserIcon {...props} />;
+  switch (entry.category) {
+    case 'work':
+      return /complet|finished|done/i.test(entry.title)
+        ? {
+            icon: <CheckIcon {...props} />,
+            className: 'bg-emerald-50 text-emerald-600',
+          }
+        : {
+            icon: <BriefcaseIcon {...props} />,
+            className: 'bg-purple/10 text-purple',
+          };
+    case 'contact':
+      return {
+        icon:
+          entry.typeIcon === 'Phone' ? (
+            <PhoneIcon {...props} />
+          ) : entry.typeIcon === 'Mail' ? (
+            <MailIcon {...props} />
+          ) : entry.typeIcon === 'User' ? (
+            <UserIcon {...props} />
+          ) : (
+            <MessageCircleIcon {...props} />
+          ),
+        className: 'bg-sky-50 text-sky-600',
+      };
+    case 'note':
+      return {
+        icon: <StickyNoteIcon {...props} />,
+        className: 'bg-amber-50 text-amber-600',
+      };
+    case 'appointment':
+      return {
+        icon: <CalendarIcon {...props} />,
+        className: 'bg-indigo-50 text-indigo-600',
+      };
+    case 'payment':
+      return {
+        icon: <CreditCardIcon {...props} />,
+        className: 'bg-emerald-50 text-emerald-600',
+      };
+    default:
+      return {
+        icon: <SettingsIcon {...props} />,
+        className: 'bg-neutral-100 text-neutral-500',
+      };
   }
-  if (entry.category === 'note') return <StickyNoteIcon {...props} />;
-  if (entry.category === 'appointment') return <CalendarIcon {...props} />;
-  if (entry.category === 'payment') return <CreditCardIcon {...props} />;
-  if (entry.category === 'work') return <BriefcaseIcon {...props} />;
-  return <SettingsIcon {...props} />;
 }
 
-function initials(name: string | null): string {
-  if (!name) return 'S';
-  const parts = name.split(/\s+/).filter(Boolean);
-  return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || 'S';
+/** "Task completed: Request W-2s" → ["Task completed", "Request W-2s"]. */
+function splitTitle(entry: HistoryEntry): [string | null, string] {
+  if (entry.category === 'note') return ['Note', entry.body || entry.title];
+  if (entry.category === 'contact')
+    return [entry.typeName ?? 'Contact', entry.title];
+  const i = entry.title.indexOf(': ');
+  return i > 0 && i < 40
+    ? [entry.title.slice(0, i), entry.title.slice(i + 2)]
+    : [null, entry.title];
 }
 
-function dayLabel(d: Date): string {
-  if (isToday(d)) return 'Today';
-  if (isYesterday(d)) return 'Yesterday';
-  return format(d, 'EEEE, MMM d, yyyy');
+function when(iso: string): string {
+  const d = new Date(iso);
+  const time = format(d, 'h:mm a');
+  if (isToday(d)) return `today ${time}`;
+  if (isYesterday(d)) return `yesterday ${time}`;
+  if (differenceInCalendarDays(new Date(), d) < 7)
+    return format(d, 'EEE MMM d');
+  return format(d, 'MMM d, yyyy');
 }
 
 function toNote(entry: HistoryEntry): Note {
@@ -86,85 +130,69 @@ function HistoryItem({
   onNoteClick?: (note: Note) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const isNote = entry.category === 'note';
-  const label =
-    entry.category === 'contact' && entry.typeName
-      ? entry.typeName
-      : CATEGORY_LABELS[entry.category];
+  const { icon, className } = look(entry);
+  const [prefix, text] = splitTitle(entry);
+  const long = entry.category === 'note' && text.length > 160;
 
   return (
-    <li className='flex gap-3'>
-      <div
+    <li className='flex gap-3.5 py-4'>
+      <span
         className={cn(
-          'flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
-          entry.staffName
-            ? 'bg-purple/10 text-purple'
-            : 'bg-neutral-100 text-neutral-500',
+          'flex size-9 shrink-0 items-center justify-center rounded-full',
+          className,
         )}
-        title={entry.staffName ?? 'System'}
       >
-        {entry.staffName ? (
-          initials(entry.staffName)
-        ) : (
-          <SettingsIcon size={14} />
-        )}
-      </div>
-
-      <div className='min-w-0 flex-1 border-b pb-4'>
-        <div className='flex items-center gap-2 text-sm'>
-          <span className='flex items-center gap-1.5 font-medium text-purple'>
-            <EntryIcon entry={entry} />
-            {label}
-          </span>
-          {entry.serviceName && (
-            <Badge variant='secondary' className='font-normal'>
-              {entry.serviceName}
-            </Badge>
+        {icon}
+      </span>
+      <div className='min-w-0 flex-1'>
+        <p
+          className={cn(
+            'text-[15px] whitespace-pre-wrap text-neutral-800',
+            long && !expanded && 'line-clamp-2',
           )}
-          <span className='ml-auto shrink-0 text-xs text-neutral-500'>
-            {format(new Date(entry.occurredAt), 'h:mm a')}
-          </span>
-        </div>
-
-        {isNote ? (
-          <button
-            type='button'
-            onClick={() => setExpanded((e) => !e)}
-            className='mt-1.5 block w-full text-left'
-          >
-            <p
-              className={cn(
-                'whitespace-pre-wrap text-[15px] text-neutral-800',
-                !expanded && 'line-clamp-2',
-              )}
+        >
+          {prefix && (
+            <span className='font-semibold text-neutral-900'>{prefix}: </span>
+          )}
+          {text}
+        </p>
+        <p className='mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-neutral-500'>
+          <span>{entry.staffName?.split(' ')[0] ?? 'System'}</span>
+          <span className='text-neutral-300'>·</span>
+          <span>{when(entry.occurredAt)}</span>
+          {(entry.caseName || entry.serviceName) && (
+            <>
+              <span className='text-neutral-300'>·</span>
+              <span>{entry.caseName ?? entry.serviceName}</span>
+            </>
+          )}
+          {long && (
+            <button
+              type='button'
+              onClick={() => setExpanded((e) => !e)}
+              className='ml-1 cursor-pointer text-purple hover:underline'
             >
-              {entry.body || entry.title}
-            </p>
-          </button>
-        ) : (
-          <p className='mt-1.5 text-[15px] text-neutral-800'>{entry.title}</p>
-        )}
-
-        <div className='mt-1.5 flex items-center gap-3 text-xs text-neutral-500'>
-          <span>{entry.staffName ?? 'System'}</span>
-          {isNote && onNoteClick && (
+              {expanded ? 'Show less' : 'Show more'}
+            </button>
+          )}
+          {entry.category === 'note' && onNoteClick && (
             <button
               type='button'
               onClick={() => onNoteClick(toNote(entry))}
-              className='cursor-pointer text-purple hover:underline'
+              className='ml-1 cursor-pointer text-purple hover:underline'
             >
               Open
             </button>
           )}
-        </div>
+        </p>
       </div>
     </li>
   );
 }
 
 /**
- * Unified, day-grouped timeline for a client or a business: work, contacts,
- * notes, appointments, payments and changes.
+ * Unified timeline for a client, business, case or task: work, contacts,
+ * notes, appointments, payments and changes, newest first.
  */
 export function HistoryTab({
   accountId,
@@ -180,7 +208,7 @@ export function HistoryTab({
   businessId?: number;
   caseId?: number;
   taskId?: number;
-  /** Hide the category chips (for short, single-record timelines). */
+  /** Hide the category filters (for short, single-record timelines). */
   hideFilters?: boolean;
   onLogContact?: () => void;
   onAddNote?: () => void;
@@ -195,61 +223,62 @@ export function HistoryTab({
     hasNextPage,
     isFetchingNextPage,
   } = useHistory({ accountId, businessId, caseId, taskId, category });
-
-  const groups = useMemo(() => {
-    const entries = data?.pages.flatMap((p) => p.entries) ?? [];
-    const byDay: { key: string; label: string; entries: HistoryEntry[] }[] = [];
-    for (const entry of entries) {
-      const d = new Date(entry.occurredAt);
-      const key = format(d, 'yyyy-MM-dd');
-      const last = byDay[byDay.length - 1];
-      if (last?.key === key) last.entries.push(entry);
-      else byDay.push({ key, label: dayLabel(d), entries: [entry] });
-    }
-    return byDay;
-  }, [data]);
+  const entries = data?.pages.flatMap((p) => p.entries) ?? [];
+  const standalone = !!(onLogContact || onAddNote);
 
   return (
-    <div className='rounded-xl border bg-white p-6'>
-      <div className='mb-6 flex flex-wrap items-center gap-3'>
-        {!hideFilters && (
-          <div className='flex flex-wrap gap-2'>
-            {FILTERS.map((f) => (
-              <button
-                key={f.label}
-                type='button'
-                onClick={() => setCategory(f.value)}
-                className={cn(
-                  'cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors',
-                  category === f.value
-                    ? 'border-purple bg-purple text-white'
-                    : 'bg-white text-neutral-700 hover:bg-neutral-50',
-                )}
+    <div
+      className={cn(
+        standalone &&
+          'rounded-2xl border border-neutral-200/80 bg-white p-6 shadow-xs',
+      )}
+    >
+      {(standalone || !hideFilters) && (
+        <div className='flex flex-wrap items-center justify-between gap-3 border-b pb-3'>
+          <div className='flex gap-2'>
+            {onLogContact && (
+              <Button
+                variant='outline'
+                size='sm'
+                className='cursor-pointer'
+                onClick={onLogContact}
               >
-                {f.label}
-              </button>
-            ))}
+                <PlusIcon /> Log contact
+              </Button>
+            )}
+            {onAddNote && (
+              <Button
+                size='sm'
+                className='cursor-pointer bg-purple'
+                onClick={onAddNote}
+              >
+                <PlusIcon /> Add note
+              </Button>
+            )}
           </div>
-        )}
-        <div className='ml-auto flex gap-2'>
-          {onLogContact && (
-            <Button
-              variant='outline'
-              className='cursor-pointer'
-              onClick={onLogContact}
-            >
-              <span>Log contact</span>
-              <PlusIcon />
-            </Button>
-          )}
-          {onAddNote && (
-            <Button className='cursor-pointer bg-purple' onClick={onAddNote}>
-              <span>Add note</span>
-              <PlusIcon />
-            </Button>
+          {!hideFilters && (
+            <nav className='flex flex-wrap items-center text-sm'>
+              {FILTERS.map((f, i) => (
+                <span key={f.label} className='flex items-center'>
+                  {i > 0 && <span className='mx-1.5 text-neutral-300'>·</span>}
+                  <button
+                    type='button'
+                    onClick={() => setCategory(f.value)}
+                    className={cn(
+                      'cursor-pointer transition-colors',
+                      category === f.value
+                        ? 'font-semibold text-purple'
+                        : 'text-neutral-500 hover:text-neutral-900',
+                    )}
+                  >
+                    {f.label}
+                  </button>
+                </span>
+              ))}
+            </nav>
           )}
         </div>
-      </div>
+      )}
 
       {isLoading ? (
         <div className='flex items-center justify-center py-12 text-sm text-neutral-600'>
@@ -260,31 +289,24 @@ export function HistoryTab({
         <p className='py-12 text-center text-neutral-500'>
           Couldn&apos;t load history. Try again.
         </p>
-      ) : groups.length === 0 ? (
+      ) : entries.length === 0 ? (
         <p className='py-12 text-center text-neutral-500'>Nothing here yet.</p>
       ) : (
-        <div className='flex flex-col gap-7'>
-          {groups.map((g) => (
-            <section key={g.key}>
-              <h4 className='mb-3 text-xs font-semibold uppercase tracking-wide text-neutral-500'>
-                {g.label}
-              </h4>
-              <ul className='flex flex-col gap-4'>
-                {g.entries.map((entry) => (
-                  <HistoryItem
-                    key={entry.id}
-                    entry={entry}
-                    onNoteClick={onNoteClick}
-                  />
-                ))}
-              </ul>
-            </section>
-          ))}
-
+        <>
+          <ul className='divide-y divide-neutral-100'>
+            {entries.map((entry) => (
+              <HistoryItem
+                key={entry.id}
+                entry={entry}
+                onNoteClick={onNoteClick}
+              />
+            ))}
+          </ul>
           {hasNextPage && (
-            <div className='flex justify-center'>
+            <div className='flex justify-center pt-2'>
               <Button
                 variant='outline'
+                size='sm'
                 className='cursor-pointer'
                 onClick={() => fetchNextPage()}
                 disabled={isFetchingNextPage}
@@ -294,7 +316,7 @@ export function HistoryTab({
               </Button>
             </div>
           )}
-        </div>
+        </>
       )}
     </div>
   );

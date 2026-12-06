@@ -39,10 +39,11 @@ export interface Case {
   closedAt: string | null;
   stageChangedAt: string;
   openTasks: number;
+  /** All stages of the case's service, in order (list and detail responses). */
+  stages?: ServiceStage[];
 }
 
 export interface CaseDetail extends Case {
-  /** All stages of the case's service, in order, for the stepper. */
   stages: ServiceStage[];
 }
 

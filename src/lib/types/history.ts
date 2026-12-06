@@ -14,6 +14,8 @@ export interface HistoryEntry {
   accountId: number | null;
   businessId: number | null;
   caseId: number | null;
+  /** Service name of the linked case, shown in the entry's details line. */
+  caseName: string | null;
   category: HistoryCategory;
   title: string;
   body: string | null;
