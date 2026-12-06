@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
@@ -23,7 +23,11 @@ interface EditContactDialogProps {
   contact: AccountContact | null;
 }
 
-export function EditContactDialog({
+export function EditContactDialog(props: EditContactDialogProps) {
+  return props.open ? <EditContactDialogForm key={props.contact?.id} {...props} /> : null;
+}
+
+function EditContactDialogForm({
   open,
   onOpenChange,
   accountId,
@@ -31,15 +35,8 @@ export function EditContactDialog({
 }: EditContactDialogProps) {
   const updateContact = useUpdateAccountContact();
   const [error, setError] = useState<string | null>(null);
-  const [contactType, setContactType] = useState<'email' | 'phone'>('email');
-  const [contactValue, setContactValue] = useState('');
-
-  useEffect(() => {
-    if (contact) {
-      setContactType(contact.contactType as 'email' | 'phone');
-      setContactValue(contact.contactValue);
-    }
-  }, [contact]);
+  const [contactType, setContactType] = useState<'email' | 'phone'>(contact?.contactType === 'phone' ? 'phone' : 'email');
+  const [contactValue, setContactValue] = useState(contact?.contactValue ?? '');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

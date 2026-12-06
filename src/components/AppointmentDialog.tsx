@@ -177,29 +177,26 @@ export function AppointmentDialog({
   }, [currentStaff, teamMembers]);
 
   const appointmentServices: ServiceOption[] = (catalogItems || [])
-    .filter((item) => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const it = item as any;
-      return (
-        item.type === 'ITEM' &&
-        it.itemData?.productType === 'APPOINTMENTS_SERVICE'
-      );
-    })
     .flatMap((item) => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const it = item as any;
-      const variations: any[] = it.itemData?.variations || [];
-      return variations
-        .filter((v: any) => v.itemVariationData?.serviceDuration)
-        .map((v: any) => ({
-          variationId: v.id || '',
-          serviceName: it.itemData?.name || '',
-          durationMinutes: Math.round(
-            Number(v.itemVariationData?.serviceDuration || 0) / 60000,
-          ),
-          version: v.version?.toString(),
-          price: Number(v.itemVariationData?.priceMoney?.amount || 0),
-        }));
+      if (item.type !== 'ITEM' || item.itemData?.productType !== 'APPOINTMENTS_SERVICE') {
+        return [];
+      }
+
+      const { name, variations } = item.itemData;
+      return (variations ?? []).flatMap((variation) => {
+        if (variation.type !== 'ITEM_VARIATION' || !variation.itemVariationData?.serviceDuration) {
+          return [];
+        }
+
+        const { serviceDuration, priceMoney } = variation.itemVariationData;
+        return [{
+          variationId: variation.id || '',
+          serviceName: name || '',
+          durationMinutes: Math.round(Number(serviceDuration) / 60_000),
+          version: variation.version?.toString(),
+          price: Number(priceMoney?.amount ?? 0),
+        }];
+      });
     });
 
   const availabilitySegments = selectedSegments.map((s) => ({

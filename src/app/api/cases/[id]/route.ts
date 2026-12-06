@@ -1,9 +1,8 @@
 import { NextResponse } from 'next/server';
-import { apiRequirePermission } from '@/lib/auth-utils';
+import { apiRequirePermission, getCurrentStaff } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import {
   CASE_SELECT,
-  createTasksFromTemplates,
   logCaseHistory,
   mapCase,
   openTaskCounts,
@@ -90,41 +89,26 @@ export async function PATCH(request: Request, { params }: Params) {
     const now = new Date().toISOString();
     const update: CaseUpdate = { updatedAt: now, updatedBy: session.user.id };
     const changes: string[] = [];
-    let newStage: { id: number; name: string; isTerminal: boolean } | null = null;
-
-    if (body.stageId !== undefined && Number(body.stageId) !== existing.stageId) {
-      const { data: stage, error: stageError } = await supabaseAdmin
-        .from('ServiceStages')
-        .select('id, name, isTerminal, serviceId')
-        .eq('id', Number(body.stageId))
-        .maybeSingle();
-      if (stageError) throw stageError;
-      if (!stage || stage.serviceId !== existing.serviceId) {
-        return NextResponse.json(
-          { error: "Stage does not belong to this case's service" },
-          { status: 400 }
-        );
-      }
-      newStage = stage;
-      update.stageId = stage.id;
-      update.stageChangedAt = now;
-      update.closedAt = stage.isTerminal ? now : null;
+    const stageId = body.stageId === undefined ? null : Number(body.stageId);
+    if (stageId !== null && (!Number.isSafeInteger(stageId) || stageId <= 0)) {
+      return NextResponse.json({ error: 'Invalid stageId' }, { status: 400 });
     }
 
     if (body.staffId !== undefined) {
       const staffId = body.staffId === null ? null : Number(body.staffId);
+      update.staffId = staffId;
       if (staffId !== null && !(Number.isInteger(staffId) && staffId > 0)) {
         return NextResponse.json({ error: 'Invalid staffId' }, { status: 400 });
       }
+      update.staffId = staffId;
       if (staffId !== existing.staffId) {
-        update.staffId = staffId;
         changes.push('owner');
       }
     }
     if (body.nextStep !== undefined) {
       const nextStep = body.nextStep?.trim() || null;
+      update.nextStep = nextStep;
       if (nextStep !== existing.nextStep) {
-        update.nextStep = nextStep;
         changes.push('next step');
       }
     }
@@ -134,48 +118,64 @@ export async function PATCH(request: Request, { params }: Params) {
       }
       const dueAt = body.dueAt ? new Date(body.dueAt).toISOString() : null;
       const before = existing.dueAt ? new Date(existing.dueAt).toISOString() : null;
+      update.dueAt = dueAt;
       if (dueAt !== before) {
-        update.dueAt = dueAt;
         changes.push('due date');
       }
     }
 
-    const { data: updated, error } = await supabaseAdmin
-      .from('Cases')
-      .update(update)
-      .eq('id', caseId)
-      .select(CASE_SELECT)
-      .single();
-    if (error) throw error;
+    let transition = null;
+    if (stageId !== null) {
+      const actor = await getCurrentStaff(session);
+      const { data, error } = await supabaseAdmin.rpc('move_case_stage', {
+        p_case: caseId,
+        p_stage: stageId,
+        p_actor_uid: session.user.id,
+        p_actor_staff: actor?.id ?? null,
+        p_update: update,
+      }).single();
+      if (error?.message === 'CASE_NOT_FOUND') {
+        return NextResponse.json({ error: 'Case not found' }, { status: 404 });
+      }
+      if (error?.message === 'STAGE_NOT_IN_SERVICE') {
+        return NextResponse.json(
+          { error: "Stage does not belong to this case's service" },
+          { status: 400 },
+        );
+      }
+      if (error) throw error;
+      transition = data;
+    } else {
+      const { error } = await supabaseAdmin.from('Cases').update(update).eq('id', caseId);
+      if (error) throw error;
+    }
 
-    const service = updated.Services?.name ?? 'Case';
-    if (newStage) {
-      const created = await createTasksFromTemplates({
-        caseRow: updated,
-        stageId: newStage.id,
-        session,
-      });
+    const detail = await loadDetail(caseId);
+    if (!detail) return NextResponse.json({ error: 'Case not found' }, { status: 404 });
+    const caseRow = { id: detail.id, clientId: detail.accountId, businessId: detail.businessId };
+    const service = detail.serviceName ?? 'Case';
+    if (transition?.moved) {
+      const created = transition.tasks_created;
       await logCaseHistory({
         session,
-        caseRow: updated,
+        caseRow,
         entity: 'case_stage',
-        title: newStage.isTerminal
-          ? `${service} completed (${newStage.name})`
-          : existing.closedAt
-            ? `${service} reopened: moved to ${newStage.name}`
-            : `${service} moved to ${newStage.name}`,
+        title: transition.is_terminal
+          ? `${service} completed (${transition.stage_name})`
+          : transition.was_closed
+            ? `${service} reopened: moved to ${transition.stage_name}`
+            : `${service} moved to ${transition.stage_name}`,
         body: created > 0 ? `${created} task${created === 1 ? '' : 's'} created` : null,
       });
     }
     if (changes.length > 0) {
       await logCaseHistory({
         session,
-        caseRow: updated,
+        caseRow,
         title: `${service}: updated ${changes.join(', ')}`,
       });
     }
 
-    const detail = await loadDetail(caseId);
     return NextResponse.json({ case: detail });
   } catch (error) {
     console.error(

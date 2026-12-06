@@ -1,13 +1,12 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
 import { Button } from './ui/button';
 import { Label } from './ui/label';
 import { Textarea } from './ui/textarea';
 import { Loader2 } from 'lucide-react';
 import { useUpdateAccount } from '@/hooks/use-accounts';
-import { useSessionUser } from '@/lib/use-session-user';
 
 interface SetFlagDialogProps {
   open: boolean;
@@ -16,23 +15,19 @@ interface SetFlagDialogProps {
   currentFlag?: string | null;
 }
 
-export function SetFlagDialog({
+export function SetFlagDialog(props: SetFlagDialogProps) {
+  return props.open ? <SetFlagDialogForm key={props.currentFlag} {...props} /> : null;
+}
+
+function SetFlagDialogForm({
   open,
   onOpenChange,
   accountId,
   currentFlag,
 }: SetFlagDialogProps) {
   const updateAccount = useUpdateAccount();
-  const session = useSessionUser();
-  const [comment, setComment] = useState('');
+  const [comment, setComment] = useState(currentFlag ?? '');
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (open) {
-      setComment(currentFlag ?? '');
-      setError(null);
-    }
-  }, [open, currentFlag]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

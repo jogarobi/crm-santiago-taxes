@@ -187,68 +187,40 @@ export async function PUT(request: Request, { params }: Params) {
       update.recurrenceInterval = recurrence?.interval ?? 1;
     }
 
-    // Recurring: completing it creates the next occurrence. The successor is
-    // created first and looked up before inserting, so a failed save, a retry
-    // or a reopen-and-complete never loses or duplicates it (a unique index
-    // on parentTaskId + dueAt backs this up where it exists).
     const after = { ...existing, ...update };
     let next = null;
+    let saved;
     if (existing.status !== 'done' && after.status === 'done' && after.recurrenceFreq) {
-      const due = nextDueDate(after.dueAt ? new Date(after.dueAt) : new Date(), {
+      const due = nextDueDate(after.dueAt ? new Date(after.dueAt) : new Date(now), {
         freq: after.recurrenceFreq as RecurrenceFreq,
         interval: after.recurrenceInterval,
       }).toISOString();
-      const seriesRoot = existing.parentTaskId ?? existing.id;
-      const findSuccessor = () =>
-        supabaseAdmin
-          .from('Tasks')
-          .select(TASK_SELECT)
-          .eq('parentTaskId', seriesRoot)
-          .eq('dueAt', due)
-          .maybeSingle();
-      let { data: successor, error: findError } = await findSuccessor();
-      if (findError) throw findError;
-      if (!successor) {
-        const { data: created, error: nextError } = await supabaseAdmin
-          .from('Tasks')
-          .insert({
-            clientId: after.clientId,
-            businessId: after.businessId,
-            caseId: after.caseId,
-            title: after.title,
-            details: after.details,
-            content: after.content,
-            status: 'todo',
-            staffId: after.staffId,
-            dueAt: due,
-            recurrenceFreq: after.recurrenceFreq,
-            recurrenceInterval: after.recurrenceInterval,
-            parentTaskId: seriesRoot,
-            createdBy: session.user.id,
-            createdByStaffId: after.createdByStaffId,
-            createdAt: now,
-          })
-          .select(TASK_SELECT)
-          .single();
-        if (nextError?.code === '23505') {
-          // Created concurrently by another request: use that one.
-          ({ data: successor, error: findError } = await findSuccessor());
-          if (findError) throw findError;
-        } else if (nextError) {
-          throw nextError;
-        } else {
-          successor = created;
-        }
+      const { data: successorId, error } = await supabaseAdmin.rpc('complete_recurring_task', {
+        p_task: taskId,
+        p_expected_updated_at: existing.updatedAt,
+        p_update: update,
+        p_next_due: due,
+      });
+      if (error?.message === 'TASK_CHANGED') {
+        return NextResponse.json({ error: 'Task changed. Refresh and try again.' }, { status: 409 });
       }
-      next = successor ? mapTask(successor) : null;
+      if (error?.message === 'TASK_NOT_FOUND') {
+        return NextResponse.json({ error: 'Task not found' }, { status: 404 });
+      }
+      if (error) throw error;
+      const [completed, successor] = await Promise.all([
+        supabaseAdmin.from('Tasks').select(TASK_SELECT).eq('id', taskId).single(),
+        supabaseAdmin.from('Tasks').select(TASK_SELECT).eq('id', successorId).maybeSingle(),
+      ]);
+      if (successor.error) throw successor.error;
+      if (successor.data && await canAccess(successor.data, role, session)) {
+        next = mapTask(successor.data);
+      }
+      saved = completed;
+    } else {
+      saved = await supabaseAdmin.from('Tasks').update(update).eq('id', taskId).select(TASK_SELECT).single();
     }
-
-    const { data: updated, error } = await supabaseAdmin
-      .from('Tasks')
-      .update(update)
-      .eq('id', taskId)
-      .select(TASK_SELECT)
-      .single();
+    const { data: updated, error } = saved;
     if (error) throw error;
 
     const name = summarize(updated.title, 60);

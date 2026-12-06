@@ -990,6 +990,7 @@ export type Database = {
           dueAt: string | null;
           id: number;
           parentTaskId: number | null;
+          previousTaskId: number | null;
           recurrenceFreq: string | null;
           recurrenceInterval: number;
           staffId: number;
@@ -1013,6 +1014,7 @@ export type Database = {
           dueAt?: string | null;
           id?: number;
           parentTaskId?: number | null;
+          previousTaskId?: number | null;
           recurrenceFreq?: string | null;
           recurrenceInterval?: number;
           staffId: number;
@@ -1035,6 +1037,7 @@ export type Database = {
           dueAt?: string | null;
           id?: number;
           parentTaskId?: number | null;
+          previousTaskId?: number | null;
           recurrenceFreq?: string | null;
           recurrenceInterval?: number;
           staffId?: number;
@@ -1094,6 +1097,35 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      complete_recurring_task: {
+        Args: { p_expected_updated_at: string | null; p_next_due: string; p_task: number; p_update: Json };
+        Returns: number;
+      };
+      case_template_tasks: {
+        Args: { p_actor_staff: number | null; p_actor_uid: string; p_case: number; p_stage: number | null };
+        Returns: number;
+      };
+      move_case_stage: {
+        Args: { p_actor_staff: number | null; p_actor_uid: string; p_case: number; p_stage: number; p_update: Json };
+        Returns: { is_terminal: boolean; moved: boolean; stage_name: string; tasks_created: number; was_closed: boolean }[];
+      };
+      open_case: {
+        Args: {
+          p_actor_staff: number | null;
+          p_actor_uid: string;
+          p_business: number | null;
+          p_client: number | null;
+          p_due: string | null;
+          p_next_step: string | null;
+          p_service: number;
+          p_staff: number | null;
+        };
+        Returns: { case_id: number; tasks_created: number }[];
+      };
+      update_case_stage_definition: {
+        Args: { p_actor_uid: string; p_service: number; p_stage: number; p_update: Json };
+        Returns: Database['public']['Tables']['ServiceStages']['Row'][];
+      };
       search_crm: {
         Args: { max_results?: number; q: string };
         Returns: {

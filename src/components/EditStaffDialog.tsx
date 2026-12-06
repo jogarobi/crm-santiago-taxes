@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -27,7 +27,11 @@ interface EditStaffDialogProps {
   onUpdateSuccess?: () => void;
 }
 
-export function EditStaffDialog({
+export function EditStaffDialog(props: EditStaffDialogProps) {
+  return props.open ? <EditStaffDialogForm key={props.staffMember?.id} {...props} /> : null;
+}
+
+function EditStaffDialogForm({
   open,
   onOpenChange,
   staffMember,
@@ -51,33 +55,13 @@ export function EditStaffDialog({
   const [showPassword, setShowPassword] = useState(false);
 
   const [formData, setFormData] = useState({
-    firstName: '',
-    lastName: '',
-    role: 'staff',
-    status: 'active',
-    email: '',
-    squareId: '',
+    firstName: staffMember?.firstName ?? '',
+    lastName: staffMember?.lastName ?? '',
+    role: staffMember?.role || 'staff',
+    status: staffMember?.status ?? 'active',
+    email: staffMember?.email || '',
+    squareId: staffMember?.squareId || '',
   });
-
-  // Update form when staff member changes
-  useEffect(() => {
-    if (staffMember) {
-      setFormData({
-        firstName: staffMember.firstName,
-        lastName: staffMember.lastName,
-        role: staffMember.role || 'staff',
-        status: staffMember.status,
-        email: staffMember.email || '',
-        squareId: staffMember.squareId || '',
-      });
-      setPassword('');
-      setConfirmPassword('');
-      setPasswordError(null);
-      setPasswordSuccess(false);
-      setShowDetails(true);
-      setShowPassword(false);
-    }
-  }, [staffMember]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

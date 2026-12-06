@@ -1,10 +1,9 @@
 import { NextResponse } from 'next/server';
-import { apiRequirePermission } from '@/lib/auth-utils';
+import { apiRequirePermission, getCurrentStaff } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { getAppSettings } from '@/lib/server/settings';
 import {
   CASE_SELECT,
-  createTasksFromTemplates,
   logCaseHistory,
   mapCase,
   openTaskCounts,
@@ -156,61 +155,39 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Invalid dueAt' }, { status: 400 });
     }
 
-    const { data: firstStage, error: stageError } = await supabaseAdmin
-      .from('ServiceStages')
-      .select('id, name, isTerminal')
-      .eq('serviceId', serviceId)
-      .order('position', { ascending: true })
-      .limit(1)
-      .maybeSingle();
-    if (stageError) throw stageError;
-    if (!firstStage) {
+    const actor = await getCurrentStaff(session);
+    const { data: opened, error: openError } = await supabaseAdmin
+      .rpc('open_case', {
+        p_service: serviceId,
+        p_client: clientId,
+        p_business: businessId,
+        p_staff: staffId,
+        p_next_step: body.nextStep?.trim() || null,
+        p_due: body.dueAt ? new Date(body.dueAt).toISOString() : null,
+        p_actor_uid: session.user.id,
+        p_actor_staff: actor?.id ?? null,
+      })
+      .single();
+    if (openError?.message === 'NO_STAGES') {
       return NextResponse.json(
-        {
-          error:
-            'This service has no stages yet. Add stages in Settings → Services & stages first.',
-        },
+        { error: 'This service has no stages yet. Add stages before opening a case.' },
         { status: 400 },
       );
     }
+    if (openError) throw openError;
 
-    const now = new Date().toISOString();
     const { data: created, error } = await supabaseAdmin
       .from('Cases')
-      .insert({
-        clientId,
-        businessId,
-        serviceId,
-        stageId: firstStage.id,
-        staffId,
-        nextStep: body.nextStep?.trim() || null,
-        dueAt: body.dueAt ? new Date(body.dueAt).toISOString() : null,
-        openedAt: now,
-        stageChangedAt: now,
-        closedAt: firstStage.isTerminal ? now : null,
-        createdAt: now,
-        createdBy: session.user.id,
-      })
       .select(CASE_SELECT)
+      .eq('id', opened.case_id)
       .single();
     if (error) throw error;
-
-    const tasksCreated =
-      (await createTasksFromTemplates({
-        caseRow: created,
-        stageId: null,
-        session,
-      })) +
-      (await createTasksFromTemplates({
-        caseRow: created,
-        stageId: firstStage.id,
-        session,
-      }));
+    const tasksCreated = opened.tasks_created;
 
     await logCaseHistory({
       session,
       caseRow: created,
-      title: `Case opened: ${created.Services?.name ?? 'service'} (${firstStage.name})`,
+      title: `Case opened: ${created.Services?.name ?? 'service'} (${created.ServiceStages?.name ?? 'first stage'})`,
     });
 
     return NextResponse.json(

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { format, isValid, parse } from 'date-fns';
 import { ChevronDownIcon } from 'lucide-react';
 import { Input } from './input';
@@ -37,14 +37,15 @@ export function DateInput({
   startMonth,
   disabled,
 }: DateInputProps) {
-  const [text, setText] = useState(value ? format(value, 'MM/dd/yyyy') : '');
+  const formattedValue = value ? format(value, 'MM/dd/yyyy') : '';
+  const [previousValue, setPreviousValue] = useState(formattedValue);
+  const [text, setText] = useState(formattedValue);
   const [open, setOpen] = useState(false);
 
-  // Keep the text in sync when the value changes externally
-  // (calendar selection, form prefill, or reset).
-  useEffect(() => {
-    setText(value ? format(value, 'MM/dd/yyyy') : '');
-  }, [value]);
+  if (formattedValue !== previousValue) {
+    setPreviousValue(formattedValue);
+    setText(formattedValue);
+  }
 
   const handleTextChange = (raw: string) => {
     const formatted = formatTyped(raw);
@@ -92,6 +93,7 @@ export function DateInput({
             startMonth={startMonth}
             disabled={disabled}
             onSelect={(date) => {
+              setText(date ? format(date, 'MM/dd/yyyy') : '');
               onChange(date);
               setOpen(false);
             }}

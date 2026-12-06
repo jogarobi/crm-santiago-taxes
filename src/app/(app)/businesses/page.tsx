@@ -19,7 +19,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Search,
-  ArrowUpDown,
   ArrowUp,
   ArrowDown,
   ListFilter,
