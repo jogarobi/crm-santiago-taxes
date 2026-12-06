@@ -418,8 +418,11 @@ export default function BusinessDetailPage({ params }: Props) {
         onOpenCase={() => setOpenCaseDialogOpen(true)}
       />
 
-      <Tabs defaultValue='history' className='w-full'>
+      <Tabs defaultValue='overview' className='w-full'>
         <TabsList className='mb-5 h-auto w-full justify-start gap-2 overflow-x-auto p-2'>
+          <TabsTrigger className='h-10 cursor-pointer' value='overview'>
+            Overview
+          </TabsTrigger>
           <TabsTrigger className='h-10 cursor-pointer' value='history'>
             History
           </TabsTrigger>
@@ -428,9 +431,6 @@ export default function BusinessDetailPage({ params }: Props) {
           </TabsTrigger>
           <TabsTrigger className='h-10 cursor-pointer' value='tasks'>
             Tasks
-          </TabsTrigger>
-          <TabsTrigger className='h-10 cursor-pointer' value='overview'>
-            Overview
           </TabsTrigger>
         </TabsList>
 
