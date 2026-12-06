@@ -24,6 +24,7 @@ import { AppointmentDialog } from './AppointmentDialog';
 import { CreateNoteDialog } from './CreateNoteDialog';
 import { CreateClientDialog } from './CreateClientDialog';
 import { CreateTaskDialog } from './CreateTaskDialog';
+import { SearchTrigger } from './SearchTrigger';
 
 export function AppHeader() {
   const router = useRouter();
@@ -42,6 +43,7 @@ export function AppHeader() {
         <SidebarTrigger />
         <PageHeader />
         <div className='flex items-center gap-3'>
+          <SearchTrigger className='w-72' />
           <Link href='https://online.taxslayerpro.com/' target='_blank' rel='noopener noreferrer'>
             <Button className='cursor-pointer'>
               <span>Go to TaxSlayerPro</span>
