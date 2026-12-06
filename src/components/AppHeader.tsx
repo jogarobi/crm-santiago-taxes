@@ -39,17 +39,22 @@ export function AppHeader() {
 
   return (
     <>
-      <header className='px-10 pt-8 pb-4 flex items-center gap-3'>
+      <header className='grid grid-cols-[auto_minmax(0,1fr)_auto] xl:grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-3 px-4 pt-4 pb-3 sm:gap-x-3 sm:px-6 lg:px-10 lg:pt-8 lg:pb-4'>
         <SidebarTrigger />
         <PageHeader />
-        <div className='flex items-center gap-3'>
-          <SearchTrigger className='w-72' />
-          <Link href='https://online.taxslayerpro.com/' target='_blank' rel='noopener noreferrer'>
-            <Button className='cursor-pointer'>
-              <span>Go to TaxSlayerPro</span>
+        <SearchTrigger className='col-span-full row-start-2 w-full xl:col-span-1 xl:col-start-3 xl:row-start-1 xl:w-72' />
+        <div className='col-start-3 row-start-1 flex items-center gap-2 xl:col-start-4'>
+          <Button asChild variant='outline' size='icon' className='sm:w-auto sm:px-3'>
+            <Link
+              href='https://online.taxslayerpro.com/'
+              target='_blank'
+              rel='noopener noreferrer'
+              aria-label='Go to TaxSlayerPro'
+            >
+              <span className='hidden sm:inline'>TaxSlayerPro</span>
               <ArrowUpRightIcon />
-            </Button>
-          </Link>
+            </Link>
+          </Button>
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

@@ -15,7 +15,7 @@ export default async function AppLayout({
 
       <main className='w-full min-w-0'>
         <AppHeader />
-        <section className='px-10 pt-2 pb-10'>{children}</section>
+        <section className='px-4 pt-2 pb-8 sm:px-6 lg:px-10 lg:pb-10'>{children}</section>
       </main>
 
       <CommandPalette />

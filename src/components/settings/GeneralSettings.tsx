@@ -50,7 +50,7 @@ function StalledDaysForm({ initial }: { initial: number }) {
         <span className='text-sm text-neutral-600'>days</span>
         <Button
           size='sm'
-          className='ml-2 cursor-pointer bg-purple'
+          className='ml-2 cursor-pointer'
           disabled={!dirty || update.isPending}
           onClick={save}
         >

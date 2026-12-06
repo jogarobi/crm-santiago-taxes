@@ -1,6 +1,9 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { usePermissions } from '@/hooks/use-permissions';
+import { ServiceStagesEditor } from '@/components/services/ServiceStagesEditor';
+import { ServiceBadge } from '@/components/ServiceBadge';
 import { useServices } from '@/hooks/use-services';
 import {
   Table,
@@ -33,6 +36,7 @@ import { fmtDate as formatDate } from '@/lib/dates';
 import { StaffName } from '@/components/StaffName';
 
 export default function ServicesPage() {
+  const { can } = usePermissions();
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
@@ -61,7 +65,11 @@ export default function ServicesPage() {
     search: debouncedSearch || undefined,
   });
 
-  const services = response?.services || [];
+  const services = response?.services ?? [];
+  const canCreate = can('service', 'create');
+  const canUpdate = can('service', 'update');
+  const canDelete = can('service', 'delete');
+  const showActions = canUpdate || canDelete;
 
   const handleEditClick = (service: Service) => {
     setSelectedService(service);
@@ -90,20 +98,20 @@ export default function ServicesPage() {
 
   return (
     <div className='flex flex-col gap-6'>
-      <div className='flex items-center justify-between'>
-        <h1 className='text-2xl font-semibold'>Services</h1>
-        <Button
-          className='bg-purple'
-          onClick={() => setIsCreateDialogOpen(true)}
-        >
-          <PlusIcon className='w-4 h-4' />
-          <span>New Service</span>
-        </Button>
+      <div className='flex flex-wrap items-center justify-between gap-3'>
+        <h1 className='text-2xl font-semibold tracking-tight'>Services</h1>
+        {canCreate && (
+          <Button onClick={() => setIsCreateDialogOpen(true)}>
+            <PlusIcon />
+            New service
+          </Button>
+        )}
       </div>
 
-      <InputGroup className='py-6 bg-white'>
+      <InputGroup className='h-10 bg-background sm:max-w-sm'>
         <InputGroupInput
-          placeholder='Search services...'
+          aria-label='Search services'
+          placeholder='Search services…'
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
         />
@@ -129,7 +137,7 @@ export default function ServicesPage() {
         </div>
       )}
 
-      {!isLoading && !error && (!services || services.length === 0) && (
+      {!isLoading && !error && (services.length === 0) && (
         <div className='bg-white border rounded-lg p-12 text-center'>
           <PackageIcon
             className='w-8 h-8 text-neutral-400 mx-auto mb-4'
@@ -140,19 +148,19 @@ export default function ServicesPage() {
               ? `No services found for "${searchQuery}"`
               : 'No services yet'}
           </h3>
-          {!searchQuery && (
+          {!searchQuery && canCreate && (
             <Button
-              className='bg-purple mt-4'
+              className='mt-4'
               onClick={() => setIsCreateDialogOpen(true)}
             >
               <PlusIcon className='w-4 h-4' />
-              <span>Add Service</span>
+              <span>Add service</span>
             </Button>
           )}
         </div>
       )}
 
-      {!isLoading && !error && services && services.length > 0 && (
+      {!isLoading && !error && services.length > 0 && (
         <div className='bg-white border rounded-lg overflow-hidden'>
           <Table>
             <TableHeader>
@@ -161,14 +169,14 @@ export default function ServicesPage() {
                 <TableHead className='p-4'>Status</TableHead>
                 <TableHead className='p-4'>Created</TableHead>
                 <TableHead className='p-4'>Created By</TableHead>
-                <TableHead className='p-4'>Actions</TableHead>
+                {showActions && <TableHead className='p-4'>Actions</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
               {services.map((service) => (
                 <TableRow key={service.id}>
                   <TableCell className='font-medium p-4'>
-                    {service.name}
+                    <ServiceBadge name={service.name} variant='dot' />
                   </TableCell>
                   <TableCell className='p-4'>
                     {getStatusBadge(service.isActive)}
@@ -179,28 +187,36 @@ export default function ServicesPage() {
                   <TableCell className='p-4'>
                     <StaffName id={service.createdBy} />
                   </TableCell>
-                  <TableCell className='p-4'>
-                    <div className='flex gap-2'>
-                      <Button
-                        variant='ghost'
-                        size='sm'
-                        onClick={() => handleEditClick(service)}
-                        className='h-8 w-8 p-0'
-                      >
-                        <Pencil className='h-4 w-4' />
-                        <span className='sr-only'>Edit</span>
-                      </Button>
-                      <Button
-                        variant='ghost'
-                        size='sm'
-                        onClick={() => handleDeleteClick(service)}
-                        className='h-8 w-8 p-0 text-red-600 hover:text-red-700'
-                      >
-                        <Trash2 className='h-4 w-4' />
-                        <span className='sr-only'>Delete</span>
-                      </Button>
-                    </div>
-                  </TableCell>
+                  {showActions && (
+                    <TableCell className='p-4'>
+                      <div className='flex items-center gap-2'>
+                        {canUpdate && (
+                          <>
+                            <ServiceStagesEditor service={service} />
+                            <Button
+                              variant='ghost'
+                              size='icon-sm'
+                              onClick={() => handleEditClick(service)}
+                              aria-label={`Edit ${service.name}`}
+                            >
+                              <Pencil />
+                            </Button>
+                          </>
+                        )}
+                        {canDelete && (
+                          <Button
+                            variant='ghost'
+                            size='icon-sm'
+                            onClick={() => handleDeleteClick(service)}
+                            aria-label={`Delete ${service.name}`}
+                            className='text-destructive hover:text-destructive'
+                          >
+                            <Trash2 />
+                          </Button>
+                        )}
+                      </div>
+                    </TableCell>
+                  )}
                 </TableRow>
               ))}
             </TableBody>

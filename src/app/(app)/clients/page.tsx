@@ -129,12 +129,9 @@ export default function ClientsPage() {
   return (
     <div className='flex flex-col gap-6'>
       <div className='flex items-center justify-between'>
-        <h1 className='text-2xl font-semibold'>Clients</h1>
+        <h1 className='text-2xl font-semibold tracking-tight'>Clients</h1>
 
-        <Button
-          className='bg-purple'
-          onClick={() => setIsCreateDialogOpen(true)}
-        >
+        <Button onClick={() => setIsCreateDialogOpen(true)}>
           <PlusIcon className='w-4 h-4' />
           <span>New Client</span>
         </Button>
@@ -180,10 +177,7 @@ export default function ClientsPage() {
               : 'No clients yet'}
           </h3>
           {!searchQuery && (
-            <Button
-              className='bg-purple'
-              onClick={() => setIsCreateDialogOpen(true)}
-            >
+            <Button onClick={() => setIsCreateDialogOpen(true)}>
               <PlusIcon className='w-4 h-4' />
               <span>Add Client</span>
             </Button>
@@ -271,9 +265,7 @@ export default function ClientsPage() {
                   <TableCell className='font-medium p-4'>
                     <div className='flex items-center gap-2'>
                       {account.flag && (
-                        <FlagIcon
-                          className='w-3.5 h-3.5 text-red-500 shrink-0'
-                        />
+                        <FlagIcon className='w-3.5 h-3.5 text-red-500 shrink-0' />
                       )}
                       <span>
                         {account.firstName} {account.lastName}

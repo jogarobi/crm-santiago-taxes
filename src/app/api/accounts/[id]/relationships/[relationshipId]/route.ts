@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requirePermission } from '@/lib/auth-utils';
+import {apiRequirePermission} from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import type { Database } from '@/db/db.types';
 
@@ -49,7 +49,8 @@ export async function GET(
   { params }: { params: Promise<{ id: string; relationshipId: string }> },
 ) {
   try {
-    await requirePermission({ client: ['read'] });
+    const auth = await apiRequirePermission({ client: ['read'] });
+    if (!auth.ok) return auth.response;
 
     const { id, relationshipId } = await params;
     const accountId = parseInt(id);
@@ -94,7 +95,9 @@ export async function PUT(
   { params }: { params: Promise<{ id: string; relationshipId: string }> },
 ) {
   try {
-    const { session } = await requirePermission({ client: ['update'] });
+    const auth = await apiRequirePermission({ client: ['update'] });
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
 
     const { id, relationshipId } = await params;
     const accountId = parseInt(id);
@@ -158,7 +161,8 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string; relationshipId: string }> },
 ) {
   try {
-    await requirePermission({ client: ['delete'] });
+    const auth = await apiRequirePermission({ client: ['delete'] });
+    if (!auth.ok) return auth.response;
 
     const { id, relationshipId } = await params;
     const accountId = parseInt(id);

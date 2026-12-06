@@ -1,13 +1,15 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
-import { requirePermission, actorFromSession } from '@/lib/auth-utils';
+import {actorFromSession, apiRequirePermission} from '@/lib/auth-utils';
 
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { session } = await requirePermission({ appointment: ['update'] });
+    const auth = await apiRequirePermission({ appointment: ['update'] });
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
     const actor = actorFromSession(session);
 
     const { id } = await params;

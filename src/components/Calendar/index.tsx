@@ -148,8 +148,8 @@ const Calendar: React.FC<CalendarProps> = ({
                       {hour === 0
                         ? '12 AM'
                         : hour <= 12
-                        ? `${hour} ${hour === 12 ? 'PM' : 'AM'}`
-                        : `${hour - 12} PM`}
+                          ? `${hour} ${hour === 12 ? 'PM' : 'AM'}`
+                          : `${hour - 12} PM`}
                     </>
                   )}
                 </div>
@@ -160,8 +160,8 @@ const Calendar: React.FC<CalendarProps> = ({
                     isUnavailable && slotEvents.length === 0
                       ? 'bg-gray-100 cursor-not-allowed opacity-60'
                       : slotEvents.length === 0
-                      ? 'cursor-pointer hover:bg-green-50 bg-green-50/30'
-                      : 'cursor-pointer'
+                        ? 'cursor-pointer hover:bg-green-50 bg-green-50/30'
+                        : 'cursor-pointer',
                   )}
                   onClick={() => {
                     if (
@@ -176,18 +176,21 @@ const Calendar: React.FC<CalendarProps> = ({
                   {slotEvents.map((event) => {
                     const durationMinutes = Math.round(
                       (event.endDate.getTime() - event.startDate.getTime()) /
-                        (1000 * 60)
+                        (1000 * 60),
                     );
                     const height = Math.max(
                       Math.round(durationMinutes / 15) * 15,
-                      60
+                      60,
                     );
 
                     return (
                       <div
                         key={event.id}
                         className='text-white p-1.5 rounded text-xs cursor-pointer hover:opacity-90 absolute left-1 right-1 z-10 overflow-hidden flex flex-col justify-start'
-                        style={{ height: `${height}px`, backgroundColor: event.color || '#7c3aed' }}
+                        style={{
+                          height: `${height}px`,
+                          backgroundColor: event.color || '#5b4bc4',
+                        }}
                         onClick={(e) => {
                           e.stopPropagation();
                           onEventClick?.(event);
@@ -240,7 +243,7 @@ const Calendar: React.FC<CalendarProps> = ({
                   key={day.toDateString()}
                   className={cn(
                     'p-2 text-center flex flex-col items-center relative',
-                    dayIndex < 6 && 'border-r'
+                    dayIndex < 6 && 'border-r',
                   )}
                 >
                   <div className='text-sm font-medium'>
@@ -250,7 +253,7 @@ const Calendar: React.FC<CalendarProps> = ({
                     className={cn(
                       'text-[15px]',
                       day.toDateString() === today.toDateString() &&
-                        'text-white grid place-items-center bg-purple font-bold rounded-full w-8 h-8'
+                        'text-white grid place-items-center bg-purple font-bold rounded-full w-8 h-8',
                     )}
                   >
                     {day.getDate()}
@@ -286,7 +289,7 @@ const Calendar: React.FC<CalendarProps> = ({
                     <div
                       className={cn(
                         'border-r py-1 pr-2 text-xs text-gray-500 text-right min-h-[15px]',
-                        !isLastSlot && 'border-b'
+                        !isLastSlot && 'border-b',
                       )}
                     >
                       {isHourStart && (
@@ -294,8 +297,8 @@ const Calendar: React.FC<CalendarProps> = ({
                           {hour === 0
                             ? '12 AM'
                             : hour <= 12
-                            ? `${hour} ${hour === 12 ? 'PM' : 'AM'}`
-                            : `${hour - 12} PM`}
+                              ? `${hour} ${hour === 12 ? 'PM' : 'AM'}`
+                              : `${hour - 12} PM`}
                         </>
                       )}
                     </div>
@@ -350,8 +353,8 @@ const Calendar: React.FC<CalendarProps> = ({
                             isUnavailable && dayEvents.length === 0
                               ? 'bg-gray-100 cursor-not-allowed opacity-60'
                               : dayEvents.length === 0
-                              ? 'cursor-pointer hover:bg-green-50 bg-green-50/30'
-                              : 'cursor-pointer'
+                                ? 'cursor-pointer hover:bg-green-50 bg-green-50/30'
+                                : 'cursor-pointer',
                           )}
                           onClick={() => {
                             if (
@@ -367,11 +370,11 @@ const Calendar: React.FC<CalendarProps> = ({
                             const durationMinutes = Math.round(
                               (event.endDate.getTime() -
                                 event.startDate.getTime()) /
-                                (1000 * 60)
+                                (1000 * 60),
                             );
                             const height = Math.max(
                               Math.round(durationMinutes / 15) * 15,
-                              45
+                              45,
                             );
 
                             return (
@@ -380,7 +383,7 @@ const Calendar: React.FC<CalendarProps> = ({
                                 className='text-white p-1.5 rounded text-xs cursor-pointer hover:opacity-90 absolute left-1 right-1 z-10 overflow-hidden flex flex-col justify-start'
                                 style={{
                                   height: `${height}px`,
-                                  backgroundColor: event.color || '#7c3aed',
+                                  backgroundColor: event.color || '#5b4bc4',
                                 }}
                                 onClick={(e) => {
                                   e.stopPropagation();
@@ -417,7 +420,7 @@ const Calendar: React.FC<CalendarProps> = ({
     const firstDayOfMonth = new Date(
       currentDate.getFullYear(),
       currentDate.getMonth(),
-      1
+      1,
     );
     const startCalendar = new Date(firstDayOfMonth);
 
@@ -441,7 +444,7 @@ const Calendar: React.FC<CalendarProps> = ({
               key={day}
               className={cn(
                 'border-b p-2 text-center text-sm font-medium bg-gray-50',
-                idx !== 6 && 'border-r'
+                idx !== 6 && 'border-r',
               )}
             >
               {day}
@@ -466,7 +469,7 @@ const Calendar: React.FC<CalendarProps> = ({
                   'p-3 cursor-pointer hover:bg-gray-50',
                   !isBottomRow && 'border-b',
                   !isRightEdge && 'border-r',
-                  !isCurrentMonth && 'text-gray-400 bg-gray-50'
+                  !isCurrentMonth && 'text-gray-400 bg-gray-50',
                 )}
                 onClick={() => onDateClick?.(day)}
               >
@@ -474,7 +477,7 @@ const Calendar: React.FC<CalendarProps> = ({
                   className={cn(
                     'text-sm mb-1',
                     isToday &&
-                      'text-white grid place-items-center bg-purple font-bold rounded-full w-8 h-8'
+                      'text-white grid place-items-center bg-purple font-bold rounded-full w-8 h-8',
                   )}
                 >
                   {day.getDate()}
@@ -484,7 +487,7 @@ const Calendar: React.FC<CalendarProps> = ({
                     <div
                       key={event.id}
                       className='text-white p-1 rounded text-xs cursor-pointer hover:opacity-90'
-                      style={{ backgroundColor: event.color || '#7c3aed' }}
+                      style={{ backgroundColor: event.color || '#5b4bc4' }}
                       onClick={(e) => {
                         e.stopPropagation();
                         onEventClick?.(event);
@@ -518,7 +521,7 @@ const Calendar: React.FC<CalendarProps> = ({
     <div
       className={cn(
         'flex flex-col h-full bg-white overflow-y-scroll border rounded-lg',
-        className
+        className,
       )}
     >
       <div className='flex items-center justify-between p-4 border-b'>

@@ -24,7 +24,6 @@ interface DeleteRelationshipDialogProps {
 export function DeleteRelationshipDialog({
   open,
   onOpenChange,
-  accountId,
   relationship,
 }: DeleteRelationshipDialogProps) {
   const deleteRelationship = useDeleteAccountRelationship();

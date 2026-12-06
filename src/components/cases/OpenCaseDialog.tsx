@@ -132,8 +132,8 @@ export function OpenCaseDialog({
             {noStages && (
               <p className='text-xs text-amber-700'>
                 This service has no stages yet. Add them in{' '}
-                <Link href='/settings' className='underline'>
-                  Settings → Services &amp; stages
+                <Link href='/services' className='underline'>
+                  Services
                 </Link>{' '}
                 first.
               </p>
@@ -184,7 +184,6 @@ export function OpenCaseDialog({
             Cancel
           </Button>
           <Button
-            className='bg-purple'
             disabled={
               !serviceId || noStages || stagesLoading || openCase.isPending
             }

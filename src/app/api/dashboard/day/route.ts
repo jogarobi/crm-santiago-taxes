@@ -49,7 +49,7 @@ export async function GET(request: Request) {
       );
     }
 
-    const [acts, appts, closed, staff] = await Promise.all([
+    const [acts, appts, closed, staff, created] = await Promise.all([
       supabaseAdmin
         .from('Activities')
         .select(
@@ -76,8 +76,14 @@ export async function GET(request: Request) {
         .gte('closedAt', fromIso)
         .lte('closedAt', toIso),
       supabaseAdmin.from('Staff').select('id, firstName, lastName'),
+      // Every client created that day, visit or not.
+      supabaseAdmin
+        .from('Clients')
+        .select('id', { count: 'exact', head: true })
+        .gte('createdAt', fromIso)
+        .lte('createdAt', toIso),
     ]);
-    for (const r of [acts, appts, closed, staff]) if (r.error) throw r.error;
+    for (const r of [acts, appts, closed, staff, created]) if (r.error) throw r.error;
 
     const staffName = new Map(
       (staff.data ?? []).map((s) => [s.id, fullName(s)]),
@@ -184,7 +190,9 @@ export async function GET(request: Request) {
         staffName: staffName.get(ap.staffId) ?? null,
         status: ap.status,
       });
-      if (ap.clientId !== null && !visits.has(ap.clientId)) {
+      // Declined and no-show bookings stay on the agenda but aren't visits.
+      const didNotHappen = ap.status === 'DECLINED' || ap.status === 'NO_SHOW';
+      if (ap.clientId !== null && !didNotHappen && !visits.has(ap.clientId)) {
         visits.set(ap.clientId, {
           accountId: ap.clientId,
           accountName: ap.accountName || `Client #${ap.clientId}`,
@@ -214,7 +222,7 @@ export async function GET(request: Request) {
         (r) =>
           r.statusKind !== 'appointment' || r.time <= new Date().toISOString(),
       ).length,
-      newClients: rows.filter((r) => r.isNewClient).length,
+      newClients: created.count ?? 0,
       servicesFinished: closed.count ?? 0,
       collected: payments
         ? {

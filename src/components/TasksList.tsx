@@ -150,19 +150,13 @@ export function TasksList({
   const { data: done, isLoading: doneLoading } = useTasks({
     ...base,
     status: 'done',
+    sort: 'completed',
     limit: 25,
   });
 
   const groups = useMemo(() => groupTasks(open?.tasks ?? []), [open]);
-  const doneTasks = useMemo(
-    () =>
-      (done?.tasks ?? [])
-        .slice()
-        .sort((a, b) =>
-          (b.completedAt ?? '').localeCompare(a.completedAt ?? ''),
-        ),
-    [done],
-  );
+  // Already newest-completed first from the API.
+  const doneTasks = done?.tasks ?? [];
 
   return (
     <div className='flex flex-col gap-4'>

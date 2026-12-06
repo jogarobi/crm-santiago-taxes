@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -26,7 +26,13 @@ interface EditBusinessDialogProps {
   business: Business | null;
 }
 
-export function EditBusinessDialog({
+export function EditBusinessDialog(props: EditBusinessDialogProps) {
+  return props.open ? (
+    <EditBusinessDialogForm key={props.business?.id} {...props} />
+  ) : null;
+}
+
+function EditBusinessDialogForm({
   open,
   onOpenChange,
   accountId,
@@ -39,33 +45,15 @@ export function EditBusinessDialog({
   const [datePickerOpen, setDatePickerOpen] = useState(false);
 
   const [formData, setFormData] = useState({
-    registeredName: '',
-    entityId: '',
-    ein: '',
-    address: '',
+    registeredName: business?.registeredName || '',
+    entityId: business?.entityId?.toString() || '',
+    ein: business?.ein || '',
+    address: business?.address || '',
   });
 
   const [establishedDate, setEstablishedDate] = useState<Date | undefined>(
-    undefined
+    business?.establishedDate ? new Date(business.establishedDate) : undefined,
   );
-
-  // Initialize form data when business prop changes
-  useEffect(() => {
-    if (business) {
-      setFormData({
-        registeredName: business.registeredName || '',
-        entityId: business.entityId?.toString() || '',
-        ein: business.ein || '',
-        address: business.address || '',
-      });
-
-      if (business.establishedDate) {
-        setEstablishedDate(new Date(business.establishedDate));
-      } else {
-        setEstablishedDate(undefined);
-      }
-    }
-  }, [business]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,7 +68,9 @@ export function EditBusinessDialog({
 
     try {
       // Strip hyphens from EIN before submitting
-      const cleanedEin = formData.ein ? formData.ein.replace(/-/g, '') : undefined;
+      const cleanedEin = formData.ein
+        ? formData.ein.replace(/-/g, '')
+        : undefined;
 
       await updateBusiness.mutateAsync({
         accountId,
@@ -259,7 +249,7 @@ export function EditBusinessDialog({
             </Button>
             <Button
               type='submit'
-              className='bg-purple cursor-pointer'
+              className='cursor-pointer'
               disabled={updateBusiness.isPending}
             >
               {updateBusiness.isPending ? (

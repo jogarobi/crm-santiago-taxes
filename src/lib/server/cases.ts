@@ -1,6 +1,4 @@
 import 'server-only';
-import { addDays } from 'date-fns';
-import { getCurrentStaff } from '@/lib/auth-utils';
 import { logHistory } from '@/lib/history';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import type { Case } from '@/lib/types/case';
@@ -68,53 +66,6 @@ export async function openTaskCounts(caseIds: number[]): Promise<Map<number, num
     if (t.caseId !== null) counts.set(t.caseId, (counts.get(t.caseId) ?? 0) + 1);
   }
   return counts;
-}
-
-/**
- * Creates the tasks a case gets when it opens (stageId = null templates) or
- * enters a stage. Assignee: the template's staff, else the case owner, else
- * the person acting. Templates with no possible assignee are skipped (Tasks
- * require a staffId). Returns the number of tasks created.
- */
-export async function createTasksFromTemplates(params: {
-  caseRow: { id: number; clientId: number | null; businessId: number | null; serviceId: number; staffId: number | null };
-  stageId: number | null;
-  session: SessionLike;
-}): Promise<number> {
-  const { caseRow, stageId, session } = params;
-
-  let query = supabaseAdmin
-    .from('ServiceTaskTemplates')
-    .select('title, offsetDays, assignStaffId')
-    .eq('serviceId', caseRow.serviceId)
-    .order('position', { ascending: true });
-  query = stageId === null ? query.is('stageId', null) : query.eq('stageId', stageId);
-  const { data: templates, error } = await query;
-  if (error) throw error;
-  if (!templates || templates.length === 0) return 0;
-
-  const actorStaffId = (await getCurrentStaff(session))?.id ?? null;
-  const now = new Date();
-  const rows = templates
-    .map((t) => ({
-      clientId: caseRow.clientId,
-      businessId: caseRow.businessId,
-      caseId: caseRow.id,
-      title: t.title.slice(0, 200),
-      content: t.title,
-      status: 'todo',
-      staffId: t.assignStaffId ?? caseRow.staffId ?? actorStaffId,
-      dueAt: addDays(now, t.offsetDays).toISOString(),
-      createdBy: session.user.id,
-      createdByStaffId: actorStaffId,
-      createdAt: now.toISOString(),
-    }))
-    .filter((r): r is typeof r & { staffId: number } => r.staffId !== null);
-  if (rows.length === 0) return 0;
-
-  const { error: insertError } = await supabaseAdmin.from('Tasks').insert(rows);
-  if (insertError) throw insertError;
-  return rows.length;
 }
 
 /** History entry for a case event, on the case's client or business. */

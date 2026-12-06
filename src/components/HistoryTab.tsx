@@ -251,11 +251,7 @@ export function HistoryTab({
               </Button>
             )}
             {onAddNote && (
-              <Button
-                size='sm'
-                className='cursor-pointer bg-purple'
-                onClick={onAddNote}
-              >
+              <Button size='sm' className='cursor-pointer' onClick={onAddNote}>
                 <PlusIcon /> Add note
               </Button>
             )}

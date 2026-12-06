@@ -36,7 +36,9 @@ export function AddContactDialog({
     setError(null);
 
     if (!contactValue.trim()) {
-      setError(`Please provide a ${contactType === 'email' ? 'email' : 'phone number'}`);
+      setError(
+        `Please provide a ${contactType === 'email' ? 'email' : 'phone number'}`,
+      );
       return;
     }
 
@@ -115,7 +117,11 @@ export function AddContactDialog({
               value={contactValue}
               className='p-2'
               onChange={(e) => setContactValue(e.target.value)}
-              placeholder={contactType === 'email' ? 'contact@example.com' : '(555) 123-4567'}
+              placeholder={
+                contactType === 'email'
+                  ? 'contact@example.com'
+                  : '(555) 123-4567'
+              }
             />
           </div>
 
@@ -130,7 +136,7 @@ export function AddContactDialog({
             </Button>
             <Button
               type='submit'
-              className='bg-purple cursor-pointer'
+              className='cursor-pointer'
               disabled={createContact.isPending}
             >
               {createContact.isPending ? (

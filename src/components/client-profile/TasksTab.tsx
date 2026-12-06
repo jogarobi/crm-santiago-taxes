@@ -16,7 +16,7 @@ export function TasksTab({
     <div className='rounded-xl border bg-white p-6'>
       <div className='mb-6 flex items-center justify-between'>
         <h3 className='text-lg font-semibold'>Tasks</h3>
-        <Button className='cursor-pointer bg-purple' onClick={onNewTask}>
+        <Button className='cursor-pointer' onClick={onNewTask}>
           <span>New Task</span>
           <PlusIcon />
         </Button>

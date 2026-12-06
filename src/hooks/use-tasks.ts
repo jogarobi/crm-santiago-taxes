@@ -25,6 +25,8 @@ export interface FetchTasksParams {
   /** 'open' = anything not done. */
   status?: TaskStatus | 'open';
   scope?: TaskScope;
+  /** 'completed': most recently completed first. Default: by due date. */
+  sort?: 'completed';
   assignedTo?: string;
   search?: string;
   dateFrom?: string;
@@ -65,6 +67,9 @@ async function fetchTasks(
   }
   if (params?.scope) {
     urlParams.append('scope', params.scope);
+  }
+  if (params?.sort) {
+    urlParams.append('sort', params.sort);
   }
   if (params?.status) {
     urlParams.append('status', params.status);

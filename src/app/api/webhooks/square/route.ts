@@ -218,7 +218,7 @@ async function handleBookingEvent(event: SquareWebhookEvent) {
 
       const { data: existing } = await supabaseAdmin
         .from('Appointments')
-        .select('id')
+        .select('id, startAt, status')
         .eq('squareId', booking.id)
         .maybeSingle();
 
@@ -274,6 +274,22 @@ async function handleBookingEvent(event: SquareWebhookEvent) {
           })
           .eq('squareId', booking.id);
         console.log('✅ Appointment updated:', booking.id);
+
+        // History only when something a person cares about changed.
+        const moved = existing.startAt !== baseValues.startAt;
+        const statusChanged = existing.status !== baseValues.status;
+        if (moved || statusChanged) {
+          await logHistory({
+            clientId,
+            category: 'appointment',
+            title: moved
+              ? `Appointment${serviceName ? ` for ${serviceName}` : ''} rescheduled to ${new Date(baseValues.startAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/New_York' })}`
+              : `Appointment${serviceName ? ` for ${serviceName}` : ''} is now ${baseValues.status.toLowerCase().replace(/_/g, ' ')}`,
+            createdBy: createdBy || 'SQUARE_WEBHOOK',
+            entity: 'appointment',
+            entityId: existing.id,
+          });
+        }
       }
       break;
     }

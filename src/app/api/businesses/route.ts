@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requirePermission } from '@/lib/auth-utils';
+import {apiRequirePermission} from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
 type ClientLite = { id: number; firstName: string; lastName: string };
@@ -24,7 +24,8 @@ type BusinessListRow = {
 
 export async function GET(request: Request) {
   try {
-    await requirePermission({ business: ['read'] });
+    const auth = await apiRequirePermission({ business: ['read'] });
+    if (!auth.ok) return auth.response;
     const { searchParams } = new URL(request.url);
     const search = searchParams.get('search');
     const pageSize = parseInt(searchParams.get('pageSize') || '10');

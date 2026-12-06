@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requirePermission } from '@/lib/auth-utils';
+import {apiRequirePermission} from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import type { Database } from '@/db/db.types';
 
@@ -10,7 +10,9 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { session } = await requirePermission({ staff: ['update'] });
+    const auth = await apiRequirePermission({ staff: ['update'] });
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
 
     const { id: idString } = await params;
     const id = parseInt(idString);
@@ -75,7 +77,8 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await requirePermission({ staff: ['delete'] });
+    const auth = await apiRequirePermission({ staff: ['delete'] });
+    if (!auth.ok) return auth.response;
 
     const { id: idString } = await params;
     const id = parseInt(idString);

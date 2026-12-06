@@ -51,7 +51,7 @@ export function CreateNoteDialog({
   const { data: accountsData, isLoading: isLoadingAccounts } = useAccounts(
     isGlobalMode && debouncedSearch
       ? { search: debouncedSearch, pageSize }
-      : undefined
+      : undefined,
   );
 
   const accounts = accountsData?.data || [];
@@ -267,7 +267,7 @@ export function CreateNoteDialog({
                 </Button>
                 <Button
                   type='submit'
-                  className='bg-purple cursor-pointer'
+                  className='cursor-pointer'
                   disabled={createNote.isPending}
                 >
                   {createNote.isPending ? (

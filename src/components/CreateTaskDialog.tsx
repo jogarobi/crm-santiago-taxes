@@ -568,7 +568,7 @@ export function CreateTaskDialog({
                 </Button>
                 <Button
                   type='submit'
-                  className='bg-purple cursor-pointer'
+                  className='cursor-pointer'
                   disabled={createTask.isPending}
                 >
                   {createTask.isPending ? (

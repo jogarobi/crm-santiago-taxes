@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
@@ -78,7 +78,13 @@ interface EditClientDialogProps {
   account: Account | null;
 }
 
-export function EditClientDialog({
+export function EditClientDialog(props: EditClientDialogProps) {
+  return props.open ? (
+    <EditClientDialogForm key={props.account?.id} {...props} />
+  ) : null;
+}
+
+function EditClientDialogForm({
   open,
   onOpenChange,
   account,
@@ -88,37 +94,18 @@ export function EditClientDialog({
   const [datePickerOpen, setDatePickerOpen] = useState(false);
 
   const [formData, setFormData] = useState({
-    firstName: '',
-    lastName: '',
-    ssnLastFour: '',
-    address: '',
-    city: '',
-    state: '',
-    zipCode: '',
+    firstName: account?.firstName || '',
+    lastName: account?.lastName || '',
+    ssnLastFour: account?.ssnLastFour || '',
+    address: account?.address || '',
+    city: account?.city || '',
+    state: account?.state || '',
+    zipCode: account?.zipCode || '',
   });
 
-  const [dateOfBirth, setDateOfBirth] = useState<Date | undefined>(undefined);
-
-  // Initialize form data when account prop changes
-  useEffect(() => {
-    if (account) {
-      setFormData({
-        firstName: account.firstName || '',
-        lastName: account.lastName || '',
-        ssnLastFour: account.ssnLastFour || '',
-        address: account.address || '',
-        city: account.city || '',
-        state: account.state || '',
-        zipCode: account.zipCode || '',
-      });
-
-      if (account.dateOfBirth) {
-        setDateOfBirth(new Date(account.dateOfBirth));
-      } else {
-        setDateOfBirth(undefined);
-      }
-    }
-  }, [account]);
+  const [dateOfBirth, setDateOfBirth] = useState<Date | undefined>(
+    account?.dateOfBirth ? new Date(account.dateOfBirth) : undefined,
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -351,7 +338,7 @@ export function EditClientDialog({
             </Button>
             <Button
               type='submit'
-              className='bg-purple cursor-pointer'
+              className='cursor-pointer'
               disabled={updateAccount.isPending}
             >
               {updateAccount.isPending ? (

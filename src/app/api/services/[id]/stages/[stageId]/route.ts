@@ -33,14 +33,17 @@ export async function PATCH(request: Request, { params }: Params) {
     if (body.isTerminal !== undefined) update.isTerminal = Boolean(body.isTerminal);
 
     const { data, error } = await supabaseAdmin
-      .from('ServiceStages')
-      .update(update)
-      .eq('id', parsed.stageId)
-      .eq('serviceId', parsed.serviceId)
+      .rpc('update_case_stage_definition', {
+        p_service: parsed.serviceId,
+        p_stage: parsed.stageId,
+        p_actor_uid: auth.session.user.id,
+        p_update: update,
+      })
       .select('id, serviceId, name, position, isTerminal')
       .maybeSingle();
     if (error) throw error;
     if (!data) return NextResponse.json({ error: 'Stage not found' }, { status: 404 });
+
     return NextResponse.json({ stage: data });
   } catch (error) {
     console.error('Error updating stage:', error instanceof Error ? error.message : error);

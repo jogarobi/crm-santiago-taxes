@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
@@ -23,7 +23,13 @@ interface EditContactDialogProps {
   contact: AccountContact | null;
 }
 
-export function EditContactDialog({
+export function EditContactDialog(props: EditContactDialogProps) {
+  return props.open ? (
+    <EditContactDialogForm key={props.contact?.id} {...props} />
+  ) : null;
+}
+
+function EditContactDialogForm({
   open,
   onOpenChange,
   accountId,
@@ -31,15 +37,10 @@ export function EditContactDialog({
 }: EditContactDialogProps) {
   const updateContact = useUpdateAccountContact();
   const [error, setError] = useState<string | null>(null);
-  const [contactType, setContactType] = useState<'email' | 'phone'>('email');
-  const [contactValue, setContactValue] = useState('');
-
-  useEffect(() => {
-    if (contact) {
-      setContactType(contact.contactType as 'email' | 'phone');
-      setContactValue(contact.contactValue);
-    }
-  }, [contact]);
+  const [contactType, setContactType] = useState<'email' | 'phone'>(
+    contact?.contactType === 'phone' ? 'phone' : 'email',
+  );
+  const [contactValue, setContactValue] = useState(contact?.contactValue ?? '');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,7 +49,9 @@ export function EditContactDialog({
     if (!contact) return;
 
     if (!contactValue.trim()) {
-      setError(`Please provide a ${contactType === 'email' ? 'email' : 'phone number'}`);
+      setError(
+        `Please provide a ${contactType === 'email' ? 'email' : 'phone number'}`,
+      );
       return;
     }
 
@@ -126,7 +129,11 @@ export function EditContactDialog({
               value={contactValue}
               className='p-2'
               onChange={(e) => setContactValue(e.target.value)}
-              placeholder={contactType === 'email' ? 'contact@example.com' : '(555) 123-4567'}
+              placeholder={
+                contactType === 'email'
+                  ? 'contact@example.com'
+                  : '(555) 123-4567'
+              }
             />
           </div>
 
@@ -141,7 +148,7 @@ export function EditContactDialog({
             </Button>
             <Button
               type='submit'
-              className='bg-purple cursor-pointer'
+              className='cursor-pointer'
               disabled={updateContact.isPending}
             >
               {updateContact.isPending ? (

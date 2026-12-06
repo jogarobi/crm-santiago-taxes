@@ -75,17 +75,11 @@ async function fetchNote(noteId: number): Promise<Note> {
 }
 
 async function createNote(accountId: number | null, data: CreateNoteInput): Promise<Note> {
-  const payload: any = {
+  const payload = {
     content: data.content,
+    ...(accountId ? { accountId } : {}),
+    ...(data.businessId ? { businessId: data.businessId } : {}),
   };
-
-  if (accountId) {
-    payload.accountId = accountId;
-  }
-
-  if (data.businessId) {
-    payload.businessId = data.businessId;
-  }
 
   const response = await fetch('/api/notes', {
     method: 'POST',
@@ -178,7 +172,6 @@ export function useUpdateNote() {
     mutationFn: ({
       noteId,
       data,
-      accountId,
     }: {
       noteId: number;
       data: UpdateNoteInput;
@@ -205,7 +198,7 @@ export function useDeleteNote() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ noteId, accountId }: { noteId: number; accountId?: number }) =>
+    mutationFn: ({ noteId }: { noteId: number; accountId?: number }) =>
       deleteNote(noteId),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: noteKeys.detail(variables.noteId) });

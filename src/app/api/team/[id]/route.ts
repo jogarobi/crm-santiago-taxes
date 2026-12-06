@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { apiRequirePermission } from '@/lib/auth-utils';
 import { square } from '@/app/api/clients';
 import {
   TeamMember,
@@ -12,6 +13,8 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const auth = await apiRequirePermission({ staff: ['read'] });
+    if (!auth.ok) return auth.response;
     const { id } = await params;
 
     if (!id) {

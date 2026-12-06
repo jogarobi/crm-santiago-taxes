@@ -8,23 +8,23 @@ export function Breadcrumbs() {
   const { breadcrumbs } = useBreadcrumbs();
 
   return (
-    <nav aria-label='Breadcrumb' className='flex items-center gap-2 text-sm'>
+    <nav aria-label='Breadcrumb' className='flex min-w-0 items-center gap-1.5 overflow-hidden text-sm sm:gap-2'>
       {breadcrumbs.map((breadcrumb, index) => {
         const isLast = index === breadcrumbs.length - 1;
 
         return (
-          <div key={breadcrumb.href} className='flex items-center gap-2'>
+          <div key={breadcrumb.href} className='flex min-w-0 items-center gap-1.5 sm:gap-2'>
             {index > 0 && (
-              <ChevronRightIcon className='w-4 h-4 text-neutral-400' />
+              <ChevronRightIcon className='size-4 shrink-0 text-muted-foreground' />
             )}
             {isLast ? (
-              <span className='text-neutral-900 text-[15px] font-medium'>
+              <span aria-current='page' title={breadcrumb.label} className='truncate font-medium text-foreground sm:text-[15px]'>
                 {breadcrumb.label}
               </span>
             ) : (
               <Link
                 href={breadcrumb.href}
-                className='text-neutral-600 hover:text-neutral-900 text-[15px] transition-colors'
+                className='truncate text-muted-foreground transition-colors hover:text-foreground sm:text-[15px]'
               >
                 {breadcrumb.label}
               </Link>

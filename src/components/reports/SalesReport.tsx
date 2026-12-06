@@ -21,6 +21,7 @@ import {
   YAxis,
 } from 'recharts';
 import { Button } from '@/components/ui/button';
+import { ServiceBadge } from '@/components/ServiceBadge';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   ChartContainer,
@@ -342,7 +343,7 @@ export function SalesReport({ range }: { range: RangeValue }) {
               <tbody className='divide-y'>
                 {items.map((i) => (
                   <tr key={i.name}>
-                    <td className='py-1.5'>{i.name}</td>
+                    <td className='py-1.5'><ServiceBadge name={i.name} variant='dot' /></td>
                     <td className='py-1.5 text-right tabular-nums'>
                       {i.quantity}
                     </td>

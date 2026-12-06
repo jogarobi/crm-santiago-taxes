@@ -172,7 +172,9 @@ export function NoteDetailDialog({
                 </div>
 
                 <div className='border-t pt-6 mt-3 text-sm text-neutral-500 flex flex-col gap-2'>
-                  <p>Created by: <StaffName id={note.createdBy} /></p>
+                  <p>
+                    Created by: <StaffName id={note.createdBy} />
+                  </p>
                   <p>Created on: {fmtDateTime(note.createdAt)}</p>
                 </div>
               </div>
@@ -191,7 +193,7 @@ export function NoteDetailDialog({
                 </Button>
                 <Button
                   type='button'
-                  className='bg-purple cursor-pointer'
+                  className='cursor-pointer'
                   onClick={handleSave}
                   disabled={updateNote.isPending}
                 >

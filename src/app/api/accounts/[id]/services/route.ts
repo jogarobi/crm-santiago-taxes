@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requirePermission } from '@/lib/auth-utils';
+import {apiRequirePermission} from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
 type ProvidedServiceRow = {
@@ -16,7 +16,8 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requirePermission({ client: ['read'] });
+    const auth = await apiRequirePermission({ client: ['read'] });
+    if (!auth.ok) return auth.response;
 
     const { id } = await params;
     const accountId = parseInt(id);
@@ -64,7 +65,9 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const { session } = await requirePermission({ client: ['update'] });
+    const auth = await apiRequirePermission({ client: ['update'] });
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
 
     const { id } = await params;
     const accountId = parseInt(id);
@@ -125,7 +128,8 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requirePermission({ client: ['update'] });
+    const auth = await apiRequirePermission({ client: ['update'] });
+    if (!auth.ok) return auth.response;
 
     const { id } = await params;
     const accountId = parseInt(id);

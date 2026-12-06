@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -17,7 +17,13 @@ interface EditServiceDialogProps {
   onSuccess?: () => void;
 }
 
-export function EditServiceDialog({
+export function EditServiceDialog(props: EditServiceDialogProps) {
+  return props.open ? (
+    <EditServiceDialogForm key={props.service?.id} {...props} />
+  ) : null;
+}
+
+function EditServiceDialogForm({
   open,
   onOpenChange,
   service,
@@ -26,18 +32,9 @@ export function EditServiceDialog({
   const updateService = useUpdateService();
   const [error, setError] = useState<string | null>(null);
   const [formData, setFormData] = useState({
-    name: '',
-    isActive: true,
+    name: service?.name ?? '',
+    isActive: service?.isActive ?? true,
   });
-
-  useEffect(() => {
-    if (service) {
-      setFormData({
-        name: service.name,
-        isActive: service.isActive,
-      });
-    }
-  }, [service]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,7 +98,9 @@ export function EditServiceDialog({
               id='name'
               value={formData.name}
               className='p-2'
-              onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
+              onChange={(e) =>
+                setFormData((prev) => ({ ...prev, name: e.target.value }))
+              }
               required
               placeholder='e.g., Tax Preparation'
             />
@@ -134,7 +133,7 @@ export function EditServiceDialog({
             </Button>
             <Button
               type='submit'
-              className='bg-purple cursor-pointer'
+              className='cursor-pointer'
               disabled={updateService.isPending}
             >
               {updateService.isPending ? (

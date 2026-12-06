@@ -7,6 +7,7 @@ import {
   CheckIcon,
   FlagIcon,
   GripVerticalIcon,
+  ListOrderedIcon,
   Loader2,
   PencilIcon,
   PlusIcon,
@@ -23,13 +24,22 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { useServices, useUpdateService } from '@/hooks/use-services';
+import { useUpdateService } from '@/hooks/use-services';
 import { useStaff } from '@/hooks/use-staff';
 import {
   useServiceStageMutations,
   useServiceStages,
   useServiceTemplates,
 } from '@/hooks/use-service-stages';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet';
+import type { Service } from '@/lib/types/service';
 import { cn } from '@/lib/utils';
 import type { ServiceStage, ServiceTaskTemplate } from '@/lib/types/case';
 
@@ -194,8 +204,8 @@ function StageRow({
         onDrop();
       }}
       className={cn(
-        'flex flex-col gap-3 rounded-lg border bg-white p-3',
-        isDragOver && 'border-purple',
+        'flex flex-col gap-3 rounded-lg border bg-background p-3',
+        isDragOver && 'border-brand',
       )}
     >
       <div className='flex items-center gap-2'>
@@ -221,6 +231,7 @@ function StageRow({
               size='sm'
               variant='outline'
               className='h-8 cursor-pointer'
+              aria-label='Save stage name'
               onClick={() =>
                 run(async () => {
                   await m.updateStage.mutateAsync({ id: stage.id, name });
@@ -241,12 +252,12 @@ function StageRow({
             )}
             <button
               type='button'
-              title='Rename'
+              aria-label={`Rename ${stage.name}`}
               onClick={() => {
                 setName(stage.name);
                 setEditing(true);
               }}
-              className='cursor-pointer text-neutral-400 hover:text-purple'
+              className='cursor-pointer text-muted-foreground hover:text-brand'
             >
               <PencilIcon size={14} />
             </button>
@@ -256,6 +267,7 @@ function StageRow({
           Final
           <Switch
             checked={stage.isTerminal}
+            disabled={m.updateStage.isPending}
             onCheckedChange={(v) =>
               run(() =>
                 m.updateStage.mutateAsync({ id: stage.id, isTerminal: v }),
@@ -268,7 +280,7 @@ function StageRow({
           title='Move up'
           disabled={index === 0}
           onClick={() => onMove(index, index - 1)}
-          className='cursor-pointer text-neutral-400 hover:text-purple disabled:opacity-30'
+          className='cursor-pointer text-neutral-400 hover:text-brand disabled:opacity-30'
         >
           <ArrowUpIcon size={14} />
         </button>
@@ -277,7 +289,7 @@ function StageRow({
           title='Move down'
           disabled={index === count - 1}
           onClick={() => onMove(index, index + 1)}
-          className='cursor-pointer text-neutral-400 hover:text-purple disabled:opacity-30'
+          className='cursor-pointer text-neutral-400 hover:text-brand disabled:opacity-30'
         >
           <ArrowDownIcon size={14} />
         </button>
@@ -365,8 +377,10 @@ function ServiceColorPicker({
 }
 
 function StagesPanel({ serviceId }: { serviceId: number }) {
-  const { data: stages, isLoading } = useServiceStages(serviceId);
-  const { data: templates } = useServiceTemplates(serviceId);
+  const stageQuery = useServiceStages(serviceId);
+  const templateQuery = useServiceTemplates(serviceId);
+  const { data: stages } = stageQuery;
+  const { data: templates } = templateQuery;
   const m = useServiceStageMutations(serviceId);
   const [newStage, setNewStage] = useState('');
   const [dragFrom, setDragFrom] = useState<number | null>(null);
@@ -375,7 +389,8 @@ function StagesPanel({ serviceId }: { serviceId: number }) {
 
   const list = stages ?? [];
   const move = (from: number, to: number) => {
-    if (from === to || to < 0 || to >= list.length) return;
+    if (from === to || to < 0 || to >= list.length || m.reorderStages.isPending) return;
+    setError(null);
     const order = list.map((s) => s.id);
     const [id] = order.splice(from, 1);
     order.splice(to, 0, id);
@@ -392,10 +407,26 @@ function StagesPanel({ serviceId }: { serviceId: number }) {
     }
   };
 
-  if (isLoading) {
+  if (stageQuery.isLoading || templateQuery.isLoading) {
     return (
       <div className='flex items-center gap-2 py-8 text-sm text-neutral-500'>
         <Loader2 className='size-4 animate-spin' /> Loading stages...
+      </div>
+    );
+  }
+
+  if (stageQuery.isError || templateQuery.isError) {
+    return (
+      <div className='flex flex-wrap items-center gap-3'>
+        <p role='alert' className='text-sm text-destructive'>
+          Couldn&apos;t load stages and task templates.
+        </p>
+        <Button variant='outline' size='sm' onClick={() => {
+          void stageQuery.refetch();
+          void templateQuery.refetch();
+        }}>
+          Retry
+        </Button>
       </div>
     );
   }
@@ -420,7 +451,13 @@ function StagesPanel({ serviceId }: { serviceId: number }) {
             closes it.
           </p>
         )}
-        <ol className='flex flex-col gap-2' onDragEnd={() => setDragOver(null)}>
+        <ol
+          className='flex flex-col gap-2'
+          onDragEnd={() => {
+            setDragFrom(null);
+            setDragOver(null);
+          }}
+        >
           {list.map((stage, index) => (
             <StageRow
               key={stage.id}
@@ -445,11 +482,14 @@ function StagesPanel({ serviceId }: { serviceId: number }) {
         </ol>
         <div className='flex items-center gap-2'>
           <Input
+            aria-label='New stage name'
             value={newStage}
             onChange={(e) => setNewStage(e.target.value)}
             placeholder='New stage name'
             className='max-w-xs'
-            onKeyDown={(e) => e.key === 'Enter' && newStage.trim() && add()}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && newStage.trim() && !m.addStage.isPending) void add();
+            }}
           />
           <Button
             variant='outline'
@@ -466,70 +506,31 @@ function StagesPanel({ serviceId }: { serviceId: number }) {
   );
 }
 
-/** Settings → Services & stages: per-service stages and task templates. */
-export function ServiceStagesEditor() {
-  const { data: servicesData, isLoading } = useServices({ limit: 100 });
-  const services = (servicesData?.services ?? [])
-    .slice()
-    .sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''));
-  const [selected, setSelected] = useState<number | null>(null);
-  const current = selected ?? services[0]?.id ?? null;
-
+export function ServiceStagesEditor({ service }: { service: Service }) {
   return (
-    <div className='overflow-hidden rounded-lg border bg-white'>
-      <div className='border-b p-6'>
-        <h2 className='text-xl font-semibold'>Services &amp; stages</h2>
-        <p className='mt-1 text-sm text-neutral-600'>
-          The steps a case goes through for each service, and the tasks created
-          automatically along the way. Drag stages to reorder them.
-        </p>
-      </div>
-      {isLoading ? (
-        <div className='flex items-center gap-2 p-6 text-sm text-neutral-500'>
-          <Loader2 className='size-4 animate-spin' /> Loading services...
+    <Sheet>
+      <SheetTrigger asChild>
+        <Button
+          variant='outline'
+          size='sm'
+          aria-label={`Manage stages for ${service.name}`}
+        >
+          <ListOrderedIcon />
+          Stages
+        </Button>
+      </SheetTrigger>
+      <SheetContent className='w-full gap-0 sm:max-w-xl'>
+        <SheetHeader className='border-b px-4 pr-12 sm:px-6'>
+          <SheetTitle className='text-lg'>{service.name}</SheetTitle>
+          <SheetDescription>
+            Manage case stages, service color, and task templates.
+          </SheetDescription>
+        </SheetHeader>
+        <div className='min-h-0 flex-1 space-y-6 overflow-y-auto p-4 sm:p-6'>
+          <ServiceColorPicker serviceId={service.id} color={service.color ?? null} />
+          <StagesPanel serviceId={service.id} />
         </div>
-      ) : (
-        <div className='grid grid-cols-[240px_1fr]'>
-          <ul className='max-h-[640px] overflow-y-auto border-r py-2'>
-            {services.map((s) => (
-              <li key={s.id}>
-                <button
-                  type='button'
-                  onClick={() => setSelected(s.id)}
-                  className={cn(
-                    'w-full cursor-pointer px-4 py-2 text-left text-sm hover:bg-neutral-50',
-                    current === s.id && 'bg-purple/5 font-medium text-purple',
-                    !s.isActive && 'text-neutral-400',
-                  )}
-                >
-                  <span className='flex items-center gap-2'>
-                    <span
-                      className='size-2.5 shrink-0 rounded-full'
-                      style={{ backgroundColor: s.color ?? '#6b7280' }}
-                    />
-                    {s.name}
-                    {!s.isActive && ' (inactive)'}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className='p-6'>
-            {current ? (
-              <div className='flex flex-col gap-6'>
-                <ServiceColorPicker
-                  key={`color-${current}`}
-                  serviceId={current}
-                  color={services.find((s) => s.id === current)?.color ?? null}
-                />
-                <StagesPanel key={current} serviceId={current} />
-              </div>
-            ) : (
-              <p className='text-sm text-neutral-500'>No services yet.</p>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
+      </SheetContent>
+    </Sheet>
   );
 }

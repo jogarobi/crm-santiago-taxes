@@ -11,7 +11,10 @@ import {
   MailIcon,
   PhoneIcon,
 } from 'lucide-react';
-import { useAccountContacts, useDeleteAccountContact } from '@/hooks/use-account-contact';
+import {
+  useAccountContacts,
+  useDeleteAccountContact,
+} from '@/hooks/use-account-contact';
 import type { AccountContact } from '@/lib/types/account-contact';
 import { AddContactDialog } from './AddContactDialog';
 import { EditContactDialog } from './EditContactDialog';
@@ -87,10 +90,16 @@ export function ManageContactsDialog({
   const [addContactDialogOpen, setAddContactDialogOpen] = useState(false);
   const [editContactDialogOpen, setEditContactDialogOpen] = useState(false);
   const [deleteContactDialogOpen, setDeleteContactDialogOpen] = useState(false);
-  const [selectedContact, setSelectedContact] = useState<AccountContact | null>(null);
+  const [selectedContact, setSelectedContact] = useState<AccountContact | null>(
+    null,
+  );
 
-  const phones = contacts?.filter((c) => c.contactType.toLowerCase().includes('phone')) ?? [];
-  const emails = contacts?.filter((c) => c.contactType.toLowerCase().includes('email')) ?? [];
+  const phones =
+    contacts?.filter((c) => c.contactType.toLowerCase().includes('phone')) ??
+    [];
+  const emails =
+    contacts?.filter((c) => c.contactType.toLowerCase().includes('email')) ??
+    [];
 
   const handleDeleteClick = (contact: AccountContact) => {
     setSelectedContact(contact);
@@ -105,7 +114,10 @@ export function ManageContactsDialog({
   const handleDeleteConfirm = async () => {
     if (!selectedContact) return;
     try {
-      await deleteContact.mutateAsync({ accountId, contactId: selectedContact.id });
+      await deleteContact.mutateAsync({
+        accountId,
+        contactId: selectedContact.id,
+      });
       setDeleteContactDialogOpen(false);
       setSelectedContact(null);
     } catch (error) {
@@ -121,7 +133,7 @@ export function ManageContactsDialog({
             <div className='flex items-center justify-between'>
               <DialogTitle className='text-xl'>Manage Contacts</DialogTitle>
               <Button
-                className='bg-purple cursor-pointer mr-6'
+                className='cursor-pointer mr-6'
                 size='sm'
                 onClick={() => setAddContactDialogOpen(true)}
               >
@@ -134,17 +146,23 @@ export function ManageContactsDialog({
           {isLoading ? (
             <div className='flex items-center justify-center py-12'>
               <Loader2 className='w-6 h-6 animate-spin text-purple' />
-              <span className='ml-3 text-[15px] text-neutral-600'>Loading contacts...</span>
+              <span className='ml-3 text-[15px] text-neutral-600'>
+                Loading contacts...
+              </span>
             </div>
           ) : (
             <div className='flex flex-col gap-5 mt-2'>
               <div>
                 <div className='flex items-center gap-2 mb-2'>
                   <PhoneIcon size={14} className='text-neutral-500' />
-                  <span className='text-sm font-medium text-neutral-600'>Phone Numbers</span>
+                  <span className='text-sm font-medium text-neutral-600'>
+                    Phone Numbers
+                  </span>
                 </div>
                 {phones.length === 0 ? (
-                  <p className='text-sm text-neutral-400 px-3 py-2'>No phone numbers added</p>
+                  <p className='text-sm text-neutral-400 px-3 py-2'>
+                    No phone numbers added
+                  </p>
                 ) : (
                   <div className='flex flex-col'>
                     {phones.map((contact) => (
@@ -163,10 +181,14 @@ export function ManageContactsDialog({
               <div className='border-t pt-4'>
                 <div className='flex items-center gap-2 mb-2'>
                   <MailIcon size={14} className='text-neutral-500' />
-                  <span className='text-sm font-medium text-neutral-600'>Email Addresses</span>
+                  <span className='text-sm font-medium text-neutral-600'>
+                    Email Addresses
+                  </span>
                 </div>
                 {emails.length === 0 ? (
-                  <p className='text-sm text-neutral-400 px-3 py-2'>No email addresses added</p>
+                  <p className='text-sm text-neutral-400 px-3 py-2'>
+                    No email addresses added
+                  </p>
                 ) : (
                   <div className='flex flex-col'>
                     {emails.map((contact) => (
@@ -199,16 +221,22 @@ export function ManageContactsDialog({
         contact={selectedContact}
       />
 
-      <AlertDialog open={deleteContactDialogOpen} onOpenChange={setDeleteContactDialogOpen}>
+      <AlertDialog
+        open={deleteContactDialogOpen}
+        onOpenChange={setDeleteContactDialogOpen}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete Contact</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete this contact? This action cannot be undone.
+              Are you sure you want to delete this contact? This action cannot
+              be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteContact.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleteContact.isPending}>
+              Cancel
+            </AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDeleteConfirm}
               disabled={deleteContact.isPending}

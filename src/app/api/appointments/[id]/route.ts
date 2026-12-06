@@ -2,14 +2,15 @@ import { NextResponse } from 'next/server';
 import { square } from '@/app/api/clients';
 import { Appointment, AppointmentErrorResponse } from '@/lib/types/appointment';
 import { supabaseAdmin } from '@/lib/supabase/admin';
-import { requirePermission } from '@/lib/auth-utils';
+import {apiRequirePermission} from '@/lib/auth-utils';
 
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await requirePermission({ appointment: ['read'] });
+    const auth = await apiRequirePermission({ appointment: ['read'] });
+    if (!auth.ok) return auth.response;
 
     const { id } = await params;
 
@@ -74,7 +75,8 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await requirePermission({ appointment: ['update'] });
+    const auth = await apiRequirePermission({ appointment: ['update'] });
+    if (!auth.ok) return auth.response;
 
     const { id } = await params;
     const body = await request.json();
@@ -124,7 +126,8 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await requirePermission({ appointment: ['cancel'] });
+    const auth = await apiRequirePermission({ appointment: ['cancel'] });
+    if (!auth.ok) return auth.response;
 
     const { id } = await params;
     const { searchParams } = new URL(request.url);

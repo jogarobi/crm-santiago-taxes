@@ -297,7 +297,7 @@ export function CreateStaffDialog({
             </Button>
             <Button
               type='submit'
-              className='bg-purple cursor-pointer'
+              className='cursor-pointer'
               disabled={createStaff.isPending}
             >
               {createStaff.isPending ? (

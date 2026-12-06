@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/auth-utils';
+import {apiRequirePermission} from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
 export async function POST(
@@ -7,7 +7,9 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { role } = await requireAuth();
+    const auth = await apiRequirePermission({});
+    if (!auth.ok) return auth.response;
+    const { role } = auth;
 
     // Only owner and admin may change a staff member's password.
     if (role !== 'owner' && role !== 'admin') {

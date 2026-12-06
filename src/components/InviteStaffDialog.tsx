@@ -234,7 +234,7 @@ export function InviteStaffDialog({
             </Button>
             <Button
               type='submit'
-              className='bg-purple cursor-pointer'
+              className='cursor-pointer'
               disabled={isLoading || success}
             >
               {isLoading ? (

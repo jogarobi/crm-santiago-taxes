@@ -187,15 +187,57 @@ export async function PUT(request: Request, { params }: Params) {
       update.recurrenceInterval = recurrence?.interval ?? 1;
     }
 
-    const { data: updated, error } = await supabaseAdmin
-      .from('Tasks')
-      .update(update)
-      .eq('id', taskId)
-      .select(TASK_SELECT)
-      .single();
+    const after = { ...existing, ...update };
+    let next = null;
+    let saved;
+    if (existing.status !== 'done' && after.status === 'done' && after.recurrenceFreq) {
+      const due = nextDueDate(after.dueAt ? new Date(after.dueAt) : new Date(now), {
+        freq: after.recurrenceFreq as RecurrenceFreq,
+        interval: after.recurrenceInterval,
+      }).toISOString();
+      const { data: successorId, error } = await supabaseAdmin.rpc('complete_recurring_task', {
+        p_task: taskId,
+        p_expected_updated_at: existing.updatedAt,
+        p_update: update,
+        p_next_due: due,
+      });
+      if (error?.message === 'TASK_CHANGED') {
+        return NextResponse.json({ error: 'Task changed. Refresh and try again.' }, { status: 409 });
+      }
+      if (error?.message === 'TASK_NOT_FOUND') {
+        return NextResponse.json({ error: 'Task not found' }, { status: 404 });
+      }
+      if (error) throw error;
+      const [completed, successor] = await Promise.all([
+        supabaseAdmin.from('Tasks').select(TASK_SELECT).eq('id', taskId).single(),
+        supabaseAdmin.from('Tasks').select(TASK_SELECT).eq('id', successorId).maybeSingle(),
+      ]);
+      if (successor.error) throw successor.error;
+      if (successor.data && await canAccess(successor.data, role, session)) {
+        next = mapTask(successor.data);
+      }
+      saved = completed;
+    } else {
+      saved = await supabaseAdmin.from('Tasks').update(update).eq('id', taskId).select(TASK_SELECT).single();
+    }
+    const { data: updated, error } = saved;
     if (error) throw error;
 
     const name = summarize(updated.title, 60);
+    const changes: string[] = [];
+    if (existing.dueAt !== updated.dueAt) changes.push('due date');
+    if (existing.clientId !== updated.clientId || existing.businessId !== updated.businessId) {
+      changes.push('client or business');
+    }
+    if (
+      existing.recurrenceFreq !== updated.recurrenceFreq ||
+      existing.recurrenceInterval !== updated.recurrenceInterval
+    ) {
+      changes.push('repeat');
+    }
+    if (existing.title !== updated.title || existing.details !== updated.details) {
+      changes.push('details');
+    }
     let historyTitle: string | null = null;
     if (existing.status !== updated.status) {
       historyTitle =
@@ -204,15 +246,12 @@ export async function PUT(request: Request, { params }: Params) {
           : `Task moved to ${STATUS_LABELS[updated.status] ?? updated.status}: ${name}`;
     } else if (existing.staffId !== updated.staffId) {
       historyTitle = `Task reassigned: ${name}`;
-    } else if (
-      existing.title !== updated.title ||
-      existing.details !== updated.details
-    ) {
-      historyTitle = `Task edited: ${name}`;
     } else if (existing.waitingOn !== updated.waitingOn) {
       historyTitle = updated.waitingOn
         ? `Task waiting on ${updated.waitingOn}: ${name}`
         : `Task no longer waiting: ${name}`;
+    } else if (changes.length) {
+      historyTitle = `Task edited (${changes.join(', ')}): ${name}`;
     }
     if (historyTitle) {
       await logHistory({
@@ -225,45 +264,6 @@ export async function PUT(request: Request, { params }: Params) {
         entity: 'task',
         entityId: updated.id,
       });
-    }
-
-    // Recurring: completing it creates the next occurrence.
-    let next = null;
-    if (
-      existing.status !== 'done' &&
-      updated.status === 'done' &&
-      updated.recurrenceFreq
-    ) {
-      const due = nextDueDate(
-        updated.dueAt ? new Date(updated.dueAt) : new Date(),
-        {
-          freq: updated.recurrenceFreq as RecurrenceFreq,
-          interval: updated.recurrenceInterval,
-        },
-      );
-      const { data: created, error: nextError } = await supabaseAdmin
-        .from('Tasks')
-        .insert({
-          clientId: updated.clientId,
-          businessId: updated.businessId,
-          caseId: updated.caseId,
-          title: updated.title,
-          details: updated.details,
-          content: updated.content,
-          status: 'todo',
-          staffId: updated.staffId,
-          dueAt: due.toISOString(),
-          recurrenceFreq: updated.recurrenceFreq,
-          recurrenceInterval: updated.recurrenceInterval,
-          parentTaskId: updated.parentTaskId ?? updated.id,
-          createdBy: session.user.id,
-          createdByStaffId: updated.createdByStaffId,
-          createdAt: now,
-        })
-        .select(TASK_SELECT)
-        .single();
-      if (nextError) throw nextError;
-      next = mapTask(created);
     }
 
     return NextResponse.json({ success: true, task: mapTask(updated), next });
