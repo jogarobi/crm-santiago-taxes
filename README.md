@@ -1,86 +1,107 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
-
 # Santiago Taxes CRM
 
-A comprehensive CRM system for tax preparation businesses built with Next.js, featuring client management, appointments, payments, tasks, and more.
+An internal CRM for a tax preparation business, built with Next.js and Supabase, with Square
+integration for appointments and payments.
 
 ## Features
 
-- **Client Management** - Track customers and their information
-- **Appointments** - Schedule and manage appointments with Square integration
-- **Payments** - Process payments through Square
-- **Tasks** - Kanban-style task board with 5 status columns
-- **Business Entities** - Manage business clients
-- **Notes** - Add notes to clients and businesses
-- **Staff Management** - Manage team members
-- **Database-Driven Permissions** - Customizable role-based access control
+- **Clients**: client profiles, contacts, relationships, notes, touchpoints and encrypted portal logins
+- **Businesses**: business entities linked to one or more clients
+- **Appointments**: scheduling and availability search, synced with Square Appointments
+- **Payments**: payment history from Square
+- **Services**: service catalog (Square) and services provided to clients
+- **Tasks**: task board with assignment to staff members
+- **Staff**: team management and user accounts
+- **Reports**: dashboard stats and charts
+- **Role-based access**: `owner`, `admin` and `staff` roles
 
-## Permission System
+## Tech stack
 
-This application uses a comprehensive database-driven permission system. See [PERMISSIONS.md](./PERMISSIONS.md) for full documentation.
+- [Next.js 16](https://nextjs.org) (App Router), React 19, TypeScript
+- [Supabase](https://supabase.com): Postgres database and Auth
+- [TanStack Query](https://tanstack.com/query) for data fetching
+- Tailwind CSS v4 and [shadcn/ui](https://ui.shadcn.com)
+- [Square SDK](https://developer.squareup.com) for appointments, payments, customers and catalog
+- Deployed on [Vercel](https://vercel.com)
 
-**Quick Setup:**
-1. Navigate to `/settings`
-2. Click "Initialize Defaults"
-3. Customize permissions for each role as needed
-
-## Getting Started
+## Getting started
 
 ### Prerequisites
 
-- Node.js 18+ installed
-- Turso database account ([turso.tech](https://turso.tech))
-- Square developer account for payments/appointments
+- Node.js 20+
+- [pnpm](https://pnpm.io)
+- A Supabase project
+- A Square developer account (sandbox or production)
 
-### Environment Variables
+### Environment variables
 
-Create a `.env` file in the root directory:
-
-```env
-# Database
-TURSO_DATABASE_URL=your_turso_database_url
-TURSO_AUTH_TOKEN=your_turso_auth_token
-
-# Square API (for payments and appointments)
-SQUARE_ACCESS_TOKEN=your_square_access_token
-SQUARE_ENVIRONMENT=sandbox # or production
-
-# Better Auth
-BETTER_AUTH_SECRET=your_secret_key
-BETTER_AUTH_URL=http://localhost:3000
-```
-
-### Installation
+Copy `.env.example` to `.env` and fill in the values:
 
 ```bash
-# Install dependencies
-npm install
-
-# Run database migrations
-npm run db:generate
-npm run db:migrate
-
-# Start development server
-npm run dev
+cp .env.example .env
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Browser and SSR Supabase client |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Server-only admin client (bypasses RLS) |
+| `SQUARE_ACCESS_TOKEN`, `SQUARE_ENVIRONMENT`, `SQUARE_LOCATION_ID` | Square API |
+| `SQUARE_WEBHOOK_SIGNATURE_KEY` | Square webhook signature verification |
+| `CREDENTIAL_ENCRYPTION_KEY` | 64 hex characters (generate with `openssl rand -hex 32`) |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Run locally
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+pnpm install
+pnpm dev
+```
 
-## Learn More
+Open [http://localhost:3000](http://localhost:3000). Unauthenticated users are redirected to `/login`.
 
-To learn more about Next.js, take a look at the following resources:
+### Other scripts
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+pnpm build   # production build (includes type checking)
+pnpm start   # serve the production build
+pnpm lint    # eslint
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Users and roles
 
-## Deploy on Vercel
+Users sign in with Supabase Auth. Each user's role (`owner`, `admin` or `staff`) is stored in
+their Supabase `app_metadata.role` and is set when a staff member is created from the Staff page.
+Users without a role are treated as `staff`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Permissions for each role are defined in code in `src/lib/auth-utils.ts` (`DEFAULT_PERMISSIONS`).
+There is no permissions table, and permissions cannot be edited at runtime. To change what a role
+can do, edit that matrix and deploy.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Resource | owner | admin | staff |
+| --- | --- | --- | --- |
+| client | create, read, update, delete | create, read, update, delete | read |
+| appointment | create, read, update, delete, cancel | create, read, update, delete, cancel | create, read, update |
+| payment | create, read, refund | create, read | read |
+| report | read, export | read, export | read |
+| staff | create, read, update, delete | read | read |
+| task | create, read, update, delete | create, read, update, delete | create, read, update |
+| business | create, read, update, delete | create, read, update, delete | read |
+| note | create, read, update, delete | create, read, update, delete | create, read, update |
+| service | create, read, update, delete | create, read, update, delete | read |
+
+## Database
+
+The schema lives in Supabase. TypeScript types are generated into `src/db/db.types.ts`. After a
+schema change, regenerate them with the Supabase CLI:
+
+```bash
+supabase gen types typescript --linked > src/db/db.types.ts
+```
+
+## Square webhooks
+
+Point a Square webhook subscription at `/api/webhooks/square` and set
+`SQUARE_WEBHOOK_SIGNATURE_KEY` to the subscription's signature key.
+
+## Contributing
+
+See [AGENTS.md](./AGENTS.md) for architecture notes and coding conventions.
