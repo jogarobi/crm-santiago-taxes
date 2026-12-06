@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requirePermission } from '@/lib/auth-utils';
+import { apiRequirePermission } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import type { Database } from '@/db/db.types';
 
@@ -7,10 +7,11 @@ type ClientUpdate = Database['public']['Tables']['Clients']['Update'];
 
 export async function GET(
   _request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requirePermission({ client: ['read'] });
+    const auth = await apiRequirePermission({ client: ['read'] });
+    if (!auth.ok) return auth.response;
 
     const { id } = await params;
     const accountId = parseInt(id);
@@ -18,7 +19,7 @@ export async function GET(
     if (isNaN(accountId)) {
       return NextResponse.json(
         { error: 'Invalid account ID' },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -39,17 +40,19 @@ export async function GET(
     console.error('Error fetching account:', error);
     return NextResponse.json(
       { error: 'Failed to fetch account' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
 
 export async function PUT(
   request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const { session } = await requirePermission({ client: ['update'] });
+    const auth = await apiRequirePermission({ client: ['update'] });
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
 
     const { id } = await params;
     const accountId = parseInt(id);
@@ -58,7 +61,7 @@ export async function PUT(
     if (isNaN(accountId)) {
       return NextResponse.json(
         { error: 'Invalid account ID' },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -97,17 +100,18 @@ export async function PUT(
     console.error('Error updating account:', error);
     return NextResponse.json(
       { error: 'Failed to update account' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
 
 export async function DELETE(
   _request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requirePermission({ client: ['delete'] });
+    const auth = await apiRequirePermission({ client: ['delete'] });
+    if (!auth.ok) return auth.response;
 
     const { id } = await params;
     const accountId = parseInt(id);
@@ -115,7 +119,7 @@ export async function DELETE(
     if (isNaN(accountId)) {
       return NextResponse.json(
         { error: 'Invalid account ID' },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -140,13 +144,13 @@ export async function DELETE(
 
     return NextResponse.json(
       { message: 'Account deleted successfully' },
-      { status: 200 }
+      { status: 200 },
     );
   } catch (error) {
     console.error('Error deleting account:', error);
     return NextResponse.json(
       { error: 'Failed to delete account' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

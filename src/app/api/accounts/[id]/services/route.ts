@@ -13,7 +13,7 @@ type ProvidedServiceRow = {
 
 export async function GET(
   _request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     await requirePermission({ client: ['read'] });
@@ -21,11 +21,16 @@ export async function GET(
     const { id } = await params;
     const accountId = parseInt(id);
     if (isNaN(accountId))
-      return NextResponse.json({ error: 'Invalid account ID' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Invalid account ID' },
+        { status: 400 },
+      );
 
     const { data, error } = await supabaseAdmin
       .from('ProvidedServices')
-      .select('id, clientId, serviceId, createdAt, createdBy, Services(id, name)')
+      .select(
+        'id, clientId, serviceId, createdAt, createdBy, Services(id, name)',
+      )
       .eq('clientId', accountId);
 
     if (error) throw error;
@@ -49,14 +54,14 @@ export async function GET(
     console.error('Error fetching client services:', error);
     return NextResponse.json(
       { error: 'Failed to fetch services' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
 
 export async function POST(
   request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     const { session } = await requirePermission({ client: ['update'] });
@@ -66,12 +71,12 @@ export async function POST(
     const body = await request.json();
 
     if (isNaN(accountId))
-      return NextResponse.json({ error: 'Invalid account ID' }, { status: 400 });
-    if (!body.serviceId)
       return NextResponse.json(
-        { error: 'Missing serviceId' },
-        { status: 400 }
+        { error: 'Invalid account ID' },
+        { status: 400 },
       );
+    if (!body.serviceId)
+      return NextResponse.json({ error: 'Missing serviceId' }, { status: 400 });
 
     const serviceIdInt = parseInt(body.serviceId);
 
@@ -86,7 +91,7 @@ export async function POST(
     if (existing)
       return NextResponse.json(
         { error: 'Service already assigned to this client' },
-        { status: 409 }
+        { status: 409 },
       );
 
     const { data, error } = await supabaseAdmin
@@ -104,20 +109,20 @@ export async function POST(
 
     return NextResponse.json(
       { ...data, accountId: data.clientId },
-      { status: 201 }
+      { status: 201 },
     );
   } catch (error) {
     console.error('Error assigning service:', error);
     return NextResponse.json(
       { error: 'Failed to assign service' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
 
 export async function DELETE(
   request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     await requirePermission({ client: ['update'] });
@@ -143,7 +148,7 @@ export async function DELETE(
     console.error('Error removing service:', error);
     return NextResponse.json(
       { error: 'Failed to remove service' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

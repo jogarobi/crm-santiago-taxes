@@ -41,10 +41,10 @@ const SELECT =
 
 export async function PUT(
   request: Request,
-  { params }: { params: Promise<{ id: string; loginId: string }> }
+  { params }: { params: Promise<{ id: string; loginId: string }> },
 ) {
   try {
-    const auth = await apiRequirePermission({ client: ['update'] });
+    const auth = await apiRequirePermission({ login: ['update'] });
     if (!auth.ok) return auth.response;
     const { session } = auth;
 
@@ -98,17 +98,17 @@ export async function PUT(
     console.error('Error updating client login:', error);
     return NextResponse.json(
       { error: 'Failed to update login' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
 
 export async function DELETE(
   _request: Request,
-  { params }: { params: Promise<{ id: string; loginId: string }> }
+  { params }: { params: Promise<{ id: string; loginId: string }> },
 ) {
   try {
-    const auth = await apiRequirePermission({ client: ['delete'] });
+    const auth = await apiRequirePermission({ login: ['delete'] });
     if (!auth.ok) return auth.response;
     const { session } = auth;
 
@@ -154,7 +154,7 @@ export async function DELETE(
     console.error('Error deleting client login:', error);
     return NextResponse.json(
       { error: 'Failed to delete login' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

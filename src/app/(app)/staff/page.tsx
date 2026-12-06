@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useStaff, useDeleteStaff } from '@/hooks/use-staff';
+import { useCurrentUser } from '@/hooks/use-current-user';
 import {
   Table,
   TableBody,
@@ -18,6 +19,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Search,
+  ShieldOffIcon,
 } from 'lucide-react';
 import {
   InputGroup,
@@ -50,6 +52,8 @@ export default function StaffPage() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [selectedStaff, setSelectedStaff] = useState<Staff | null>(null);
   const deleteStaff = useDeleteStaff();
+  const { data: me } = useCurrentUser();
+  const isOwner = me?.role === 'owner';
 
   // Set document title effect
   useEffect(() => {
@@ -264,6 +268,38 @@ export default function StaffPage() {
                         <Pencil className='w-4 h-4 mr-1' />
                         Edit
                       </Button>
+                      {isOwner && member.userId && (
+                        <Button
+                          variant='outline'
+                          size='sm'
+                          className='h-8'
+                          title='Remove their authenticator; they set up a new one at next sign-in'
+                          onClick={async (e) => {
+                            e.stopPropagation();
+                            if (
+                              !confirm(
+                                `Reset two-step login for ${member.firstName} ${member.lastName}? They'll set up a new authenticator at their next sign-in.`,
+                              )
+                            )
+                              return;
+                            const res = await fetch(
+                              `/api/staff/${member.id}/reset-2fa`,
+                              {
+                                method: 'POST',
+                              },
+                            );
+                            const body = await res.json().catch(() => ({}));
+                            alert(
+                              res.ok
+                                ? 'Two-step login reset.'
+                                : body.message || body.error || 'Reset failed.',
+                            );
+                          }}
+                        >
+                          <ShieldOffIcon className='mr-1 h-4 w-4' />
+                          Reset 2FA
+                        </Button>
+                      )}
                       <Button
                         variant='outline'
                         size='sm'

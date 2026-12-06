@@ -44,7 +44,7 @@ function mapBusiness(b: BusinessRow, accountId: number) {
 
 export async function GET(
   _request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     const auth = await apiRequirePermission({ business: ['read'] });
@@ -54,7 +54,10 @@ export async function GET(
     const accountId = parseInt(id);
 
     if (isNaN(accountId)) {
-      return NextResponse.json({ error: 'Invalid account ID' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Invalid account ID' },
+        { status: 400 },
+      );
     }
 
     const { data: account, error: accountError } = await supabaseAdmin
@@ -85,14 +88,14 @@ export async function GET(
     console.error('Error fetching businesses:', error);
     return NextResponse.json(
       { error: 'Failed to fetch businesses' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
 
 export async function POST(
   request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     const auth = await apiRequirePermission({ business: ['create'] });
@@ -104,20 +107,23 @@ export async function POST(
     const body = await request.json();
 
     if (isNaN(accountId)) {
-      return NextResponse.json({ error: 'Invalid account ID' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Invalid account ID' },
+        { status: 400 },
+      );
     }
 
     if (!body.registeredName) {
       return NextResponse.json(
         { error: 'Missing required field: registeredName' },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     if (body.entityId == null) {
       return NextResponse.json(
         { error: 'Missing required field: entityId (business type)' },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -167,13 +173,13 @@ export async function POST(
 
     return NextResponse.json(
       mapBusiness(newBusiness as BusinessRow, accountId),
-      { status: 201 }
+      { status: 201 },
     );
   } catch (error) {
     console.error('Error creating business:', error);
     return NextResponse.json(
       { error: 'Failed to create business' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

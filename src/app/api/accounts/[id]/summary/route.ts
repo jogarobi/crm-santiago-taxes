@@ -4,12 +4,14 @@ import { apiRequirePermission, hasPermission } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import type { AccountSummary } from '@/lib/types/account-summary';
 
-function fullName(s: { firstName: string; lastName: string } | null): string | null {
+function fullName(
+  s: { firstName: string; lastName: string } | null,
+): string | null {
   return s ? `${s.firstName} ${s.lastName}`.trim() : null;
 }
 
 async function lastSquarePayment(
-  squareCustomerId: string
+  squareCustomerId: string,
 ): Promise<AccountSummary['lastPayment']> {
   const locationId = process.env.SQUARE_LOCATION_ID;
   if (!locationId) return null;
@@ -35,7 +37,7 @@ async function lastSquarePayment(
   } catch (error) {
     console.error(
       'Square order lookup failed:',
-      error instanceof Error ? error.message : 'unknown error'
+      error instanceof Error ? error.message : 'unknown error',
     );
     return null;
   }
@@ -49,7 +51,7 @@ async function lastSquarePayment(
  */
 export async function GET(
   _request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     const auth = await apiRequirePermission({ client: ['read'] });
@@ -58,7 +60,10 @@ export async function GET(
     const { id } = await params;
     const accountId = parseInt(id);
     if (isNaN(accountId)) {
-      return NextResponse.json({ error: 'Invalid account ID' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Invalid account ID' },
+        { status: 400 },
+      );
     }
 
     const [client, tasks, appointment, lastContact] = await Promise.all([
@@ -99,7 +104,9 @@ export async function GET(
 
     const byStaff = new Map<number, { name: string; count: number }>();
     for (const t of tasks.data ?? []) {
-      const name = fullName(t.Staff as { firstName: string; lastName: string } | null);
+      const name = fullName(
+        t.Staff as { firstName: string; lastName: string } | null,
+      );
       if (!name) continue;
       const entry = byStaff.get(t.staffId) ?? { name, count: 0 };
       entry.count += 1;
@@ -140,11 +147,11 @@ export async function GET(
   } catch (error) {
     console.error(
       'Error fetching account summary:',
-      error instanceof Error ? error.message : 'unknown error'
+      error instanceof Error ? error.message : 'unknown error',
     );
     return NextResponse.json(
       { error: 'Failed to fetch account summary' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

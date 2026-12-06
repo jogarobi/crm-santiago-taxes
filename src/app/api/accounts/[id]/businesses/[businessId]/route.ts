@@ -46,7 +46,7 @@ function mapBusiness(b: BusinessRow, accountId: number) {
 
 async function isLinked(
   businessId: number,
-  accountId: number
+  accountId: number,
 ): Promise<boolean> {
   const { data } = await supabaseAdmin
     .from('ClientBusiness')
@@ -59,7 +59,7 @@ async function isLinked(
 
 export async function GET(
   _request: Request,
-  { params }: { params: Promise<{ id: string; businessId: string }> }
+  { params }: { params: Promise<{ id: string; businessId: string }> },
 ) {
   try {
     await requirePermission({ business: ['read'] });
@@ -71,12 +71,15 @@ export async function GET(
     if (isNaN(accountId) || isNaN(businessIdInt)) {
       return NextResponse.json(
         { error: 'Invalid account ID or business ID' },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     if (!(await isLinked(businessIdInt, accountId))) {
-      return NextResponse.json({ error: 'Business not found' }, { status: 404 });
+      return NextResponse.json(
+        { error: 'Business not found' },
+        { status: 404 },
+      );
     }
 
     const { data: business, error } = await supabaseAdmin
@@ -87,7 +90,10 @@ export async function GET(
 
     if (error) throw error;
     if (!business) {
-      return NextResponse.json({ error: 'Business not found' }, { status: 404 });
+      return NextResponse.json(
+        { error: 'Business not found' },
+        { status: 404 },
+      );
     }
 
     // Primary account (the one in the URL) plus all associated accounts.
@@ -106,7 +112,7 @@ export async function GET(
       .map((l) => l.Clients)
       .filter(
         (c): c is { id: number; firstName: string; lastName: string } =>
-          c !== null
+          c !== null,
       );
 
     return NextResponse.json({
@@ -118,14 +124,14 @@ export async function GET(
     console.error('Error fetching business:', error);
     return NextResponse.json(
       { error: 'Failed to fetch business' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
 
 export async function PUT(
   request: Request,
-  { params }: { params: Promise<{ id: string; businessId: string }> }
+  { params }: { params: Promise<{ id: string; businessId: string }> },
 ) {
   try {
     const { session } = await requirePermission({ business: ['update'] });
@@ -138,19 +144,23 @@ export async function PUT(
     if (isNaN(accountId) || isNaN(businessIdInt)) {
       return NextResponse.json(
         { error: 'Invalid account ID or business ID' },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     if (!(await isLinked(businessIdInt, accountId))) {
-      return NextResponse.json({ error: 'Business not found' }, { status: 404 });
+      return NextResponse.json(
+        { error: 'Business not found' },
+        { status: 404 },
+      );
     }
 
     const updateData: BusinessUpdate = {
       updatedBy: session.user.id,
       updatedAt: new Date().toISOString(),
     };
-    if (body.registeredName !== undefined) updateData.name = body.registeredName;
+    if (body.registeredName !== undefined)
+      updateData.name = body.registeredName;
     if (body.establishedDate !== undefined)
       updateData.establishedAt = body.establishedDate || '';
     if (body.ein !== undefined) updateData.ein = body.ein || '';
@@ -175,14 +185,14 @@ export async function PUT(
     console.error('Error updating business:', error);
     return NextResponse.json(
       { error: 'Failed to update business' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
 
 export async function DELETE(
   _request: Request,
-  { params }: { params: Promise<{ id: string; businessId: string }> }
+  { params }: { params: Promise<{ id: string; businessId: string }> },
 ) {
   try {
     await requirePermission({ business: ['delete'] });
@@ -194,12 +204,15 @@ export async function DELETE(
     if (isNaN(accountId) || isNaN(businessIdInt)) {
       return NextResponse.json(
         { error: 'Invalid account ID or business ID' },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     if (!(await isLinked(businessIdInt, accountId))) {
-      return NextResponse.json({ error: 'Business not found' }, { status: 404 });
+      return NextResponse.json(
+        { error: 'Business not found' },
+        { status: 404 },
+      );
     }
 
     // Remove junction links first, then the business itself.
@@ -220,7 +233,7 @@ export async function DELETE(
     console.error('Error deleting business:', error);
     return NextResponse.json(
       { error: 'Failed to delete business' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

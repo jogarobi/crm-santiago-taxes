@@ -5,6 +5,7 @@ import { Loader2 } from 'lucide-react';
 import { useAccount, useUpdateAccount } from '@/hooks/use-accounts';
 import { useAccountContacts } from '@/hooks/use-account-contact';
 import { useBusinesses } from '@/hooks/use-businesses';
+import { usePermissions } from '@/hooks/use-permissions';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { HistoryTab } from '@/components/HistoryTab';
 import { LoginsTab } from '@/components/LoginsTab';
@@ -50,6 +51,8 @@ export default function AccountDetailPage({ params }: Props) {
   const { data: contacts } = useAccountContacts(accountId);
   const { data: businesses } = useBusinesses(accountId);
   const updateAccount = useUpdateAccount();
+  const { can } = usePermissions();
+  const tabs = TABS.filter((t) => t.value !== 'logins' || can('login', 'read'));
 
   // Dialogs opened from the summary header and the History tab.
   const [createNoteDialogOpen, setCreateNoteDialogOpen] = useState(false);
@@ -129,7 +132,7 @@ export default function AccountDetailPage({ params }: Props) {
 
       <Tabs defaultValue='activity-overview' className='w-full'>
         <TabsList className='mb-5 py-7 px-2 gap-2 w-full'>
-          {TABS.map((t) => (
+          {tabs.map((t) => (
             <TabsTrigger
               key={t.value}
               className='py-5 cursor-pointer'
@@ -158,9 +161,11 @@ export default function AccountDetailPage({ params }: Props) {
             onOpenCase={() => setOpenCaseDialogOpen(true)}
           />
         </TabsContent>
-        <TabsContent value='logins'>
-          <LoginsTab accountId={accountId} />
-        </TabsContent>
+        {can('login', 'read') && (
+          <TabsContent value='logins'>
+            <LoginsTab accountId={accountId} />
+          </TabsContent>
+        )}
         <TabsContent value='businesses'>
           <BusinessesTab accountId={accountId} />
         </TabsContent>

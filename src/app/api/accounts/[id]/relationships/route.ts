@@ -37,7 +37,7 @@ function mapRelation(r: RelationRow, relatedAccount: ClientLite) {
 
 export async function GET(
   _request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     const auth = await apiRequirePermission({ client: ['read'] });
@@ -47,7 +47,10 @@ export async function GET(
     const accountId = parseInt(id);
 
     if (isNaN(accountId)) {
-      return NextResponse.json({ error: 'Invalid account ID' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Invalid account ID' },
+        { status: 400 },
+      );
     }
 
     const { data: account, error: accountError } = await supabaseAdmin
@@ -61,31 +64,33 @@ export async function GET(
       return NextResponse.json({ error: 'Account not found' }, { status: 404 });
     }
 
-    const [{ data: direct, error: directError }, { data: inverse, error: inverseError }] =
-      await Promise.all([
-        supabaseAdmin
-          .from('ClientRelatives')
-          .select(
-            '*, related:Clients!clientrelationships_relatedclientid_fkey(id, firstName, lastName, dateOfBirth)'
-          )
-          .eq('clientId', accountId),
-        supabaseAdmin
-          .from('ClientRelatives')
-          .select(
-            '*, owner:Clients!clientrelationships_clientid_fkey(id, firstName, lastName, dateOfBirth)'
-          )
-          .eq('relatedClientId', accountId),
-      ]);
+    const [
+      { data: direct, error: directError },
+      { data: inverse, error: inverseError },
+    ] = await Promise.all([
+      supabaseAdmin
+        .from('ClientRelatives')
+        .select(
+          '*, related:Clients!clientrelationships_relatedclientid_fkey(id, firstName, lastName, dateOfBirth)',
+        )
+        .eq('clientId', accountId),
+      supabaseAdmin
+        .from('ClientRelatives')
+        .select(
+          '*, owner:Clients!clientrelationships_clientid_fkey(id, firstName, lastName, dateOfBirth)',
+        )
+        .eq('relatedClientId', accountId),
+    ]);
 
     if (directError) throw directError;
     if (inverseError) throw inverseError;
 
     const relationships = [
       ...(direct ?? []).map((r) =>
-        mapRelation(r as RelationRow, (r as { related: ClientLite }).related)
+        mapRelation(r as RelationRow, (r as { related: ClientLite }).related),
       ),
       ...(inverse ?? []).map((r) =>
-        mapRelation(r as RelationRow, (r as { owner: ClientLite }).owner)
+        mapRelation(r as RelationRow, (r as { owner: ClientLite }).owner),
       ),
     ];
 
@@ -94,14 +99,14 @@ export async function GET(
     console.error('Error fetching account relationships:', error);
     return NextResponse.json(
       { error: 'Failed to fetch account relationships' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
 
 export async function POST(
   request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     const auth = await apiRequirePermission({ client: ['create'] });
@@ -113,7 +118,10 @@ export async function POST(
     const body = await request.json();
 
     if (isNaN(accountId)) {
-      return NextResponse.json({ error: 'Invalid account ID' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Invalid account ID' },
+        { status: 400 },
+      );
     }
 
     if (!body.relatedAccountId || !body.relationship) {
@@ -121,7 +129,7 @@ export async function POST(
         {
           error: 'Missing required fields: relatedAccountId, relationship',
         },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -138,7 +146,7 @@ export async function POST(
     if (!foundIds.has(Number(body.relatedAccountId))) {
       return NextResponse.json(
         { error: 'Related account not found' },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
@@ -163,7 +171,7 @@ export async function POST(
     console.error('Error creating account relationship:', error);
     return NextResponse.json(
       { error: 'Failed to create account relationship' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

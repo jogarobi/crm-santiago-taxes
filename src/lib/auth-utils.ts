@@ -16,7 +16,8 @@ export type Resource =
   | 'business'
   | 'note'
   | 'service'
-  | 'case';
+  | 'case'
+  | 'login';
 
 export type Action =
   | 'create'
@@ -25,7 +26,8 @@ export type Action =
   | 'delete'
   | 'cancel'
   | 'refund'
-  | 'export';
+  | 'export'
+  | 'reveal';
 
 export type Role = 'owner' | 'admin' | 'staff';
 
@@ -44,6 +46,7 @@ const DEFAULT_PERMISSIONS: Record<Role, PermissionCheck> = {
     note: ['create', 'read', 'update', 'delete'],
     service: ['create', 'read', 'update', 'delete'],
     case: ['create', 'read', 'update', 'delete'],
+    login: ['create', 'read', 'update', 'delete', 'reveal'],
   },
   admin: {
     client: ['create', 'read', 'update', 'delete'],
@@ -56,6 +59,7 @@ const DEFAULT_PERMISSIONS: Record<Role, PermissionCheck> = {
     note: ['create', 'read', 'update', 'delete'],
     service: ['create', 'read', 'update', 'delete'],
     case: ['create', 'read', 'update', 'delete'],
+    login: ['create', 'read', 'update', 'delete', 'reveal'],
   },
   staff: {
     client: ['read'],
@@ -68,8 +72,17 @@ const DEFAULT_PERMISSIONS: Record<Role, PermissionCheck> = {
     note: ['create', 'read', 'update'],
     service: ['read'],
     case: ['create', 'read', 'update'],
+    login: ['read'],
   },
 };
+
+/**
+ * Two-factor login is required unless MFA_REQUIRED=false is set (an
+ * emergency switch, e.g. if TOTP is disabled in the Supabase project).
+ */
+export function isMfaRequired(): boolean {
+  return process.env.MFA_REQUIRED !== 'false';
+}
 
 function normalizeRole(value: unknown): Role {
   if (typeof value === 'string') {
@@ -91,6 +104,14 @@ export const getSession = cache(async () => {
 
   if (!user) {
     return null;
+  }
+
+  // Two-factor login: a session only counts once the second factor is
+  // verified (AAL2). Pages are redirected by the proxy; API routes get 401.
+  if (isMfaRequired()) {
+    const { data: aal } =
+      await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aal?.currentLevel !== 'aal2') return null;
   }
 
   const appMetadata = user.app_metadata ?? {};
@@ -186,7 +207,7 @@ export type ApiPermissionResult =
  *   if (!auth.ok) return auth.response;
  */
 export async function apiRequirePermission(
-  permissions: PermissionCheck
+  permissions: PermissionCheck,
 ): Promise<ApiPermissionResult> {
   const session = await getSession();
 
@@ -202,7 +223,7 @@ export async function apiRequirePermission(
       ok: false,
       response: NextResponse.json(
         { error: 'Forbidden', message: 'Insufficient permissions' },
-        { status: 403 }
+        { status: 403 },
       ),
     };
   }
@@ -223,7 +244,7 @@ type SessionUser = { id: string; email: string };
  * memoize in route handlers, so this saves a second auth lookup there.
  */
 export async function getCurrentStaff(
-  session?: { user: SessionUser } | null
+  session?: { user: SessionUser } | null,
 ): Promise<CurrentStaff | null> {
   const current = session ?? (await getSession());
   if (!current) return null;
@@ -255,7 +276,7 @@ export async function getCurrentStaff(
  * Check if user has specific permissions (returns boolean)
  */
 export async function hasPermission(
-  permissions: PermissionCheck
+  permissions: PermissionCheck,
 ): Promise<boolean> {
   const session = await getSession();
 
@@ -269,8 +290,6 @@ export async function hasPermission(
 /**
  * Get all permissions for a role from the in-code permission matrix.
  */
-export async function getRolePermissions(
-  role: Role
-): Promise<PermissionCheck> {
+export async function getRolePermissions(role: Role): Promise<PermissionCheck> {
   return DEFAULT_PERMISSIONS[role];
 }
