@@ -42,3 +42,10 @@ next-env.d.ts
 /.claude
 # supabase cli cache
 /supabase/.temp/cli-latest
+
+# impeccable design tool: per-agent installs (Codex, GitHub Copilot) and their hooks
+/.agents/skills/impeccable/
+/.github/skills/
+/.github/agents/impeccable-*
+/.github/hooks/
+/.codex/
