@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { square } from '@/app/api/clients';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { logHistory } from '@/lib/history';
 
 type SquareWebhookEvent = {
   merchant_id: string;
@@ -244,11 +245,17 @@ async function handleBookingEvent(event: SquareWebhookEvent) {
               booking.creatorDetails?.creatorType === 'TEAM_MEMBER'
                 ? accountName || 'a customer'
                 : createdBy || 'staff';
-            await supabaseAdmin.from('Activities').insert({
+            // Attribute to the Square team member who booked it, if any.
+            const creatorTeamMemberId = booking.creatorDetails?.teamMemberId;
+            const creatorStaffId = creatorTeamMemberId
+              ? await resolveStaffId(creatorTeamMemberId)
+              : null;
+            await logHistory({
               clientId,
+              category: 'appointment',
               typeId: activityTypeId,
               title: `${createdBy || 'Someone'} booked an appointment with ${withPerson}${serviceName ? ` for ${serviceName}` : ''}`,
-              createdAt: new Date().toISOString(),
+              staffId: creatorStaffId,
               createdBy: createdBy || 'SQUARE_WEBHOOK',
               entity: 'appointment',
               entityId: newAppt?.id ?? null,
@@ -295,11 +302,11 @@ async function handleBookingEvent(event: SquareWebhookEvent) {
             'Appointment Cancelled',
             'X'
           );
-          await supabaseAdmin.from('Activities').insert({
+          await logHistory({
             clientId: appointmentToCancel.clientId ?? null,
+            category: 'appointment',
             typeId: activityTypeId,
             title: `Appointment${appointmentToCancel.service ? ` for ${appointmentToCancel.service}` : ''} with ${appointmentToCancel.accountName || 'customer'} was cancelled`,
-            createdAt: new Date().toISOString(),
             createdBy: 'SQUARE_WEBHOOK',
             entity: 'appointment',
             entityId: appointmentToCancel.id ?? null,

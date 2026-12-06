@@ -1,9 +1,16 @@
 import { NextResponse } from 'next/server';
 import { apiRequirePermission, getCurrentStaff } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { logHistory, summarize } from '@/lib/history';
 import type { Database } from '@/db/db.types';
 
 type TaskUpdate = Database['public']['Tables']['Tasks']['Update'];
+
+const STATUS_LABELS: Record<string, string> = {
+  todo: 'To do',
+  in_progress: 'In progress',
+  done: 'Done',
+};
 
 type TaskRow = {
   id: number;
@@ -138,6 +145,30 @@ export async function PUT(
 
     if (error) throw error;
 
+    const name = summarize(updated.content, 60);
+    let title: string | null = null;
+    if (existing.status !== updated.status) {
+      title =
+        updated.status === 'done'
+          ? `Task completed: ${name}`
+          : `Task moved to ${STATUS_LABELS[updated.status] ?? updated.status}: ${name}`;
+    } else if (existing.staffId !== updated.staffId) {
+      title = `Task reassigned: ${name}`;
+    } else if (existing.content !== updated.content) {
+      title = `Task edited: ${name}`;
+    }
+    if (title) {
+      await logHistory({
+        session,
+        clientId: updated.clientId,
+        businessId: updated.businessId,
+        category: 'work',
+        title,
+        entity: 'task',
+        entityId: updated.id,
+      });
+    }
+
     return NextResponse.json({ success: true, task: mapTask(updated as TaskRow) });
   } catch (error) {
     console.error('Error updating task:', error);
@@ -185,6 +216,16 @@ export async function DELETE(
     const { error } = await supabaseAdmin.from('Tasks').delete().eq('id', taskId);
 
     if (error) throw error;
+
+    await logHistory({
+      session,
+      clientId: existing.clientId,
+      businessId: existing.businessId,
+      category: 'work',
+      title: `Task deleted: ${summarize(existing.content, 60)}`,
+      entity: 'task',
+      entityId: existing.id,
+    });
 
     return NextResponse.json(
       { success: true, message: 'Task deleted successfully' },

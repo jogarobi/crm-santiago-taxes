@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { apiRequirePermission, getCurrentStaff } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { logHistory, summarize } from '@/lib/history';
 
 type TaskRow = {
   id: number;
@@ -178,6 +179,16 @@ export async function POST(request: Request) {
       .single();
 
     if (error) throw error;
+
+    await logHistory({
+      session,
+      clientId: data.clientId,
+      businessId: data.businessId,
+      category: 'work',
+      title: `Task created: ${summarize(data.content, 60)}`,
+      entity: 'task',
+      entityId: data.id,
+    });
 
     return NextResponse.json(
       { success: true, task: mapTask(data as TaskRow) },

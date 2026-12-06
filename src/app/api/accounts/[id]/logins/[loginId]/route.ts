@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
-import { requirePermission } from '@/lib/auth-utils';
+import { apiRequirePermission } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { logHistory } from '@/lib/history';
 import { encrypt } from '@/lib/encrypt';
 import type { Database } from '@/db/db.types';
 
@@ -43,7 +44,9 @@ export async function PUT(
   { params }: { params: Promise<{ id: string; loginId: string }> }
 ) {
   try {
-    const { session } = await requirePermission({ client: ['update'] });
+    const auth = await apiRequirePermission({ client: ['update'] });
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
 
     const { id, loginId } = await params;
     const accountId = parseInt(id);
@@ -78,6 +81,18 @@ export async function PUT(
       return NextResponse.json({ error: 'Login not found' }, { status: 404 });
     }
 
+    // Label only: never put usernames or passwords in history.
+    await logHistory({
+      session,
+      clientId: accountId,
+      category: 'system',
+      title: body.password
+        ? `Login password changed: ${data.label}`
+        : `Login updated: ${data.label}`,
+      entity: 'login',
+      entityId: data.id,
+    });
+
     return NextResponse.json(mapLogin(data));
   } catch (error) {
     console.error('Error updating client login:', error);
@@ -93,7 +108,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string; loginId: string }> }
 ) {
   try {
-    await requirePermission({ client: ['delete'] });
+    const auth = await apiRequirePermission({ client: ['delete'] });
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
 
     const { id, loginId } = await params;
     const accountId = parseInt(id);
@@ -105,7 +122,7 @@ export async function DELETE(
 
     const { data: existing, error: fetchError } = await supabaseAdmin
       .from('Logins')
-      .select('id')
+      .select('id, label')
       .eq('id', loginIdInt)
       .eq('clientId', accountId)
       .maybeSingle();
@@ -122,6 +139,15 @@ export async function DELETE(
       .eq('clientId', accountId);
 
     if (error) throw error;
+
+    await logHistory({
+      session,
+      clientId: accountId,
+      category: 'system',
+      title: `Login removed: ${existing.label}`,
+      entity: 'login',
+      entityId: existing.id,
+    });
 
     return NextResponse.json({ message: 'Login deleted successfully' });
   } catch (error) {

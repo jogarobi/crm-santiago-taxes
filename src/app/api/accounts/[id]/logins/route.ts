@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
-import { requirePermission } from '@/lib/auth-utils';
+import { apiRequirePermission } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { logHistory } from '@/lib/history';
 import { encrypt } from '@/lib/encrypt';
 
 type LoginRow = {
@@ -40,7 +41,8 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await requirePermission({ client: ['read'] });
+    const auth = await apiRequirePermission({ client: ['read'] });
+    if (!auth.ok) return auth.response;
 
     const { id } = await params;
     const accountId = parseInt(id);
@@ -71,7 +73,9 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { session } = await requirePermission({ client: ['create'] });
+    const auth = await apiRequirePermission({ client: ['create'] });
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
 
     const { id } = await params;
     const accountId = parseInt(id);
@@ -117,6 +121,16 @@ export async function POST(
       .single();
 
     if (error) throw error;
+
+    // Label only: never put usernames or passwords in history.
+    await logHistory({
+      session,
+      clientId: accountId,
+      category: 'system',
+      title: `Login added: ${data.label}`,
+      entity: 'login',
+      entityId: data.id,
+    });
 
     return NextResponse.json(mapLogin(data), { status: 201 });
   } catch (error) {
