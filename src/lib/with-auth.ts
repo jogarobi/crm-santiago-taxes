@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server';
-import { getSession, hasPermission } from '@/lib/auth-utils';
+import {
+  getSession,
+  hasPermission,
+  type PermissionCheck,
+} from '@/lib/auth-utils';
 
 export type AuthSession = NonNullable<Awaited<ReturnType<typeof getSession>>>;
 
@@ -7,14 +11,6 @@ type AuthHandler = (
   req: Request,
   ctx: { session: AuthSession }
 ) => Promise<Response | NextResponse>;
-
-type PermissionCheck = {
-  client?: ('create' | 'read' | 'update' | 'delete')[];
-  appointment?: ('create' | 'read' | 'update' | 'delete' | 'cancel')[];
-  payment?: ('create' | 'read' | 'refund')[];
-  report?: ('read' | 'export')[];
-  staff?: ('create' | 'read' | 'update' | 'delete')[];
-};
 
 type AuthWithPermissionsHandler = (
   req: Request,

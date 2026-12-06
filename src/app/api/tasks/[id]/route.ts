@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requirePermission } from '@/lib/auth-utils';
+import { apiRequirePermission, getCurrentStaff } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import type { Database } from '@/db/db.types';
 
@@ -33,22 +33,14 @@ function mapTask(r: TaskRow) {
   };
 }
 
-// Returns the staff id for the current non-owner user, or null if none.
-async function currentStaffId(email: string): Promise<number | null> {
-  const { data } = await supabaseAdmin
-    .from('Staff')
-    .select('id')
-    .eq('email', email.toLowerCase())
-    .maybeSingle();
-  return data?.id ?? null;
-}
-
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { session, role } = await requirePermission({ task: ['read'] });
+    const auth = await apiRequirePermission({ task: ['read'] });
+    if (!auth.ok) return auth.response;
+    const { role } = auth;
 
     const { id } = await params;
     const taskId = parseInt(id);
@@ -68,9 +60,9 @@ export async function GET(
       return NextResponse.json({ error: 'Task not found' }, { status: 404 });
     }
 
-    if (role !== 'owner' && session?.user?.email) {
-      const staffId = await currentStaffId(session.user.email);
-      if (staffId === null || task.staffId !== staffId) {
+    if (role !== 'owner') {
+      const staff = await getCurrentStaff();
+      if (!staff || task.staffId !== staff.id) {
         return NextResponse.json(
           { error: 'Access denied. This task is not assigned to you.' },
           { status: 403 }
@@ -90,7 +82,9 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { session, role } = await requirePermission({ task: ['update'] });
+    const auth = await apiRequirePermission({ task: ['update'] });
+    if (!auth.ok) return auth.response;
+    const { session, role } = auth;
 
     const { id } = await params;
     const taskId = parseInt(id);
@@ -111,9 +105,9 @@ export async function PUT(
       return NextResponse.json({ error: 'Task not found' }, { status: 404 });
     }
 
-    if (role !== 'owner' && session?.user?.email) {
-      const staffId = await currentStaffId(session.user.email);
-      if (staffId === null || existing.staffId !== staffId) {
+    if (role !== 'owner') {
+      const staff = await getCurrentStaff();
+      if (!staff || existing.staffId !== staff.id) {
         return NextResponse.json(
           { error: 'Access denied. This task is not assigned to you.' },
           { status: 403 }
@@ -156,7 +150,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { session, role } = await requirePermission({ task: ['delete'] });
+    const auth = await apiRequirePermission({ task: ['delete'] });
+    if (!auth.ok) return auth.response;
+    const { role } = auth;
 
     const { id } = await params;
     const taskId = parseInt(id);
@@ -176,9 +172,9 @@ export async function DELETE(
       return NextResponse.json({ error: 'Task not found' }, { status: 404 });
     }
 
-    if (role !== 'owner' && session?.user?.email) {
-      const staffId = await currentStaffId(session.user.email);
-      if (staffId === null || existing.staffId !== staffId) {
+    if (role !== 'owner') {
+      const staff = await getCurrentStaff();
+      if (!staff || existing.staffId !== staff.id) {
         return NextResponse.json(
           { error: 'Access denied. This task is not assigned to you.' },
           { status: 403 }

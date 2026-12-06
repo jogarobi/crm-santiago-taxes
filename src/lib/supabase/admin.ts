@@ -19,24 +19,3 @@ export const supabaseAdmin = createClient<Database>(
     },
   }
 );
-
-type TableName = keyof Database['public']['Tables'];
-
-/**
- * Returns the next integer id for a table whose primary key is not an identity
- * column. Several tables in the current schema require an explicit `id` on
- * insert; this derives one from the current max. Best-effort and not safe under
- * heavy concurrency — prefer converting those columns to identity/serial.
- */
-export async function nextId(table: TableName): Promise<number> {
-  const { data, error } = await supabaseAdmin
-    .from(table)
-    .select('id')
-    .order('id', { ascending: false })
-    .limit(1);
-
-  if (error) throw error;
-
-  const rows = (data ?? []) as Array<{ id: number }>;
-  return rows.length > 0 ? rows[0].id + 1 : 1;
-}

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { requirePermission } from '@/lib/auth-utils';
-import { supabaseAdmin, nextId } from '@/lib/supabase/admin';
+import { apiRequirePermission, getCurrentStaff } from '@/lib/auth-utils';
+import { supabaseAdmin } from '@/lib/supabase/admin';
 
 type TaskRow = {
   id: number;
@@ -44,7 +44,9 @@ function mapTask(r: TaskRow) {
 
 export async function GET(request: Request) {
   try {
-    const { session, role } = await requirePermission({ task: ['read'] });
+    const auth = await apiRequirePermission({ task: ['read'] });
+    if (!auth.ok) return auth.response;
+    const { role } = auth;
 
     const { searchParams } = new URL(request.url);
     const accountId = searchParams.get('accountId');
@@ -67,12 +69,8 @@ export async function GET(request: Request) {
       );
 
     // Non-owners only see tasks assigned to their staff record.
-    if (role !== 'owner' && session?.user?.email) {
-      const { data: staffRecord } = await supabaseAdmin
-        .from('Staff')
-        .select('id')
-        .eq('email', session.user.email.toLowerCase())
-        .maybeSingle();
+    if (role !== 'owner') {
+      const staffRecord = await getCurrentStaff();
 
       if (!staffRecord) {
         return NextResponse.json({
@@ -131,7 +129,9 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const { session } = await requirePermission({ task: ['create'] });
+    const auth = await apiRequirePermission({ task: ['create'] });
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
 
     const body = await request.json();
 
@@ -166,7 +166,6 @@ export async function POST(request: Request) {
     const { data, error } = await supabaseAdmin
       .from('Tasks')
       .insert({
-        id: await nextId('Tasks'),
         clientId: accountIdInt,
         businessId: businessIdInt,
         content: body.content,

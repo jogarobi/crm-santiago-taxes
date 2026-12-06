@@ -1,5 +1,5 @@
 import { square } from '@/app/api/clients';
-import { supabaseAdmin, nextId } from '@/lib/supabase/admin';
+import { supabaseAdmin } from '@/lib/supabase/admin';
 import {
   Appointment,
   AppointmentErrorResponse,
@@ -163,7 +163,6 @@ export async function POST(request: Request) {
         }
 
         await supabaseAdmin.from('Appointments').insert({
-          id: await nextId('Appointments'),
           squareId: booking.id,
           status: booking.status || 'PENDING',
           startAt: startAt.toISOString(),

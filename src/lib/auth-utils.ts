@@ -1,5 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
+import { supabaseAdmin } from '@/lib/supabase/admin';
 import { redirect } from 'next/navigation';
+import { NextResponse } from 'next/server';
 import { cache } from 'react';
 
 // Define all available resources and actions
@@ -160,6 +162,86 @@ export async function requirePermission(permissions: PermissionCheck) {
 
   return { session, role: userRole };
 }
+
+export type ApiPermissionResult =
+  | {
+      ok: true;
+      session: NonNullable<Awaited<ReturnType<typeof getSession>>>;
+      role: Role;
+    }
+  | { ok: false; response: NextResponse };
+
+/**
+ * API-route variant of requirePermission. Returns a JSON 401/403 response
+ * instead of calling redirect(), which throws and turns into a 500 inside the
+ * usual try/catch in route handlers.
+ *
+ *   const auth = await apiRequirePermission({ task: ['read'] });
+ *   if (!auth.ok) return auth.response;
+ */
+export async function apiRequirePermission(
+  permissions: PermissionCheck
+): Promise<ApiPermissionResult> {
+  const session = await getSession();
+
+  if (!session) {
+    return {
+      ok: false,
+      response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }),
+    };
+  }
+
+  if (!checkPermissions(session.role, permissions)) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: 'Forbidden', message: 'Insufficient permissions' },
+        { status: 403 }
+      ),
+    };
+  }
+
+  return { ok: true, session, role: session.role };
+}
+
+export type CurrentStaff = {
+  id: number;
+  firstName: string;
+  lastName: string;
+  email: string | null;
+  userId: string | null;
+};
+
+/**
+ * Resolves the Staff record for the signed-in user: by auth user id first,
+ * then by email. Cached per request. Returns null when there is no session or
+ * no matching Staff row.
+ */
+export const getCurrentStaff = cache(async (): Promise<CurrentStaff | null> => {
+  const session = await getSession();
+  if (!session) return null;
+
+  const columns = 'id, firstName, lastName, email, userId';
+
+  const { data: byUserId, error: userIdError } = await supabaseAdmin
+    .from('Staff')
+    .select(columns)
+    .eq('userId', session.user.id)
+    .maybeSingle();
+  if (userIdError) throw userIdError;
+  if (byUserId) return byUserId;
+
+  if (!session.user.email) return null;
+
+  const { data: byEmail, error: emailError } = await supabaseAdmin
+    .from('Staff')
+    .select(columns)
+    .eq('email', session.user.email.toLowerCase())
+    .maybeSingle();
+  if (emailError) throw emailError;
+
+  return byEmail ?? null;
+});
 
 /**
  * Check if user has specific permissions (returns boolean)

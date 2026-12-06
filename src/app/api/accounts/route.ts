@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requirePermission } from '@/lib/auth-utils';
-import { supabaseAdmin, nextId } from '@/lib/supabase/admin';
+import { supabaseAdmin } from '@/lib/supabase/admin';
 
 // Collects the set of client ids that are linked to at least one business.
 async function getBusinessClientIds(): Promise<number[]> {
@@ -198,7 +198,6 @@ export async function POST(request: Request) {
     const { data, error } = await supabaseAdmin
       .from('Clients')
       .insert({
-        id: await nextId('Clients'),
         firstName: body.firstName,
         lastName: body.lastName,
         dateOfBirth: body.dateOfBirth,

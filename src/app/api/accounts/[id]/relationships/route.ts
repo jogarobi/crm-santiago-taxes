@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requirePermission } from '@/lib/auth-utils';
-import { supabaseAdmin, nextId } from '@/lib/supabase/admin';
+import { supabaseAdmin } from '@/lib/supabase/admin';
 
 type ClientLite = {
   id: number;
@@ -142,7 +142,6 @@ export async function POST(
     const { data, error } = await supabaseAdmin
       .from('ClientRelatives')
       .insert({
-        id: await nextId('ClientRelatives'),
         clientId: accountId,
         relatedClientId: Number(body.relatedAccountId),
         relationship: body.relationship,

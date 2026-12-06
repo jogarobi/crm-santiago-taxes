@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: '14.5';
+    PostgrestVersion: '14.18';
   };
   public: {
     Tables: {
@@ -24,11 +24,12 @@ export type Database = {
           updatedAt: string | null;
           updatedBy: string | null;
         };
+        ComputedFields: never;
         Insert: {
           createdAt: string;
           createdBy: string;
           icon: string;
-          id: number;
+          id?: number;
           name: string;
           updatedAt?: string | null;
           updatedBy?: string | null;
@@ -56,6 +57,7 @@ export type Database = {
           title: string;
           typeId: number;
         };
+        ComputedFields: never;
         Insert: {
           businessId?: number | null;
           clientId?: number | null;
@@ -63,7 +65,7 @@ export type Database = {
           createdBy: string;
           entity?: string | null;
           entityId?: number | null;
-          id: number;
+          id?: number;
           title: string;
           typeId: number;
         };
@@ -114,6 +116,7 @@ export type Database = {
           updatedAt: string | null;
           updatedBy: string | null;
         };
+        ComputedFields: never;
         Insert: {
           accountName: string;
           clientId?: number | null;
@@ -123,7 +126,7 @@ export type Database = {
           creatorType: string;
           durationMinutes: number;
           endAt: string;
-          id: number;
+          id?: number;
           service: string;
           squareId?: string | null;
           staffId: number;
@@ -176,6 +179,7 @@ export type Database = {
           updatedBy: string | null;
           zipCode: string;
         };
+        ComputedFields: never;
         Insert: {
           address: string;
           city: string;
@@ -183,7 +187,7 @@ export type Database = {
           createdBy: string;
           ein: string;
           establishedAt: string;
-          id: number;
+          id?: number;
           name: string;
           state: string;
           typeId: number;
@@ -225,10 +229,11 @@ export type Database = {
           updatedAt: string | null;
           updatedBy: string | null;
         };
+        ComputedFields: never;
         Insert: {
           createdAt: string;
           createdBy: string;
-          id: number;
+          id?: number;
           name: string;
           updatedAt?: string | null;
           updatedBy?: string | null;
@@ -253,12 +258,13 @@ export type Database = {
           updatedAt: string | null;
           updatedBy: string | null;
         };
+        ComputedFields: never;
         Insert: {
           businessId: number;
           clientId: number;
           createdAt: string;
           createdBy: string;
-          id: number;
+          id?: number;
           updatedAt?: string | null;
           updatedBy?: string | null;
         };
@@ -299,11 +305,12 @@ export type Database = {
           updatedAt: string | null;
           updatedBy: string | null;
         };
+        ComputedFields: never;
         Insert: {
           clientId: number;
           createdAt: string;
           createdBy: string;
-          id: number;
+          id?: number;
           relatedClientId: number;
           relationship: string;
           updatedAt?: string | null;
@@ -354,6 +361,7 @@ export type Database = {
           updatedBy: string | null;
           zipCode: number;
         };
+        ComputedFields: never;
         Insert: {
           address: string;
           city: string;
@@ -362,7 +370,7 @@ export type Database = {
           dateOfBirth: string;
           firstName: string;
           flag?: string | null;
-          id: number;
+          id?: number;
           lastName: string;
           squareId?: string | null;
           ssnLastFour: string;
@@ -402,6 +410,7 @@ export type Database = {
           updatedAt: string | null;
           updatedBy: string | null;
         };
+        ComputedFields: never;
         Insert: {
           businessId?: number | null;
           clientId?: number | null;
@@ -409,7 +418,7 @@ export type Database = {
           contactValue: string;
           createdAt: string;
           createdBy: string;
-          id: number;
+          id?: number;
           updatedAt?: string | null;
           updatedBy?: string | null;
         };
@@ -456,6 +465,7 @@ export type Database = {
           url: string | null;
           username: string;
         };
+        ComputedFields: never;
         Insert: {
           businessId?: number | null;
           clientId?: number | null;
@@ -508,16 +518,17 @@ export type Database = {
           eventType: string;
           id: number;
           message: string;
-          payload: Json;
+          payload: NonNullable<Json>;
           statusCode: number | null;
         };
+        ComputedFields: never;
         Insert: {
           createdAt?: string;
           eventId: string;
           eventType: string;
           id?: number;
           message: string;
-          payload: Json;
+          payload: NonNullable<Json>;
           statusCode?: number | null;
         };
         Update: {
@@ -526,7 +537,7 @@ export type Database = {
           eventType?: string;
           id?: number;
           message?: string;
-          payload?: Json;
+          payload?: NonNullable<Json>;
           statusCode?: number | null;
         };
         Relationships: [];
@@ -542,13 +553,14 @@ export type Database = {
           updatedAt: string | null;
           updatedBy: string | null;
         };
+        ComputedFields: never;
         Insert: {
           businessId?: number | null;
           clientId?: number | null;
           content: string;
           createdAt: string;
           createdBy: string;
-          id: number;
+          id?: number;
           updatedAt?: string | null;
           updatedBy?: string | null;
         };
@@ -590,6 +602,7 @@ export type Database = {
           updatedAt: string | null;
           updatedBy: string | null;
         };
+        ComputedFields: never;
         Insert: {
           businessId?: number | null;
           clientId?: number | null;
@@ -644,10 +657,11 @@ export type Database = {
           updatedAt: string | null;
           updatedBy: string | null;
         };
+        ComputedFields: never;
         Insert: {
           createdAt: string;
           createdBy: string;
-          id: number;
+          id?: number;
           isActive: number;
           name?: string | null;
           updatedAt?: string | null;
@@ -679,12 +693,13 @@ export type Database = {
           updatedBy: string | null;
           userId: string | null;
         };
+        ComputedFields: never;
         Insert: {
           createdAt: string;
           createdBy: string;
           email?: string | null;
           firstName: string;
-          id: number;
+          id?: number;
           lastName: string;
           squareId?: string | null;
           status: string;
@@ -722,13 +737,14 @@ export type Database = {
           updatedAt: string | null;
           updatedBy: string | null;
         };
+        ComputedFields: never;
         Insert: {
           businessId?: number | null;
           clientId?: number | null;
           content: string;
           createdAt: string;
           createdBy: string;
-          id: number;
+          id?: number;
           staffId: number;
           status: string;
           updatedAt?: string | null;
@@ -797,12 +813,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema['Tables'] & DefaultSchema['Views'])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Views'])
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals;
 }
@@ -824,13 +840,12 @@ export type Tables<
 
 export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema['Tables']
-    | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+    keyof DefaultSchema['Tables'] | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables']
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals;
 }
@@ -849,13 +864,12 @@ export type TablesInsert<
 
 export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema['Tables']
-    | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+    keyof DefaultSchema['Tables'] | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables']
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals;
 }
@@ -874,13 +888,12 @@ export type TablesUpdate<
 
 export type Enums<
   DefaultSchemaEnumNameOrOptions extends
-    | keyof DefaultSchema['Enums']
-    | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    keyof DefaultSchema['Enums'] | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions['schema']]['Enums']
-    : never = never,
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals;
 }
@@ -893,11 +906,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema['CompositeTypes']
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions['schema']]['CompositeTypes']
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals;
 }
