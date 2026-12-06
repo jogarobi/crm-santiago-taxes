@@ -2,12 +2,13 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { format } from 'date-fns';
 import {
-  BriefcaseIcon,
   Building2Icon,
   CalendarIcon,
   CalendarPlusIcon,
   CheckIcon,
+  ClockIcon,
   CopyIcon,
   CreditCardIcon,
   Edit2Icon,
@@ -16,12 +17,12 @@ import {
   ListTodoIcon,
   MailIcon,
   MoreHorizontalIcon,
-  PhoneIcon,
   PhoneCallIcon,
+  PhoneIcon,
+  PlusIcon,
   StickyNoteIcon,
   TrashIcon,
   UsersIcon,
-  ClockIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -31,6 +32,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Skeleton } from '@/components/ui/skeleton';
+import { IconBadge, type Tone } from '@/components/home/ui';
 import { useAccountSummary } from '@/hooks/use-account-summary';
 import { fmtDate, fmtDateTime } from '@/lib/dates';
 import { formatPhoneNumber } from '@/lib/utils/phone';
@@ -60,25 +63,22 @@ function CopyValue({
   href?: string;
 }) {
   const [copied, setCopied] = useState(false);
-
   if (!value) {
     return (
-      <span className='flex items-center gap-2 text-neutral-400'>
+      <span className='flex items-center gap-1.5 text-neutral-400'>
         {icon}
         Not available
       </span>
     );
   }
-
   const copy = async () => {
     await navigator.clipboard.writeText(value);
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };
-
   return (
-    <span className='group flex items-center gap-2'>
-      {icon}
+    <span className='group flex items-center gap-1.5'>
+      <span className='text-neutral-400'>{icon}</span>
       {href ? (
         <a href={href} className='hover:text-purple hover:underline'>
           {display ?? value}
@@ -90,9 +90,9 @@ function CopyValue({
         type='button'
         onClick={copy}
         title='Copy'
-        className='cursor-pointer text-neutral-400 opacity-0 transition-opacity hover:text-purple group-hover:opacity-100 focus:opacity-100'
+        className='cursor-pointer text-neutral-400 opacity-0 transition-opacity group-hover:opacity-100 hover:text-purple focus:opacity-100'
       >
-        {copied ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
+        {copied ? <CheckIcon size={13} /> : <CopyIcon size={13} />}
       </button>
     </span>
   );
@@ -100,21 +100,31 @@ function CopyValue({
 
 function Stat({
   icon,
+  tone,
   label,
+  loading,
   children,
 }: {
   icon: React.ReactNode;
+  tone: Tone;
   label: string;
+  loading: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <div className='flex min-w-0 items-start gap-2'>
-      <span className='mt-0.5 text-neutral-400'>{icon}</span>
+    <div className='flex min-w-0 items-center gap-3 rounded-xl bg-neutral-50 px-3.5 py-3'>
+      <IconBadge tone={tone} size='sm'>
+        {icon}
+      </IconBadge>
       <div className='min-w-0'>
         <p className='text-xs text-neutral-500'>{label}</p>
-        <div className='truncate text-sm font-medium text-neutral-800'>
-          {children}
-        </div>
+        {loading ? (
+          <Skeleton className='mt-1 h-4 w-24' />
+        ) : (
+          <div className='truncate text-sm font-medium text-neutral-800'>
+            {children}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -127,9 +137,8 @@ function money(cents: number, currency: string): string {
 }
 
 /**
- * Sticky header on the client profile: identity, contact details, linked
- * businesses, who is working on the client, next appointment, last payment and
- * quick actions.
+ * Top of the client profile: identity, contact details, linked businesses, a
+ * row of at-a-glance facts and quick actions.
  */
 export function ClientSummaryHeader({
   account,
@@ -164,71 +173,77 @@ export function ClientSummaryHeader({
   const phone = latest(contacts, 'phone');
   const email = latest(contacts, 'email');
   const name = toTitleCase(`${account.firstName} ${account.lastName}`);
-  const pending = isLoading ? '…' : null;
+  const place = [account.city, account.state].filter(Boolean).join(', ');
 
   return (
-    <div className='sticky top-0 z-20 -mx-1 flex flex-col gap-3 bg-neutral-50 px-1 pt-1 pb-2'>
+    <div className='flex flex-col gap-3'>
       {account.flag && (
-        <div className='flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-5 py-3'>
-          <FlagIcon className='mt-0.5 size-4 shrink-0 text-red-500' />
-          <p className='flex-1 text-sm text-red-800'>{account.flag}</p>
+        <div className='flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-3'>
+          <FlagIcon className='mt-0.5 size-4 shrink-0 text-rose-500' />
+          <p className='flex-1 text-sm text-rose-800'>{account.flag}</p>
           <button
             onClick={onFlag}
-            className='shrink-0 cursor-pointer text-xs font-medium text-red-500 hover:text-red-700'
+            className='shrink-0 cursor-pointer text-xs font-medium text-rose-600 hover:text-rose-800'
           >
             Edit
           </button>
           <button
             onClick={onRemoveFlag}
-            className='shrink-0 cursor-pointer text-xs font-medium text-red-500 hover:text-red-700'
+            className='shrink-0 cursor-pointer text-xs font-medium text-rose-600 hover:text-rose-800'
           >
             Remove
           </button>
         </div>
       )}
 
-      <div className='flex flex-col gap-5 rounded-xl border bg-white p-6'>
-        <div className='flex items-start gap-5'>
-          <div className='flex size-14 shrink-0 items-center justify-center rounded-full bg-purple text-xl font-semibold text-white'>
+      <div className='flex flex-col gap-5 rounded-2xl border border-neutral-200/80 bg-white p-6 shadow-xs'>
+        <div className='flex items-start gap-4'>
+          <div className='flex size-16 shrink-0 items-center justify-center rounded-full bg-purple/10 text-xl font-semibold text-purple'>
             {(account.firstName[0] ?? '') + (account.lastName[0] ?? '')}
           </div>
 
-          <div className='flex min-w-0 flex-1 flex-col gap-2'>
+          <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
             <div className='flex items-center gap-2'>
-              <h1 className='truncate text-2xl font-bold'>{name}</h1>
+              <h1 className='truncate text-2xl font-semibold tracking-tight text-neutral-900'>
+                {name}
+              </h1>
               {account.flag && (
                 <FlagIcon
-                  className='size-4 shrink-0 text-red-500'
+                  className='size-4 shrink-0 text-rose-500'
                   aria-label='Flagged'
                 />
               )}
             </div>
-            <div className='flex flex-wrap items-center gap-x-6 gap-y-1.5 text-[15px]'>
+            <p className='text-sm text-neutral-500'>
+              Client since {format(new Date(account.createdAt), 'MMM yyyy')}
+              {place && ` · ${place}`}
+            </p>
+            <div className='mt-1 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm text-neutral-700'>
               <CopyValue
-                icon={<PhoneIcon size={15} />}
+                icon={<PhoneIcon size={14} />}
                 value={phone}
                 display={phone ? formatPhoneNumber(phone) : undefined}
                 href={phone ? `tel:${phone.replace(/[^\d+]/g, '')}` : undefined}
               />
               <CopyValue
-                icon={<MailIcon size={15} />}
+                icon={<MailIcon size={14} />}
                 value={email}
                 href={email ? `mailto:${email}` : undefined}
               />
               {account.ssnLastFour && (
-                <span className='flex items-center gap-2'>
-                  <IdCardIcon size={16} />
+                <span className='flex items-center gap-1.5'>
+                  <IdCardIcon size={14} className='text-neutral-400' />
                   SSN •{account.ssnLastFour}
                 </span>
               )}
             </div>
             {businesses && businesses.length > 0 && (
-              <div className='flex flex-wrap gap-2'>
+              <div className='mt-1 flex flex-wrap gap-2'>
                 {businesses.map((b) => (
                   <Link
                     key={b.id}
                     href={`/clients/${account.id}/businesses/${b.id}`}
-                    className='flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-sm text-purple hover:bg-purple/5'
+                    className='flex items-center gap-1.5 rounded-full bg-purple/5 px-2.5 py-0.5 text-sm text-purple ring-1 ring-purple/15 hover:bg-purple/10'
                   >
                     <Building2Icon size={13} />
                     {b.registeredName}
@@ -238,72 +253,88 @@ export function ClientSummaryHeader({
             )}
           </div>
 
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant='outline' size='icon' aria-label='More actions'>
-                <MoreHorizontalIcon />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align='end'>
-              <DropdownMenuItem className='cursor-pointer' onClick={onEdit}>
-                <Edit2Icon /> Edit client
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className='cursor-pointer'
-                onClick={onManageContacts}
-              >
-                <PhoneIcon /> Manage contacts
-              </DropdownMenuItem>
-              <DropdownMenuItem className='cursor-pointer' onClick={onFlag}>
-                <FlagIcon /> {account.flag ? 'Edit flag' : 'Flag'}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                className='cursor-pointer text-red-700 focus:text-red-700'
-                onClick={onDelete}
-              >
-                <TrashIcon className='text-red-700' /> Delete client
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <div className='flex shrink-0 items-center gap-2'>
+            <Button className='cursor-pointer bg-purple' onClick={onOpenCase}>
+              <PlusIcon /> Open case
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant='outline' size='icon' aria-label='More actions'>
+                  <MoreHorizontalIcon />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align='end'>
+                <DropdownMenuItem className='cursor-pointer' onClick={onEdit}>
+                  <Edit2Icon /> Edit client
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className='cursor-pointer'
+                  onClick={onManageContacts}
+                >
+                  <PhoneIcon /> Manage contacts
+                </DropdownMenuItem>
+                <DropdownMenuItem className='cursor-pointer' onClick={onFlag}>
+                  <FlagIcon /> {account.flag ? 'Edit flag' : 'Flag'}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className='cursor-pointer text-red-700 focus:text-red-700'
+                  onClick={onDelete}
+                >
+                  <TrashIcon className='text-red-700' /> Delete client
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
 
-        <div className='grid grid-cols-2 gap-4 border-t pt-4 lg:grid-cols-4'>
-          <Stat icon={<UsersIcon size={16} />} label='Working on it'>
-            {pending ??
-              (summary && summary.workingOn.length > 0
-                ? summary.workingOn.map((s) => s.name).join(', ')
-                : 'No one assigned')}
+        <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4'>
+          <Stat
+            loading={isLoading}
+            tone='purple'
+            icon={<UsersIcon size={14} />}
+            label='Working on it'
+          >
+            {summary && summary.workingOn.length > 0
+              ? summary.workingOn.map((s) => s.name.split(' ')[0]).join(', ')
+              : 'No one assigned'}
             {summary && summary.openTasks > 0 && (
               <span className='ml-1 font-normal text-neutral-500'>
-                ({summary.openTasks} open task
-                {summary.openTasks === 1 ? '' : 's'})
+                · {summary.openTasks} task{summary.openTasks === 1 ? '' : 's'}
               </span>
             )}
           </Stat>
-          <Stat icon={<CalendarIcon size={16} />} label='Next appointment'>
-            {pending ??
-              (summary?.nextAppointment
-                ? `${fmtDateTime(summary.nextAppointment.startAt)}${
-                    summary.nextAppointment.service
-                      ? ` · ${summary.nextAppointment.service}`
-                      : ''
-                  }`
-                : 'None scheduled')}
+          <Stat
+            loading={isLoading}
+            tone='blue'
+            icon={<CalendarIcon size={14} />}
+            label='Next appointment'
+          >
+            {summary?.nextAppointment
+              ? `${fmtDateTime(summary.nextAppointment.startAt)}${summary.nextAppointment.service ? ` · ${summary.nextAppointment.service}` : ''}`
+              : 'None scheduled'}
           </Stat>
-          <Stat icon={<CreditCardIcon size={16} />} label='Last payment'>
-            {pending ??
-              (summary?.lastPayment
-                ? `${money(summary.lastPayment.amountCents, summary.lastPayment.currency)} on ${fmtDate(summary.lastPayment.at)}`
-                : account.squareId
-                  ? 'None found'
-                  : 'Not linked to Square')}
+          <Stat
+            loading={isLoading}
+            tone='green'
+            icon={<CreditCardIcon size={14} />}
+            label='Last payment'
+          >
+            {summary?.lastPayment
+              ? `${money(summary.lastPayment.amountCents, summary.lastPayment.currency)} · ${fmtDate(summary.lastPayment.at)}`
+              : account.squareId
+                ? 'None found'
+                : 'Not linked to Square'}
           </Stat>
-          <Stat icon={<ClockIcon size={16} />} label='Last contact'>
-            {pending ??
-              (summary?.lastContactAt
-                ? fmtDateTime(summary.lastContactAt)
-                : 'Never')}
+          <Stat
+            loading={isLoading}
+            tone='amber'
+            icon={<ClockIcon size={14} />}
+            label='Last contact'
+          >
+            {summary?.lastContactAt
+              ? fmtDateTime(summary.lastContactAt)
+              : 'Never'}
           </Stat>
         </div>
 
@@ -331,14 +362,6 @@ export function ClientSummaryHeader({
             onClick={onNewTask}
           >
             <ListTodoIcon /> New task
-          </Button>
-          <Button
-            variant='outline'
-            size='sm'
-            className='cursor-pointer'
-            onClick={onOpenCase}
-          >
-            <BriefcaseIcon /> Open case
           </Button>
           <Button
             variant='outline'
