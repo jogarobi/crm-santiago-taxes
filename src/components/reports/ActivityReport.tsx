@@ -1,661 +1,352 @@
 'use client';
 
-import { useState } from 'react';
 import Link from 'next/link';
-import { useStats, type StatsPeriod } from '@/hooks/use-stats';
-import { useAccounts } from '@/hooks/use-accounts';
+import { format } from 'date-fns';
 import {
-  Loader2,
-  Users,
-  Building2,
-  CheckCircle2,
-  Calendar,
-  DownloadIcon,
+  ArrowDownToLineIcon,
+  Building2Icon,
+  CalendarDaysIcon,
+  CheckCircle2Icon,
+  MessageSquareIcon,
+  UserPlusIcon,
 } from 'lucide-react';
+import { Bar, BarChart, LabelList, XAxis, YAxis } from 'recharts';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
+  type ChartConfig,
 } from '@/components/ui/chart';
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  PieChart,
-  Pie,
-  Cell,
-} from 'recharts';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { Button } from '@/components/ui/button';
-import { format } from 'date-fns';
+import type { RangeValue } from '@/components/RangePicker';
+import { Card } from '@/components/home/ui';
+import { AXIS, ChartCard, SERIES, Tile } from '@/components/reports/parts';
+import { useActivityStats, statsCsvUrl } from '@/hooks/use-stats';
+import { useCurrentUser } from '@/hooks/use-current-user';
+import { useServiceColor } from '@/hooks/use-service-colors';
 
-const COLORS = ['#7c3aed', '#a78bfa', '#c4b5fd', '#ddd6fe', '#ede9fe'];
+const TOP = 10;
 
-// Date the practice began tracking new clients in the CRM.
-const NEW_CLIENTS_START = new Date(2026, 5, 18); // Thursday, June 18, 2026
+const chartConfig = {
+  count: { label: 'Count', color: SERIES },
+} satisfies ChartConfig;
 
-function formatPhone(phone: string | null | undefined) {
-  if (!phone) return null;
-  const cleaned = phone.replace(/\D/g, '');
-  if (cleaned.length === 10)
-    return `(${cleaned.slice(0, 3)}) ${cleaned.slice(3, 6)}-${cleaned.slice(6)}`;
-  if (cleaned.length === 11 && cleaned[0] === '1')
-    return `+1 (${cleaned.slice(1, 4)}) ${cleaned.slice(4, 7)}-${cleaned.slice(7)}`;
-  return phone;
+/** Top N plus an "Other" bar, so long tails don't crowd the chart. */
+function topWithOther(items: { name: string; count: number }[]) {
+  const top = items.slice(0, TOP);
+  const rest = items.slice(TOP);
+  return rest.length
+    ? [
+        ...top,
+        {
+          name: `Other (${rest.length})`,
+          count: rest.reduce((s, i) => s + i.count, 0),
+        },
+      ]
+    : top;
 }
 
-export function ActivityReport() {
-  const [period, setPeriod] = useState<StatsPeriod>('all');
-  const { data: stats, isLoading } = useStats({ period });
-
-  type NewClientsPreset =
-    'since_launch' | 'today' | 'this_week' | 'this_month' | 'custom';
-  const [newClientsPreset, setNewClientsPreset] =
-    useState<NewClientsPreset>('since_launch');
-  const [newClientsCustomFrom, setNewClientsCustomFrom] = useState('');
-  const [newClientsCustomTo, setNewClientsCustomTo] = useState('');
-
-  function getNewClientsDateRange(): { dateFrom?: string; dateTo?: string } {
-    const now = new Date();
-    // Clients existed before the launch date (bulk import) are not "new", so the
-    // window never starts earlier than NEW_CLIENTS_START.
-    const floorToLaunch = (d: Date) =>
-      d < NEW_CLIENTS_START ? NEW_CLIENTS_START : d;
-    if (newClientsPreset === 'since_launch') {
-      // All clients registered on/after the launch date, up to now.
-      return { dateFrom: NEW_CLIENTS_START.toISOString() };
-    }
-    if (newClientsPreset === 'today') {
-      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const end = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate(),
-        23,
-        59,
-        59,
-        999,
-      );
-      return {
-        dateFrom: floorToLaunch(start).toISOString(),
-        dateTo: end.toISOString(),
-      };
-    }
-    if (newClientsPreset === 'this_week') {
-      const day = now.getDay();
-      const diff = day === 0 ? -6 : 1 - day;
-      const monday = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate() + diff,
-      );
-      const sunday = new Date(
-        monday.getFullYear(),
-        monday.getMonth(),
-        monday.getDate() + 6,
-        23,
-        59,
-        59,
-        999,
-      );
-      return {
-        dateFrom: floorToLaunch(monday).toISOString(),
-        dateTo: sunday.toISOString(),
-      };
-    }
-    if (newClientsPreset === 'this_month') {
-      const start = new Date(now.getFullYear(), now.getMonth(), 1);
-      const end = new Date(
-        now.getFullYear(),
-        now.getMonth() + 1,
-        0,
-        23,
-        59,
-        59,
-        999,
-      );
-      return {
-        dateFrom: floorToLaunch(start).toISOString(),
-        dateTo: end.toISOString(),
-      };
-    }
-    return {
-      dateFrom: newClientsCustomFrom
-        ? new Date(newClientsCustomFrom).toISOString()
-        : undefined,
-      dateTo: newClientsCustomTo
-        ? new Date(newClientsCustomTo + 'T23:59:59.999').toISOString()
-        : undefined,
-    };
-  }
-
-  const newClientsDateRange = getNewClientsDateRange();
-
-  const { data: newClientsResponse, isLoading: newClientsLoading } =
-    useAccounts({
-      ...newClientsDateRange,
-      pageSize: 500,
-      pageIndex: 0,
-    });
-
-  const newClients = newClientsResponse?.data ?? [];
-  const newClientsTotal = newClientsResponse?.meta?.total ?? 0;
-
-  const presetLabels: Record<NewClientsPreset, string> = {
-    since_launch: 'Since Jun 18, 2026',
-    today: 'Today',
-    this_week: 'This Week',
-    this_month: 'This Month',
-    custom: 'Custom',
-  };
-
-  function downloadBusinessesCSV() {
-    const headers = ['Business Name', 'Established Date', 'Years in Business'];
-    const rows =
-      stats?.businessesDueList.map((b) => {
-        const established = b.establishedDate
-          ? new Date(b.establishedDate)
-          : null;
-        const years = established
-          ? new Date().getFullYear() - established.getFullYear()
-          : '';
-        return [
-          b.registeredName,
-          established ? format(established, 'MM/dd/yyyy') : '',
-          years,
-        ];
-      }) ?? [];
-    const csv = [headers, ...rows]
-      .map((row) =>
-        row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','),
-      )
-      .join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `businesses-due-${format(new Date(), 'MMMM-yyyy').toLowerCase()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
-  function downloadNewClientsCSV() {
-    const headers = [
-      'ID',
-      'First Name',
-      'Last Name',
-      'Date of Birth',
-      'SSN (Last 4)',
-      'Phone',
-      'Created By',
-      'Created On',
-    ];
-    const rows = newClients.map((c) => [
-      c.id,
-      c.firstName,
-      c.lastName,
-      c.dateOfBirth || '',
-      c.ssnLastFour || '',
-      formatPhone(c.phoneNumber) || '',
-      c.createdBy,
-      c.createdAt ? format(new Date(c.createdAt), 'MM/dd/yyyy') : '',
-    ]);
-    const csv = [headers, ...rows]
-      .map((row) =>
-        row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','),
-      )
-      .join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `new-clients-${newClientsPreset}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
-  if (isLoading) {
+/** Ranked horizontal bars: readable names, value at the tip, one hue. */
+function RankedBars({
+  items,
+  empty,
+  serviceDots,
+}: {
+  items: { name: string; count: number }[];
+  empty: string;
+  serviceDots?: boolean;
+}) {
+  const colorFor = useServiceColor();
+  if (items.length === 0) {
     return (
-      <div className='flex items-center justify-center min-h-[400px]'>
-        <Loader2 className='w-8 h-8 animate-spin text-purple' />
-      </div>
+      <p className='py-14 text-center text-sm text-neutral-500'>{empty}</p>
     );
   }
+  return (
+    <ChartContainer
+      config={chartConfig}
+      className='w-full'
+      style={{ height: Math.max(120, items.length * 34) }}
+    >
+      <BarChart data={items} layout='vertical' margin={{ left: 4, right: 48 }}>
+        <XAxis type='number' hide />
+        <YAxis
+          type='category'
+          dataKey='name'
+          width={190}
+          tickLine={false}
+          axisLine={false}
+          tick={({ x, y, payload }) => (
+            <g transform={`translate(${x},${y})`}>
+              {serviceDots && !String(payload.value).startsWith('Other (') && (
+                <circle
+                  cx={-182}
+                  cy={0}
+                  r={4}
+                  fill={colorFor(String(payload.value))}
+                />
+              )}
+              <text
+                x={serviceDots ? -172 : -182}
+                y={0}
+                dy={4}
+                textAnchor='start'
+                fontSize={AXIS.fontSize}
+                fill={AXIS.fill}
+              >
+                {String(payload.value).length > 26
+                  ? `${String(payload.value).slice(0, 25)}…`
+                  : String(payload.value)}
+              </text>
+            </g>
+          )}
+        />
+        <ChartTooltip
+          cursor={{ fill: '#f5f5f5' }}
+          content={<ChartTooltipContent />}
+        />
+        <Bar
+          dataKey='count'
+          fill='var(--color-count)'
+          radius={[0, 4, 4, 0]}
+          maxBarSize={20}
+        >
+          <LabelList
+            dataKey='count'
+            position='right'
+            className='fill-neutral-700 text-xs'
+          />
+        </Bar>
+      </BarChart>
+    </ChartContainer>
+  );
+}
 
-  if (!stats) {
-    return (
-      <div className='flex items-center justify-center min-h-[400px]'>
-        <p className='text-neutral-500'>Failed to load statistics</p>
-      </div>
-    );
-  }
+function CountTable({
+  items,
+  unit,
+}: {
+  items: { name: string; count: number }[];
+  unit: string;
+}) {
+  return (
+    <table className='w-full text-sm'>
+      <thead className='text-left text-xs text-neutral-500'>
+        <tr>
+          <th className='py-1.5 font-medium'>Name</th>
+          <th className='py-1.5 text-right font-medium capitalize'>{unit}</th>
+        </tr>
+      </thead>
+      <tbody className='divide-y'>
+        {items.map((i) => (
+          <tr key={i.name}>
+            <td className='py-1.5'>{i.name}</td>
+            <td className='py-1.5 text-right tabular-nums'>{i.count}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
 
-  // Prepare data for services chart
-  const servicesData = stats.servicesByAppointments.map((item) => ({
-    name: item.service || 'Unknown',
-    appointments: Number(item.count),
-  }));
-
-  // Prepare data for touchpoints chart
-  const touchpointsData = stats.touchpointsByType.map((item) => ({
-    name: item.typeName || 'Unknown',
-    count: Number(item.count),
-    icon: item.typeIcon,
-  }));
-
-  const chartConfig = {
-    appointments: {
-      label: 'Appointments',
-      color: '#7c3aed',
-    },
-  };
-
-  const touchpointChartConfig = {
-    count: {
-      label: 'Touchpoints',
-      color: '#7c3aed',
-    },
-  };
+/** Clients, appointments, contacts and tasks for the selected range. */
+export function ActivityReport({ range }: { range: RangeValue }) {
+  const { data, isLoading, isError, isFetching } = useActivityStats(
+    range.from,
+    range.to,
+  );
+  const { data: me } = useCurrentUser();
+  // report:export (owner, admin); the server enforces it too.
+  const canExport = me?.role === 'owner' || me?.role === 'admin';
+  const loading = isLoading || !data;
+  const countedFromLaunch = data && data.newClientsCountedFrom > range.from;
 
   return (
-    <div className='flex flex-col gap-8'>
-      <div className='flex items-center justify-between'>
-        <p className='text-sm text-neutral-500'>
-          Clients, businesses, appointments and touchpoints
+    <div
+      className={
+        isFetching && !isLoading
+          ? 'flex flex-col gap-6 opacity-70'
+          : 'flex flex-col gap-6'
+      }
+    >
+      {isError && (
+        <p className='rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800'>
+          Couldn&apos;t load activity. Try again in a moment.
         </p>
-        <Select
-          value={period}
-          onValueChange={(value: StatsPeriod) => setPeriod(value)}
+      )}
+
+      <div className='grid grid-cols-2 gap-4 lg:grid-cols-4'>
+        <Tile
+          loading={loading}
+          tone='purple'
+          icon={<UserPlusIcon size={14} />}
+          label='New clients'
+          value={data?.newClients.toLocaleString()}
+          sub={
+            data &&
+            `${data.totals.clients.toLocaleString()} total${
+              countedFromLaunch
+                ? ` · counted from ${format(new Date(data.newClientsCountedFrom), 'MMM d, yyyy')}`
+                : ''
+            }`
+          }
+        />
+        <Tile
+          loading={loading}
+          tone='blue'
+          icon={<CalendarDaysIcon size={14} />}
+          label='Appointments'
+          value={data?.appointments.toLocaleString()}
+          sub='Not counting cancellations'
+        />
+        <Tile
+          loading={loading}
+          tone='amber'
+          icon={<MessageSquareIcon size={14} />}
+          label='Contacts logged'
+          value={data?.contacts.toLocaleString()}
+          sub='Calls, walk-ins, emails…'
+        />
+        <Tile
+          loading={loading}
+          tone='green'
+          icon={<CheckCircle2Icon size={14} />}
+          label='Tasks completed'
+          value={data?.completedTasks.toLocaleString()}
+          sub={
+            data &&
+            `${data.totals.businesses.toLocaleString()} businesses on file`
+          }
+        />
+      </div>
+
+      <div className='grid gap-6 xl:grid-cols-2'>
+        <ChartCard
+          title='Appointments by service'
+          subtitle={`Top ${TOP}${(data?.appointmentsByService.length ?? 0) > TOP ? ' and the rest as Other' : ''}`}
+          table={
+            data && (
+              <CountTable
+                items={data.appointmentsByService}
+                unit='appointments'
+              />
+            )
+          }
         >
-          <SelectTrigger className='w-[180px]'>
-            <SelectValue placeholder='Select period' />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value='day'>Today</SelectItem>
-            <SelectItem value='month'>This Month</SelectItem>
-            <SelectItem value='year'>This Year</SelectItem>
-            <SelectItem value='all'>All Time</SelectItem>
-          </SelectContent>
-        </Select>
+          {loading ? (
+            <Skeleton className='h-64 w-full' />
+          ) : (
+            <RankedBars
+              items={topWithOther(data.appointmentsByService)}
+              empty='No appointments in this period.'
+              serviceDots
+            />
+          )}
+        </ChartCard>
+
+        <ChartCard
+          title='Contacts by type'
+          subtitle='Logged calls, walk-ins and emails'
+          table={
+            data && <CountTable items={data.contactsByType} unit='contacts' />
+          }
+        >
+          {loading ? (
+            <Skeleton className='h-40 w-full' />
+          ) : (
+            <RankedBars
+              items={data.contactsByType}
+              empty='No contacts logged in this period.'
+            />
+          )}
+        </ChartCard>
       </div>
 
-      <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6'>
-        <Link href='/clients' className='group block'>
-          <Card className='bg-white shadow-none hover:shadow-xs transition-shadow'>
-            <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-              <CardTitle className='text-sm font-medium group-hover:underline'>
-                Total Clients
-              </CardTitle>
-              <Users className='h-4 w-4 text-muted-foreground' />
-            </CardHeader>
-            <CardContent>
-              <div className='text-2xl font-bold text-purple'>
-                {stats.totalClients.toLocaleString()}
-              </div>
-              <p className='text-xs text-muted-foreground mt-1'>
-                Active clients in the system
+      <div className='grid gap-6 xl:grid-cols-2'>
+        <Card className='flex flex-col gap-3'>
+          <div className='flex items-start justify-between gap-3'>
+            <div>
+              <h3 className='font-semibold text-neutral-900'>New clients</h3>
+              <p className='text-xs text-neutral-500'>
+                Registered in this period
+                {countedFromLaunch && ', from when the CRM started tracking'}
               </p>
-            </CardContent>
-          </Card>
-        </Link>
-
-        <Link href='/businesses' className='group block'>
-          <Card className='bg-white shadow-none hover:shadow-xs transition-shadow'>
-            <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-              <CardTitle className='text-sm font-medium group-hover:underline'>
-                Total Businesses
-              </CardTitle>
-              <Building2 className='h-4 w-4 text-muted-foreground' />
-            </CardHeader>
-            <CardContent>
-              <div className='text-2xl font-bold text-purple'>
-                {stats.totalBusinesses.toLocaleString()}
-              </div>
-              <p className='text-xs text-muted-foreground mt-1'>
-                Registered businesses
-              </p>
-            </CardContent>
-          </Card>
-        </Link>
-
-        <Link href='/tasks' className='group block'>
-          <Card className='bg-white shadow-none hover:shadow-xs transition-shadow'>
-            <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-              <CardTitle className='text-sm font-medium group-hover:underline'>
-                Completed Tasks
-              </CardTitle>
-              <CheckCircle2 className='h-4 w-4 text-muted-foreground' />
-            </CardHeader>
-            <CardContent>
-              <div className='text-2xl font-bold text-purple'>
-                {stats.completedTasks.toLocaleString()}
-              </div>
-              <p className='text-xs text-muted-foreground mt-1'>
-                Successfully finished
-              </p>
-            </CardContent>
-          </Card>
-        </Link>
-
-        <Card className='bg-white shadow-none'>
-          <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-            <CardTitle className='text-sm font-medium'>
-              Due for Annual Report
-            </CardTitle>
-            <Calendar className='h-4 w-4 text-muted-foreground' />
-          </CardHeader>
-          <CardContent>
-            <div className='text-2xl font-bold text-purple'>
-              {stats.businessesDueThisMonth.toLocaleString()}
             </div>
-            <p className='text-xs text-muted-foreground mt-1'>
-              Businesses this month
+            {canExport && (
+              <Button variant='outline' size='sm' asChild>
+                <a href={statsCsvUrl('newClients', range.from, range.to)}>
+                  <ArrowDownToLineIcon /> CSV
+                </a>
+              </Button>
+            )}
+          </div>
+          {loading ? (
+            <Skeleton className='h-10 w-24' />
+          ) : (
+            <p className='flex items-baseline gap-2'>
+              <span className='text-4xl font-semibold tracking-tight'>
+                {data.newClients}
+              </span>
+              <span className='text-sm text-neutral-500'>clients</span>
             </p>
-          </CardContent>
+          )}
+          <Link href='/clients' className='text-sm text-purple hover:underline'>
+            View all clients
+          </Link>
         </Card>
-      </div>
 
-      <div className='grid grid-cols-1 lg:grid-cols-2 gap-6'>
-        {/* New Clients Report */}
-        <Card className='bg-white shadow-none'>
-          <CardHeader>
-            <div className='flex items-center justify-between gap-4'>
-              <CardTitle>New Clients</CardTitle>
-              <div className='flex items-center gap-2 flex-wrap'>
-                {(
-                  [
-                    'since_launch',
-                    'today',
-                    'this_week',
-                    'this_month',
-                    'custom',
-                  ] as NewClientsPreset[]
-                ).map((p) => (
-                  <button
-                    key={p}
-                    onClick={() => {
-                      setNewClientsPreset(p);
-                      if (p !== 'custom') {
-                        setNewClientsCustomFrom('');
-                        setNewClientsCustomTo('');
-                      }
-                    }}
-                    className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
-                      newClientsPreset === p
-                        ? 'bg-purple text-white border-purple'
-                        : 'bg-white text-neutral-600 border-neutral-200 hover:border-neutral-300 hover:text-neutral-900'
-                    }`}
-                  >
-                    {presetLabels[p]}
-                  </button>
-                ))}
-                {newClientsPreset === 'custom' && (
-                  <>
-                    <input
-                      type='date'
-                      value={newClientsCustomFrom}
-                      onChange={(e) => setNewClientsCustomFrom(e.target.value)}
-                      className='text-sm border border-neutral-200 rounded-md px-2 py-1.5 text-neutral-700 focus:outline-none focus:ring-1 focus:ring-purple'
-                    />
-                    <span className='text-neutral-400 text-sm'>to</span>
-                    <input
-                      type='date'
-                      value={newClientsCustomTo}
-                      min={newClientsCustomFrom}
-                      onChange={(e) => setNewClientsCustomTo(e.target.value)}
-                      className='text-sm border border-neutral-200 rounded-md px-2 py-1.5 text-neutral-700 focus:outline-none focus:ring-1 focus:ring-purple'
-                    />
-                  </>
-                )}
-              </div>
+        <Card className='flex flex-col gap-3'>
+          <div className='flex items-start justify-between gap-3'>
+            <div>
+              <h3 className='font-semibold text-neutral-900'>
+                Annual reports due this month
+              </h3>
+              <p className='text-xs text-neutral-500'>
+                Businesses formed in {format(new Date(), 'MMMM')}
+              </p>
             </div>
-          </CardHeader>
-          <CardContent>
-            <div className='flex items-center justify-between'>
-              {newClientsLoading ? (
-                <div className='flex items-center gap-3'>
-                  <Loader2 className='w-5 h-5 animate-spin text-purple' />
-                  <span className='text-neutral-500 text-sm'>Loading...</span>
-                </div>
-              ) : (
-                <div className='flex items-baseline gap-2'>
-                  <span className='text-4xl font-bold text-purple'>
-                    {newClientsTotal.toLocaleString()}
-                  </span>
-                  <span className='text-neutral-500 text-sm'>
-                    client{newClientsTotal !== 1 ? 's' : ''} registered in this
-                    period
-                  </span>
-                </div>
-              )}
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={downloadNewClientsCSV}
-                disabled={newClientsLoading || newClientsTotal === 0}
-                className='flex items-center gap-2'
-              >
-                <DownloadIcon className='w-4 h-4' />
-                Download CSV
+            {canExport && (data?.businessesDue.length ?? 0) > 0 && (
+              <Button variant='outline' size='sm' asChild>
+                <a href={statsCsvUrl('businessesDue', range.from, range.to)}>
+                  <ArrowDownToLineIcon /> CSV
+                </a>
               </Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Businesses Due for Tax Filing This Month */}
-        <Card className='bg-white shadow-none'>
-          <CardHeader>
-            <CardTitle>Businesses Due for Tax Filing</CardTitle>
-            <CardDescription>
-              Annual report deadlines in {format(new Date(), 'MMMM yyyy')}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className='flex items-center justify-between'>
-              <div className='flex items-baseline gap-2'>
-                <span className='text-4xl font-bold text-purple'>
-                  {(stats?.businessesDueList.length ?? 0).toLocaleString()}
-                </span>
-                <span className='text-neutral-500 text-sm'>
-                  {(stats?.businessesDueList.length ?? 0) !== 1
-                    ? 'businesses'
-                    : 'business'}{' '}
-                  due this month
-                </span>
-              </div>
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={downloadBusinessesCSV}
-                disabled={!stats || stats.businessesDueList.length === 0}
-                className='flex items-center gap-2'
-              >
-                <DownloadIcon className='w-4 h-4' />
-                Download CSV
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className='grid grid-cols-1 lg:grid-cols-2 gap-6'>
-        <Card className='bg-white shadow-none'>
-          <CardHeader>
-            <CardTitle>Services by Appointments</CardTitle>
-            <CardDescription>
-              Top services ranked by number of appointments
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {servicesData.length > 0 ? (
-              <ChartContainer config={chartConfig} className='h-[300px]'>
-                <BarChart data={servicesData}>
-                  <CartesianGrid strokeDasharray='3 3' />
-                  <XAxis
-                    dataKey='name'
-                    tick={{ fontSize: 12 }}
-                    angle={-45}
-                    textAnchor='end'
-                    height={100}
-                  />
-                  <YAxis />
-                  <ChartTooltip content={<ChartTooltipContent />} />
-                  <Bar
-                    dataKey='appointments'
-                    fill='var(--color-appointments)'
-                    radius={[4, 4, 0, 0]}
-                  />
-                </BarChart>
-              </ChartContainer>
-            ) : (
-              <div className='flex items-center justify-center h-[300px] text-neutral-500'>
-                No appointment data available
-              </div>
             )}
-          </CardContent>
-        </Card>
-
-        <Card className='bg-white shadow-none'>
-          <CardHeader>
-            <CardTitle>Services Distribution</CardTitle>
-            <CardDescription>
-              Percentage breakdown of appointments by service
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {servicesData.length > 0 ? (
-              <ChartContainer
-                config={chartConfig}
-                className='h-[300px] flex items-center justify-center'
-              >
-                <PieChart>
-                  <Pie
-                    data={servicesData}
-                    dataKey='appointments'
-                    nameKey='name'
-                    cx='50%'
-                    cy='50%'
-                    outerRadius={100}
-                    label={({ name, percent }) =>
-                      `${name}: ${((percent || 0) * 100).toFixed(0)}%`
-                    }
-                  >
-                    {servicesData.map((entry, index) => (
-                      <Cell
-                        key={`cell-${index}`}
-                        fill={COLORS[index % COLORS.length]}
-                      />
-                    ))}
-                  </Pie>
-                  <ChartTooltip content={<ChartTooltipContent />} />
-                </PieChart>
-              </ChartContainer>
-            ) : (
-              <div className='flex items-center justify-center h-[300px] text-neutral-500'>
-                No appointment data available
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Client Touchpoints Chart */}
-      <div className='grid grid-cols-1 lg:grid-cols-2 gap-6'>
-        <Card className='bg-white shadow-none'>
-          <CardHeader>
-            <CardTitle>Client Touchpoints by Type</CardTitle>
-            <CardDescription>
-              Activity types ranked by occurrence
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {touchpointsData.length > 0 ? (
-              <ChartContainer
-                config={touchpointChartConfig}
-                className='h-[300px]'
-              >
-                <BarChart data={touchpointsData}>
-                  <CartesianGrid strokeDasharray='3 3' />
-                  <XAxis
-                    dataKey='name'
-                    tick={{ fontSize: 12 }}
-                    angle={-45}
-                    textAnchor='end'
-                    height={80}
-                  />
-                  <YAxis />
-                  <ChartTooltip content={<ChartTooltipContent />} />
-                  <Bar
-                    dataKey='count'
-                    fill='var(--color-count)'
-                    radius={[4, 4, 0, 0]}
-                  />
-                </BarChart>
-              </ChartContainer>
-            ) : (
-              <div className='flex items-center justify-center h-[300px] text-neutral-500'>
-                No touchpoint data available
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className='bg-white shadow-none'>
-          <CardHeader>
-            <CardTitle>Touchpoints Distribution</CardTitle>
-            <CardDescription>
-              Percentage breakdown of client interactions by type
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {touchpointsData.length > 0 ? (
-              <ChartContainer
-                config={touchpointChartConfig}
-                className='h-[300px] flex items-center justify-center'
-              >
-                <PieChart>
-                  <Pie
-                    data={touchpointsData}
-                    dataKey='count'
-                    nameKey='name'
-                    cx='50%'
-                    cy='50%'
-                    outerRadius={100}
-                    label={({ name, percent }) =>
-                      `${name}: ${((percent || 0) * 100).toFixed(0)}%`
-                    }
-                  >
-                    {touchpointsData.map((entry, index) => (
-                      <Cell
-                        key={`cell-${index}`}
-                        fill={COLORS[index % COLORS.length]}
-                      />
-                    ))}
-                  </Pie>
-                  <ChartTooltip content={<ChartTooltipContent />} />
-                </PieChart>
-              </ChartContainer>
-            ) : (
-              <div className='flex items-center justify-center h-[300px] text-neutral-500'>
-                No touchpoint data available
-              </div>
-            )}
-          </CardContent>
+          </div>
+          {loading ? (
+            <Skeleton className='h-20 w-full' />
+          ) : data.businessesDue.length === 0 ? (
+            <p className='py-4 text-sm text-neutral-500'>None this month.</p>
+          ) : (
+            <ul className='flex max-h-56 flex-col divide-y overflow-y-auto'>
+              {data.businessesDue.map((b) => (
+                <li
+                  key={b.id}
+                  className='flex items-center justify-between gap-3 py-2 text-sm'
+                >
+                  <span className='flex min-w-0 items-center gap-2'>
+                    <Building2Icon className='size-4 shrink-0 text-neutral-400' />
+                    {b.accountId ? (
+                      <Link
+                        href={`/clients/${b.accountId}/businesses/${b.id}`}
+                        className='truncate font-medium hover:text-purple'
+                      >
+                        {b.name}
+                      </Link>
+                    ) : (
+                      <span className='truncate'>{b.name}</span>
+                    )}
+                  </span>
+                  {b.establishedAt && (
+                    <span className='shrink-0 text-xs text-neutral-500'>
+                      formed {format(new Date(b.establishedAt), 'MMM d, yyyy')}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
       </div>
     </div>

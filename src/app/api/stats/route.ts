@@ -1,137 +1,215 @@
 import { NextResponse } from 'next/server';
-import { requirePermission } from '@/lib/auth-utils';
+import { apiRequirePermission, hasPermission } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { parseRange } from '@/lib/server/sales';
+import { csvResponse, toCsv } from '@/lib/server/csv';
+import type { ActivityStats } from '@/lib/types/activity-stats';
 
+/**
+ * Clients created before this date came from the bulk import, so they never
+ * count as "new". (Thursday, June 18, 2026.)
+ */
+const NEW_CLIENTS_START = '2026-06-18T04:00:00.000Z';
+
+const CANCELLED = /CANCELLED|DECLINED/;
+
+function countBy<T>(rows: T[], key: (r: T) => string | null | undefined) {
+  const m = new Map<string, number>();
+  for (const r of rows) {
+    const k = key(r);
+    if (k) m.set(k, (m.get(k) ?? 0) + 1);
+  }
+  return Array.from(m, ([name, count]) => ({ name, count })).sort(
+    (a, b) => b.count - a.count || a.name.localeCompare(b.name),
+  );
+}
+
+/**
+ * GET /api/stats?from=&to=
+ *   Activity report for a range: new clients, appointments by service,
+ *   contacts by type, completed tasks, and businesses due for their annual
+ *   report this month.
+ * GET /api/stats?from=&to=&format=csv&list=newClients|businessesDue
+ *   CSV export; needs report:export.
+ */
 export async function GET(request: Request) {
   try {
-    await requirePermission({ client: ['read'] });
+    const auth = await apiRequirePermission({ report: ['read'] });
+    if (!auth.ok) return auth.response;
 
     const { searchParams } = new URL(request.url);
-    const period = searchParams.get('period') || 'all'; // 'day', 'month', 'year', 'all'
-
+    const range = parseRange(searchParams.get('from'), searchParams.get('to'));
+    if (typeof range === 'string') {
+      return NextResponse.json({ error: range }, { status: 400 });
+    }
+    const newFrom =
+      range.from > NEW_CLIENTS_START ? range.from : NEW_CLIENTS_START;
     const now = new Date();
-    let startDate: string | null = null;
 
-    if (period === 'day') {
-      startDate = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate()
-      ).toISOString();
-    } else if (period === 'month') {
-      startDate = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
-    } else if (period === 'year') {
-      startDate = new Date(now.getFullYear(), 0, 1).toISOString();
+    const businessesDue = async () => {
+      const { data, error } = await supabaseAdmin
+        .from('Businesses')
+        .select('id, name, establishedAt, ClientBusiness(clientId)');
+      if (error) throw error;
+      const month = now.getMonth();
+      return (data ?? [])
+        .filter((b) => {
+          const d = b.establishedAt ? new Date(b.establishedAt) : null;
+          return d && !isNaN(d.getTime()) && d.getUTCMonth() === month;
+        })
+        .map((b) => ({
+          id: b.id,
+          name: b.name,
+          establishedAt: b.establishedAt,
+          accountId:
+            (b.ClientBusiness as { clientId: number }[] | null)?.[0]
+              ?.clientId ?? null,
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    };
+
+    const list = searchParams.get('list');
+    if (searchParams.get('format') === 'csv') {
+      if (!(await hasPermission({ report: ['export'] }))) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
+      if (list === 'businessesDue') {
+        const rows = await businessesDue();
+        return csvResponse(
+          `businesses-due-${now.toISOString().slice(0, 7)}.csv`,
+          toCsv(
+            ['Business', 'Established', 'Years in business'],
+            rows.map((b) => [
+              b.name,
+              b.establishedAt?.slice(0, 10) ?? '',
+              b.establishedAt
+                ? now.getFullYear() - new Date(b.establishedAt).getFullYear()
+                : '',
+            ]),
+          ),
+        );
+      }
+      if (list === 'newClients') {
+        const { data, error } = await supabaseAdmin
+          .from('Clients')
+          .select(
+            'id, firstName, lastName, dateOfBirth, ssnLastFour, createdAt, Contacts(contactType, contactValue)',
+          )
+          .gte('createdAt', newFrom)
+          .lte('createdAt', range.to)
+          .order('createdAt', { ascending: true })
+          .limit(5000);
+        if (error) throw error;
+        return csvResponse(
+          `new-clients-${range.from.slice(0, 10)}-to-${range.to.slice(0, 10)}.csv`,
+          toCsv(
+            [
+              'ID',
+              'First name',
+              'Last name',
+              'Date of birth',
+              'SSN (last 4)',
+              'Phone',
+              'Created on',
+            ],
+            (data ?? []).map((c) => [
+              c.id,
+              c.firstName,
+              c.lastName,
+              c.dateOfBirth ?? '',
+              c.ssnLastFour ?? '',
+              (
+                c.Contacts as
+                  { contactType: string; contactValue: string }[] | null
+              )?.find((x) => /phone/i.test(x.contactType))?.contactValue ?? '',
+              c.createdAt.slice(0, 10),
+            ]),
+          ),
+        );
+      }
+      return NextResponse.json({ error: 'Unknown list' }, { status: 400 });
     }
 
-    // Totals (cumulative).
-    const [{ count: totalClients }, { count: totalBusinesses }] =
+    const [clients, businesses, newClients, appts, contacts, tasks, due] =
       await Promise.all([
-        supabaseAdmin.from('Clients').select('id', { count: 'exact', head: true }),
+        supabaseAdmin
+          .from('Clients')
+          .select('id', { count: 'exact', head: true }),
         supabaseAdmin
           .from('Businesses')
           .select('id', { count: 'exact', head: true }),
+        supabaseAdmin
+          .from('Clients')
+          .select('id', { count: 'exact', head: true })
+          .gte('createdAt', newFrom)
+          .lte('createdAt', range.to),
+        supabaseAdmin
+          .from('Appointments')
+          .select('service, status, squareId')
+          .gte('startAt', range.from)
+          .lte('startAt', range.to)
+          .limit(10000),
+        supabaseAdmin
+          .from('Activities')
+          .select('typeId')
+          .eq('category', 'contact')
+          .gte('occurredAt', range.from)
+          .lte('occurredAt', range.to)
+          .limit(10000),
+        supabaseAdmin
+          .from('Tasks')
+          .select('id', { count: 'exact', head: true })
+          .eq('status', 'done')
+          .gte('completedAt', range.from)
+          .lte('completedAt', range.to),
+        businessesDue(),
       ]);
-
-    // Completed tasks (status = done) with optional date filter.
-    let completedTasksQuery = supabaseAdmin
-      .from('Tasks')
-      .select('id', { count: 'exact', head: true })
-      .eq('status', 'done');
-    if (startDate) completedTasksQuery = completedTasksQuery.gte('createdAt', startDate);
-    const { count: completedTasks } = await completedTasksQuery;
-
-    // Businesses due for tax filing this month (by establishedAt month).
-    const currentMonth = now.getMonth() + 1;
-    const { data: allBusinesses } = await supabaseAdmin
-      .from('Businesses')
-      .select('id, name, establishedAt');
-    const businessesDueList = (allBusinesses ?? [])
-      .filter((b) => {
-        if (!b.establishedAt) return false;
-        const d = new Date(b.establishedAt);
-        return !isNaN(d.getTime()) && d.getMonth() + 1 === currentMonth;
-      })
-      .map((b) => ({
-        id: b.id,
-        registeredName: b.name,
-        establishedDate: b.establishedAt,
-      }));
-
-    // Services ranked by appointment count.
-    let apptQuery = supabaseAdmin
-      .from('Appointments')
-      .select('service, createdAt')
-      .not('service', 'is', null)
-      .neq('service', '');
-    if (startDate) apptQuery = apptQuery.gte('createdAt', startDate);
-    const { data: apptRows } = await apptQuery;
-
-    const serviceCounts = new Map<string, number>();
-    for (const row of apptRows ?? []) {
-      if (!row.service) continue;
-      serviceCounts.set(row.service, (serviceCounts.get(row.service) ?? 0) + 1);
-    }
-    const servicesByAppointments = Array.from(serviceCounts.entries())
-      .map(([service, count]) => ({ service, count }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 10);
-
-    // Touchpoints grouped by activity type.
-    let activityQuery = supabaseAdmin
-      .from('Activities')
-      .select('typeId, createdAt')
-      .not('typeId', 'is', null);
-    if (startDate) activityQuery = activityQuery.gte('createdAt', startDate);
-    const { data: activityRows } = await activityQuery;
-
-    const typeCounts = new Map<number, number>();
-    for (const row of activityRows ?? []) {
-      if (row.typeId === null) continue;
-      typeCounts.set(row.typeId, (typeCounts.get(row.typeId) ?? 0) + 1);
+    for (const r of [clients, businesses, newClients, appts, contacts, tasks]) {
+      if (r.error) throw r.error;
     }
 
-    const typeIds = Array.from(typeCounts.keys());
-    const typeInfo = new Map<number, { name: string; icon: string }>();
-    if (typeIds.length > 0) {
-      const { data: types } = await supabaseAdmin
-        .from('ActitityTypes')
-        .select('id, name, icon')
-        .in('id', typeIds);
-      for (const t of types ?? [])
-        typeInfo.set(t.id, { name: t.name, icon: t.icon });
-    }
+    // One row per Square booking (the table can hold duplicates per sync).
+    const seen = new Set<string>();
+    const booked = (appts.data ?? []).filter((a) => {
+      if (CANCELLED.test(a.status)) return false;
+      if (!a.squareId) return true;
+      if (seen.has(a.squareId)) return false;
+      seen.add(a.squareId);
+      return true;
+    });
 
-    const touchpointsByType = Array.from(typeCounts.entries())
-      .map(([typeId, count]) => ({
-        typeName: typeInfo.get(typeId)?.name ?? null,
-        typeIcon: typeInfo.get(typeId)?.icon ?? null,
-        count,
-      }))
-      .sort((a, b) => b.count - a.count);
+    const { data: types } = await supabaseAdmin
+      .from('ActitityTypes')
+      .select('id, name');
+    const typeName = new Map((types ?? []).map((t) => [t.id, t.name]));
 
-    return NextResponse.json({
-      success: true,
-      stats: {
-        totalClients: totalClients ?? 0,
-        totalBusinesses: totalBusinesses ?? 0,
-        completedTasks: completedTasks ?? 0,
-        businessesDueThisMonth: businessesDueList.length,
-        businessesDueList,
-        servicesByAppointments,
-        touchpointsByType,
+    return NextResponse.json<ActivityStats>({
+      totals: {
+        clients: clients.count ?? 0,
+        businesses: businesses.count ?? 0,
       },
+      newClients: newClients.count ?? 0,
+      newClientsCountedFrom: newFrom,
+      appointments: booked.length,
+      appointmentsByService: countBy(
+        booked,
+        (a) => a.service?.trim() || 'No service',
+      ),
+      contacts: contacts.data?.length ?? 0,
+      contactsByType: countBy(contacts.data ?? [], (c) =>
+        c.typeId !== null ? (typeName.get(c.typeId) ?? 'Other') : 'Other',
+      ),
+      completedTasks: tasks.count ?? 0,
+      businessesDue: due,
     });
   } catch (error) {
-    console.error('Error fetching stats:', error);
+    console.error(
+      'Error fetching stats:',
+      error instanceof Error ? error.message : error,
+    );
     return NextResponse.json(
-      {
-        success: false,
-        error: 'Failed to fetch stats',
-        message:
-          error instanceof Error ? error.message : 'Internal server error',
-      },
-      { status: 500 }
+      { error: 'Failed to fetch stats' },
+      { status: 500 },
     );
   }
 }

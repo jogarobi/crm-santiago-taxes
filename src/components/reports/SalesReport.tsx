@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import Link from 'next/link';
 import { format, parseISO, startOfMonth, startOfWeek } from 'date-fns';
 import {
@@ -28,21 +28,19 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from '@/components/ui/chart';
+import type { RangeValue } from '@/components/RangePicker';
 import {
-  RangePicker,
-  rangeFromPreset,
-  type RangeValue,
-} from '@/components/RangePicker';
-import { Card, IconBadge, money, type Tone } from '@/components/home/ui';
+  AXIS,
+  ChartCard,
+  GRID,
+  SERIES,
+  Tile,
+} from '@/components/reports/parts';
+import { money } from '@/components/home/ui';
 import { csvUrl, useSalesReport } from '@/hooks/use-payments';
 import { useCurrentUser } from '@/hooks/use-current-user';
 import { cn } from '@/lib/utils';
 import type { SalesDay } from '@/lib/types/sales';
-
-/** Single-series charts use one validated hue (dataviz validator: all pass). */
-const SERIES = '#5b4bc4';
-const GRID = '#ececec';
-const AXIS = { fontSize: 12, fill: '#737373' };
 
 type Bucket = {
   key: string;
@@ -97,86 +95,6 @@ function compactMoney(cents: number) {
     : `$${Math.round(v)}`;
 }
 
-function Tile({
-  icon,
-  tone,
-  label,
-  value,
-  sub,
-  loading,
-}: {
-  icon: React.ReactNode;
-  tone: Tone;
-  label: string;
-  value: React.ReactNode;
-  sub?: React.ReactNode;
-  loading: boolean;
-}) {
-  return (
-    <Card className='flex flex-col gap-2'>
-      <div className='flex items-center gap-2'>
-        <IconBadge tone={tone} size='sm'>
-          {icon}
-        </IconBadge>
-        <span className='text-sm text-neutral-600'>{label}</span>
-      </div>
-      {loading ? (
-        <Skeleton className='h-7 w-24' />
-      ) : (
-        <p className='text-2xl leading-none font-semibold tracking-tight'>
-          {value}
-        </p>
-      )}
-      <p className='min-h-4 text-xs text-neutral-500'>{loading ? '' : sub}</p>
-    </Card>
-  );
-}
-
-function ChartCard({
-  title,
-  subtitle,
-  table,
-  children,
-}: {
-  title: string;
-  subtitle?: string;
-  /** Table view of the same data (accessibility and exact values). */
-  table?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  const [view, setView] = useState<'chart' | 'table'>('chart');
-  return (
-    <Card className='flex flex-col gap-4'>
-      <div className='flex items-start justify-between gap-3'>
-        <div>
-          <h3 className='font-semibold text-neutral-900'>{title}</h3>
-          {subtitle && <p className='text-xs text-neutral-500'>{subtitle}</p>}
-        </div>
-        {table && (
-          <div className='flex rounded-lg border p-0.5 text-xs'>
-            {(['chart', 'table'] as const).map((v) => (
-              <button
-                key={v}
-                type='button'
-                onClick={() => setView(v)}
-                className={cn(
-                  'cursor-pointer rounded-md px-2 py-0.5 capitalize',
-                  view === v
-                    ? 'bg-neutral-100 font-medium text-neutral-900'
-                    : 'text-neutral-500',
-                )}
-              >
-                {v}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-      {view === 'table' && table ? table : children}
-    </Card>
-  );
-}
-
 const chartConfig = {
   gross: { label: 'Gross charged', color: SERIES },
   net: { label: 'Net sales (running total)', color: SERIES },
@@ -184,11 +102,8 @@ const chartConfig = {
 } satisfies ChartConfig;
 
 /** Square sales for a date range: totals, trend, what sold and who paid. */
-export function SalesReport() {
+export function SalesReport({ range }: { range: RangeValue }) {
   const { data: me } = useCurrentUser();
-  const [range, setRange] = useState<RangeValue>(() =>
-    rangeFromPreset('thisMonth'),
-  );
   const { data, isLoading, isError, isFetching } = useSalesReport(
     range.from,
     range.to,
@@ -206,10 +121,13 @@ export function SalesReport() {
     () =>
       (data?.days ?? []).reduce<{ label: string; net: number }[]>((acc, d) => {
         const prev = acc.length ? acc[acc.length - 1].net : 0;
-        acc.push({ label: format(parseISO(d.date), 'MMM d'), net: prev + d.netCents / 100 });
+        acc.push({
+          label: format(parseISO(d.date), 'MMM d'),
+          net: prev + d.netCents / 100,
+        });
         return acc;
       }, []),
-    [data]
+    [data],
   );
   const items = (data?.byItem ?? []).map((i) => ({
     ...i,
@@ -220,8 +138,7 @@ export function SalesReport() {
 
   return (
     <div className='flex flex-col gap-6'>
-      <div className='flex flex-wrap items-center justify-between gap-3'>
-        <RangePicker value={range} onChange={setRange} />
+      <div className='flex justify-end'>
         {(me?.role === 'owner' || me?.role === 'admin') && (
           <Button variant='outline' size='sm' asChild>
             <a href={csvUrl.sales(range.from, range.to)}>

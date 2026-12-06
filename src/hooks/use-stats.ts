@@ -1,63 +1,30 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import type { ActivityStats } from '@/lib/types/activity-stats';
 
-export type StatsPeriod = 'day' | 'month' | 'year' | 'all';
-
-export type Stats = {
-  totalClients: number;
-  totalBusinesses: number;
-  completedTasks: number;
-  businessesDueThisMonth: number;
-  businessesDueList: Array<{
-    id: number;
-    registeredName: string;
-    establishedDate: string;
-  }>;
-  servicesByAppointments: Array<{
-    service: string | null;
-    count: number;
-  }>;
-  touchpointsByType: Array<{
-    typeName: string | null;
-    typeIcon: string | null;
-    count: number;
-  }>;
-};
-
-export type StatsResponse = {
-  success: boolean;
-  stats: Stats;
-};
-
-export type StatsParams = {
-  period?: StatsPeriod;
-};
-
-const statsKeys = {
+export const statsKeys = {
   all: ['stats'] as const,
-  overview: (params?: StatsParams) => [...statsKeys.all, 'overview', params] as const,
+  range: (from: string, to: string) => [...statsKeys.all, from, to] as const,
 };
 
-async function fetchStats(params?: StatsParams): Promise<Stats> {
-  const urlParams = new URLSearchParams();
-
-  if (params?.period) {
-    urlParams.append('period', params.period);
-  }
-
-  const response = await fetch(`/api/stats?${urlParams.toString()}`);
-
-  if (!response.ok) {
-    throw new Error('Failed to fetch stats');
-  }
-
-  const data: StatsResponse = await response.json();
-  return data.stats;
-}
-
-export function useStats(params?: StatsParams) {
+/** Activity report for a date range. */
+export function useActivityStats(from: string, to: string) {
   return useQuery({
-    queryKey: statsKeys.overview(params),
-    queryFn: () => fetchStats(params),
-    staleTime: 1000 * 60 * 5, // 5 minutes
+    queryKey: statsKeys.range(from, to),
+    queryFn: async (): Promise<ActivityStats> => {
+      const res = await fetch(
+        `/api/stats?${new URLSearchParams({ from, to })}`,
+      );
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || 'Failed to load activity');
+      return body;
+    },
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
   });
 }
+
+export const statsCsvUrl = (
+  list: 'newClients' | 'businessesDue',
+  from: string,
+  to: string,
+) => `/api/stats?${new URLSearchParams({ from, to, format: 'csv', list })}`;
