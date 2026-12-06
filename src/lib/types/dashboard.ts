@@ -40,6 +40,12 @@ export interface DayVisit {
   statusLabel: string | null;
 }
 
+/** Square total for a period, loaded apart from the rest of DayStats. */
+export interface PeriodCollected {
+  collected: (Money & { payments: number }) | null;
+  canSeePayments: boolean;
+}
+
 export interface DayStats {
   peopleServed: number;
   newClients: number;

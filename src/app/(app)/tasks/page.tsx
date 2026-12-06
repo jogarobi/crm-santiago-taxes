@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { PlusIcon } from 'lucide-react';
+import { PlusIcon, UsersIcon, XIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Select,
@@ -15,6 +15,7 @@ import { CreateTaskDialog } from '@/components/CreateTaskDialog';
 import { useCurrentUser } from '@/hooks/use-current-user';
 import { useStaff } from '@/hooks/use-staff';
 import { cn } from '@/lib/utils';
+import { Segmented } from '@/components/ui/segmented';
 import type { TaskScope } from '@/lib/types/task';
 
 const SCOPES: { value: TaskScope; label: string }[] = [
@@ -48,24 +49,15 @@ export default function TasksPage() {
       <div className='flex flex-wrap items-center justify-between gap-4'>
         <div className='flex flex-wrap items-center gap-2'>
           <h1 className='mr-3 text-2xl font-semibold tracking-tight'>Tasks</h1>
-          {SCOPES.map((s) => (
-            <button
-              key={s.value}
-              type='button'
-              onClick={() => {
-                setScope(s.value);
-                setTeamView(null);
-              }}
-              className={cn(
-                'cursor-pointer rounded-full border px-3 py-1.5 text-sm font-medium transition-colors',
-                !teamView && scope === s.value
-                  ? 'border-purple bg-purple text-white'
-                  : 'border-neutral-200 bg-white text-neutral-600 hover:text-neutral-900',
-              )}
-            >
-              {s.label}
-            </button>
-          ))}
+          <Segmented
+            label='Whose tasks'
+            value={teamView ? null : scope}
+            onChange={(v) => {
+              setScope(v);
+              setTeamView(null);
+            }}
+            options={SCOPES}
+          />
           {isOwner && (
             <Select
               value={teamView ?? ''}
@@ -73,11 +65,12 @@ export default function TasksPage() {
             >
               <SelectTrigger
                 className={cn(
-                  'h-9 w-48',
+                  'h-9 w-48 bg-white',
                   teamView && 'border-purple text-purple',
                 )}
+                aria-label='View a team member’s tasks'
               >
-                <SelectValue placeholder='Team view…' />
+                <SelectValue placeholder='Team member…' />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={EVERYONE}>Everyone</SelectItem>
@@ -96,7 +89,40 @@ export default function TasksPage() {
         </Button>
       </div>
 
-      <div className='rounded-xl border bg-white p-6'>
+      <div className='flex flex-col gap-4 rounded-2xl border border-neutral-200/80 bg-white p-6 shadow-xs'>
+        {teamView && (
+          <div className='flex flex-wrap items-center justify-between gap-3 rounded-xl bg-brand-soft px-4 py-3'>
+            <p className='flex items-center gap-2.5 text-sm text-neutral-800'>
+              <UsersIcon className='size-4 text-brand' />
+              {teamView === EVERYONE ? (
+                <span>
+                  Showing <strong className='font-semibold'>everyone’s</strong>{' '}
+                  open tasks
+                </span>
+              ) : (
+                <span>
+                  Showing tasks assigned to{' '}
+                  <strong className='font-semibold'>
+                    {(() => {
+                      const m = staffData?.data?.find(
+                        (x) => String(x.id) === teamView,
+                      );
+                      return m ? `${m.firstName} ${m.lastName}` : 'this person';
+                    })()}
+                  </strong>
+                </span>
+              )}
+            </p>
+            <Button
+              variant='outline'
+              size='sm'
+              className='cursor-pointer bg-white'
+              onClick={() => setTeamView(null)}
+            >
+              <XIcon /> Back to my tasks
+            </Button>
+          </div>
+        )}
         <TasksList
           // Remount when the view changes so search and "done" reset.
           key={JSON.stringify({ scope, teamView })}

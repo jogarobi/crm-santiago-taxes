@@ -4,12 +4,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import { parseRange } from '@/lib/server/sales';
 import { csvResponse, toCsv } from '@/lib/server/csv';
 import type { ActivityStats } from '@/lib/types/activity-stats';
-
-/**
- * Clients created before this date came from the bulk import, so they never
- * count as "new". (Thursday, June 18, 2026.)
- */
-const NEW_CLIENTS_START = '2026-06-18T04:00:00.000Z';
+import { newClientsFrom } from '@/lib/server/new-clients';
 
 const CANCELLED = /CANCELLED|DECLINED/;
 
@@ -42,8 +37,7 @@ export async function GET(request: Request) {
     if (typeof range === 'string') {
       return NextResponse.json({ error: range }, { status: 400 });
     }
-    const newFrom =
-      range.from > NEW_CLIENTS_START ? range.from : NEW_CLIENTS_START;
+    const newFrom = newClientsFrom(range.from);
     const now = new Date();
 
     const businessesDue = async () => {

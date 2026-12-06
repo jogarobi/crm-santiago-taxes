@@ -25,6 +25,7 @@ import { Button } from '@/components/ui/button';
 import { useHistory } from '@/hooks/use-history';
 import { ServiceBadge } from '@/components/ServiceBadge';
 import { cn } from '@/lib/utils';
+import { Segmented } from '@/components/ui/segmented';
 import type { HistoryCategory, HistoryEntry } from '@/lib/types/history';
 import type { Note } from '@/lib/types/note';
 
@@ -257,25 +258,14 @@ export function HistoryTab({
             )}
           </div>
           {!hideFilters && (
-            <nav className='flex flex-wrap items-center text-sm'>
-              {FILTERS.map((f, i) => (
-                <span key={f.label} className='flex items-center'>
-                  {i > 0 && <span className='mx-1.5 text-neutral-300'>·</span>}
-                  <button
-                    type='button'
-                    onClick={() => setCategory(f.value)}
-                    className={cn(
-                      'cursor-pointer transition-colors',
-                      category === f.value
-                        ? 'font-semibold text-purple'
-                        : 'text-neutral-500 hover:text-neutral-900',
-                    )}
-                  >
-                    {f.label}
-                  </button>
-                </span>
-              ))}
-            </nav>
+            <Segmented
+              label='Filter history'
+              value={FILTERS.find((f) => f.value === category)?.label ?? 'All'}
+              onChange={(l) =>
+                setCategory(FILTERS.find((f) => f.label === l)?.value)
+              }
+              options={FILTERS.map((f) => ({ value: f.label, label: f.label }))}
+            />
           )}
         </div>
       )}

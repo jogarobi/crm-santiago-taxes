@@ -30,11 +30,11 @@ export function OverviewTab({
   const [serviceDropdownOpen, setServiceDropdownOpen] = useState(false);
 
   return (
-    <div className='grid grid-cols-2 gap-6'>
+    <div className='grid gap-6 lg:grid-cols-2'>
       {/* Left — Client Details */}
       <div className='bg-white border rounded-xl p-6 flex flex-col gap-6 min-w-0 overflow-hidden'>
         <h3 className='text-lg font-semibold'>Client Details</h3>
-        <div className='grid grid-cols-2 gap-6'>
+        <div className='grid grid-cols-1 gap-6 sm:grid-cols-2'>
           {account.address && (
             <div className='min-w-0'>
               <div className='text-sm text-neutral-500 flex items-center gap-1 mb-1'>

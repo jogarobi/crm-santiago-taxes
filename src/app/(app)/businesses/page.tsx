@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react';
 import { useAllBusinesses, useBusinessCreators } from '@/hooks/use-businesses';
 import { fmtDate as formatDate } from '@/lib/dates';
 import { StaffName } from '@/components/StaffName';
+import { EntityBadge } from '@/components/EntityBadge';
+import { toTitleCase } from '@/lib/utils/string';
 import {
   Table,
   TableBody,
@@ -12,6 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { MobileList, MobileListItem } from '@/components/ui/mobile-list';
 import { Button } from '@/components/ui/button';
 import {
   Loader2,
@@ -150,145 +153,181 @@ export default function BusinessesPage() {
 
       {!isLoading && !error && businesses && businesses.length > 0 && (
         <div className='bg-white border rounded-lg overflow-hidden'>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className='p-4'>
-                  <button
-                    onClick={toggleNameSort}
-                    className='flex items-center gap-1 hover:text-neutral-900 transition-colors'
-                  >
-                    Business Name
-                    {sortDir === 'asc' ? (
-                      <ArrowUp className='w-3.5 h-3.5' />
-                    ) : (
-                      <ArrowDown className='w-3.5 h-3.5' />
-                    )}
-                  </button>
-                </TableHead>
-                <TableHead className='p-4'>Account Holder</TableHead>
-                <TableHead className='p-4'>Entity Type</TableHead>
-                <TableHead className='p-4'>EIN</TableHead>
-                <TableHead className='p-4'>Address</TableHead>
-                <TableHead className='p-4'>Created</TableHead>
-                <TableHead className='p-4'>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button className='flex items-center gap-1 hover:text-neutral-900 transition-colors'>
-                        Created By
-                        <ListFilter
-                          className={`w-3.5 h-3.5 ${createdByFilter ? 'text-purple' : 'text-neutral-400'}`}
-                        />
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent
-                      align='start'
-                      className='min-w-[10rem]'
+          <MobileList>
+            {businesses.map((business) => (
+              <MobileListItem
+                key={business.id}
+                href={`/clients/${business.accountId}/businesses/${business.id}`}
+                title={business.registeredName}
+                aside={
+                  business.entity?.name && (
+                    <EntityBadge name={business.entity.name} />
+                  )
+                }
+                meta={[
+                  business.account &&
+                    toTitleCase(
+                      `${business.account.firstName} ${business.account.lastName}`,
+                    ),
+                  business.ein && `EIN ${formatEIN(business.ein)}`,
+                  business.city && business.state
+                    ? `${business.city}, ${business.state}`
+                    : business.address,
+                ]}
+              />
+            ))}
+          </MobileList>
+          <div className='hidden md:block'>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className='px-4'>
+                    <button
+                      onClick={toggleNameSort}
+                      className='flex items-center gap-1 hover:text-neutral-900 transition-colors'
                     >
-                      <DropdownMenuItem
-                        onClick={() => {
-                          setCreatedByFilter('');
-                          setPageIndex(0);
-                        }}
-                        className='flex items-center gap-2'
+                      Business Name
+                      {sortDir === 'asc' ? (
+                        <ArrowUp className='w-3.5 h-3.5' />
+                      ) : (
+                        <ArrowDown className='w-3.5 h-3.5' />
+                      )}
+                    </button>
+                  </TableHead>
+                  <TableHead className='px-4'>Account Holder</TableHead>
+                  <TableHead className='px-4'>Entity Type</TableHead>
+                  <TableHead className='px-4'>EIN</TableHead>
+                  <TableHead className='px-4'>Address</TableHead>
+                  <TableHead className='px-4'>Created</TableHead>
+                  <TableHead className='px-4'>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button className='flex items-center gap-1 hover:text-neutral-900 transition-colors'>
+                          Created By
+                          <ListFilter
+                            className={`w-3.5 h-3.5 ${createdByFilter ? 'text-purple' : 'text-neutral-400'}`}
+                          />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent
+                        align='start'
+                        className='min-w-[10rem]'
                       >
-                        <Check
-                          className={`w-3.5 h-3.5 ${!createdByFilter ? 'opacity-100' : 'opacity-0'}`}
-                        />
-                        All creators
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      {creators.map((name) => (
                         <DropdownMenuItem
-                          key={name}
                           onClick={() => {
-                            setCreatedByFilter(name);
+                            setCreatedByFilter('');
                             setPageIndex(0);
                           }}
                           className='flex items-center gap-2'
                         >
                           <Check
-                            className={`w-3.5 h-3.5 ${createdByFilter === name ? 'opacity-100' : 'opacity-0'}`}
+                            className={`w-3.5 h-3.5 ${!createdByFilter ? 'opacity-100' : 'opacity-0'}`}
                           />
-                          {name}
+                          All creators
                         </DropdownMenuItem>
-                      ))}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {businesses.map((business) => (
-                <TableRow
-                  key={business.id}
-                  className='cursor-pointer'
-                  onClick={() => {
-                    window.location.href = `/clients/${business.accountId}/businesses/${business.id}`;
-                  }}
-                >
-                  <TableCell className='font-medium p-4'>
-                    <div className='flex items-center gap-3'>
-                      <span>{business.registeredName}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell className='p-4'>
-                    {business.account ? (
-                      <span>
-                        {business.account.firstName} {business.account.lastName}
-                      </span>
-                    ) : (
-                      <span className='text-neutral-400'>—</span>
-                    )}
-                  </TableCell>
-                  <TableCell className='p-4'>
-                    {business.entity?.name ? (
-                      <span className='text-sm font-medium bg-neutral-100 rounded-full px-3 py-1 capitalize'>
-                        {business.entity.name}
-                      </span>
-                    ) : (
-                      <span className='text-neutral-400'>—</span>
-                    )}
-                  </TableCell>
-                  <TableCell className='p-4'>
-                    {business.ein ? (
-                      <span className='font-mono'>
-                        {formatEIN(business.ein)}
-                      </span>
-                    ) : (
-                      <span className='text-neutral-400'>—</span>
-                    )}
-                  </TableCell>
-                  <TableCell className='p-4'>
-                    {business.city && business.state ? (
-                      <span>
-                        {business.city}, {business.state}
-                      </span>
-                    ) : business.address ? (
-                      <span>{business.address}</span>
-                    ) : (
-                      <span className='text-neutral-400'>—</span>
-                    )}
-                  </TableCell>
-                  <TableCell className='p-4'>
-                    {formatDate(business.createdAt)}
-                  </TableCell>
-                  <TableCell className='p-4 text-neutral-600'>
-                    <StaffName id={business.createdBy} />
-                  </TableCell>
+                        <DropdownMenuSeparator />
+                        {creators.map((name) => (
+                          <DropdownMenuItem
+                            key={name}
+                            onClick={() => {
+                              setCreatedByFilter(name);
+                              setPageIndex(0);
+                            }}
+                            className='flex items-center gap-2'
+                          >
+                            <Check
+                              className={`w-3.5 h-3.5 ${createdByFilter === name ? 'opacity-100' : 'opacity-0'}`}
+                            />
+                            {name}
+                          </DropdownMenuItem>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {businesses.map((business) => (
+                  <TableRow
+                    key={business.id}
+                    className='cursor-pointer'
+                    onClick={() => {
+                      window.location.href = `/clients/${business.accountId}/businesses/${business.id}`;
+                    }}
+                  >
+                    <TableCell className='font-medium px-4 py-3'>
+                      <div className='flex items-center gap-3'>
+                        <span className='flex size-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-500'>
+                          <Building2Icon className='size-4' />
+                        </span>
+                        <span className='text-neutral-900'>
+                          {business.registeredName}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell className='px-4 py-3'>
+                      {business.account ? (
+                        <span className='text-neutral-700'>
+                          {toTitleCase(
+                            `${business.account.firstName} ${business.account.lastName}`,
+                          )}
+                        </span>
+                      ) : (
+                        <span className='text-neutral-400'>—</span>
+                      )}
+                    </TableCell>
+                    <TableCell className='px-4 py-3'>
+                      {business.entity?.name ? (
+                        <EntityBadge name={business.entity.name} />
+                      ) : (
+                        <span className='text-neutral-400'>—</span>
+                      )}
+                    </TableCell>
+                    <TableCell className='px-4 py-3'>
+                      {business.ein ? (
+                        <span className='text-neutral-700 tabular-nums'>
+                          {formatEIN(business.ein)}
+                        </span>
+                      ) : (
+                        <span className='text-neutral-400'>—</span>
+                      )}
+                    </TableCell>
+                    <TableCell className='px-4 py-3'>
+                      {business.city && business.state ? (
+                        <span className='text-neutral-600'>
+                          {business.city}, {business.state}
+                        </span>
+                      ) : business.address ? (
+                        <span
+                          className='block max-w-64 truncate text-neutral-600'
+                          title={business.address}
+                        >
+                          {business.address}
+                        </span>
+                      ) : (
+                        <span className='text-neutral-400'>—</span>
+                      )}
+                    </TableCell>
+                    <TableCell className='px-4 py-3 text-neutral-600 tabular-nums'>
+                      {formatDate(business.createdAt)}
+                    </TableCell>
+                    <TableCell className='px-4 py-3 text-neutral-600'>
+                      <StaffName id={business.createdBy} />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
 
-          <div className='flex items-center justify-between p-5 border-t'>
+          <div className='flex flex-wrap items-center justify-between gap-3 border-t p-4 sm:p-5'>
             <div className='flex items-center gap-4'>
               <p className='text-sm text-neutral-600'>
                 {Math.min((pageIndex + 1) * pageSize, meta?.total || 0)} of{' '}
                 {meta?.total || 0} business{meta?.total !== 1 ? 'es' : ''}
               </p>
               {meta && meta.totalPages > 1 && (
-                <div className='flex items-center gap-2'>
+                <div className='hidden items-center gap-2 sm:flex'>
                   <span className='text-sm text-neutral-600'>
                     Rows per page:
                   </span>
@@ -314,7 +353,7 @@ export default function BusinessesPage() {
             </div>
 
             {meta && meta.totalPages > 1 && (
-              <div className='flex items-center gap-5'>
+              <div className='flex items-center gap-3 sm:gap-5'>
                 <span className='text-sm text-neutral-600'>
                   Page {pageIndex + 1} of {meta.totalPages}
                 </span>

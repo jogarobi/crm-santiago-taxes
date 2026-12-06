@@ -45,11 +45,10 @@ function StalledDaysForm({ initial }: { initial: number }) {
           max={365}
           value={days}
           onChange={(e) => setDays(e.target.value)}
-          className='w-24'
+          className='h-9 w-24'
         />
         <span className='text-sm text-neutral-600'>days</span>
         <Button
-          size='sm'
           className='ml-2 cursor-pointer'
           disabled={!dirty || update.isPending}
           onClick={save}

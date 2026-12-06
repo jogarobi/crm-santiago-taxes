@@ -111,6 +111,9 @@ function RankedBars({
           fill='var(--color-count)'
           radius={[0, 4, 4, 0]}
           maxBarSize={20}
+          // Re-renders (service colors loading) restart the entry animation
+          // and can leave bars undrawn; the ranking needs no motion.
+          isAnimationActive={false}
         >
           <LabelList
             dataKey='count'

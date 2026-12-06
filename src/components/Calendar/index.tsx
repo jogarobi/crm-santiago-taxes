@@ -4,8 +4,83 @@ import { Fragment } from 'react/jsx-runtime';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { CalendarProps } from './types';
+import { Segmented } from '@/components/ui/segmented';
+import { CalendarEvent, CalendarProps } from './types';
 import { startOfWeek } from 'date-fns';
+
+/** `#rrggbb` at an alpha, for tinted event fills. */
+function tint(hex: string, alpha: number) {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+}
+
+const timeLabel = (d: Date) =>
+  d.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+
+/** An appointment block: tinted in its staff color, dark text on top. */
+function EventChip({
+  event,
+  onClick,
+  className,
+  style,
+}: {
+  event: CalendarEvent;
+  onClick?: (event: CalendarEvent) => void;
+  className?: string;
+  style?: React.CSSProperties;
+}) {
+  const color = event.color || '#5b4bc4';
+  return (
+    <button
+      type='button'
+      className={cn(
+        'flex w-full cursor-pointer flex-col items-start overflow-hidden rounded-md border px-2 py-1 text-left text-xs transition-[filter] hover:brightness-95 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
+        className,
+      )}
+      style={{
+        backgroundColor: tint(color, 0.12),
+        borderColor: tint(color, 0.35),
+        ...style,
+      }}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick?.(event);
+      }}
+    >
+      <span className='flex w-full min-w-0 items-center gap-1.5 font-medium text-neutral-900'>
+        <span
+          className='size-1.5 shrink-0 rounded-full'
+          style={{ backgroundColor: color }}
+        />
+        <span className='truncate leading-tight'>{event.title}</span>
+      </span>
+      <span className='truncate pl-3 leading-tight text-neutral-600 tabular-nums'>
+        {timeLabel(event.startDate)}
+      </span>
+    </button>
+  );
+}
+
+/** Hour lines solid, half-hours dashed, quarter-hours unruled. */
+const rule = (minute: number) =>
+  minute === 0
+    ? 'border-t border-neutral-200'
+    : minute === 30
+      ? 'border-t border-dashed border-neutral-100'
+      : '';
+
+const slotState = (unavailable: boolean, hasEvents: boolean) =>
+  hasEvents
+    ? cn('cursor-pointer', unavailable && 'bg-neutral-100/70')
+    : unavailable
+      ? 'cursor-not-allowed bg-neutral-100/70'
+      : 'cursor-pointer hover:bg-brand-soft/60';
 
 const Calendar: React.FC<CalendarProps> = ({
   events = [],
@@ -113,9 +188,8 @@ const Calendar: React.FC<CalendarProps> = ({
     return (
       <div className='flex-1 overflow-y-auto'>
         <div className='grid grid-cols-[60px_1fr] gap-0'>
-          {timeSlots.map(({ hour, minute }, index) => {
+          {timeSlots.map(({ hour, minute }) => {
             const slotEvents = getEventsForSlot(hour, minute);
-            const isLastSlot = index === timeSlots.length - 1;
             const isHourStart = minute === 0;
 
             const slotDateTime = new Date(currentDate);
@@ -142,7 +216,7 @@ const Calendar: React.FC<CalendarProps> = ({
 
             return (
               <Fragment key={`${hour}-${minute}`}>
-                <div className='py-1 pr-2 text-xs text-gray-500 text-right border-r min-h-[15px]'>
+                <div className='min-h-[15px] border-r pr-2 text-right text-[11px] leading-none text-neutral-400 tabular-nums'>
                   {isHourStart && (
                     <>
                       {hour === 0
@@ -155,13 +229,9 @@ const Calendar: React.FC<CalendarProps> = ({
                 </div>
                 <div
                   className={cn(
-                    'border-gray-100 min-h-[15px] p-1 relative transition-colors',
-                    !isLastSlot && 'border-b',
-                    isUnavailable && slotEvents.length === 0
-                      ? 'bg-gray-100 cursor-not-allowed opacity-60'
-                      : slotEvents.length === 0
-                        ? 'cursor-pointer hover:bg-green-50 bg-green-50/30'
-                        : 'cursor-pointer',
+                    'relative min-h-[15px] p-1 transition-colors',
+                    rule(minute),
+                    slotState(isUnavailable, slotEvents.length > 0),
                   )}
                   onClick={() => {
                     if (
@@ -184,29 +254,13 @@ const Calendar: React.FC<CalendarProps> = ({
                     );
 
                     return (
-                      <div
+                      <EventChip
                         key={event.id}
-                        className='text-white p-1.5 rounded text-xs cursor-pointer hover:opacity-90 absolute left-1 right-1 z-10 overflow-hidden flex flex-col justify-start'
-                        style={{
-                          height: `${height}px`,
-                          backgroundColor: event.color || '#5b4bc4',
-                        }}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onEventClick?.(event);
-                        }}
-                      >
-                        <div className='font-medium truncate leading-tight'>
-                          {event.title}
-                        </div>
-                        <div className='text-xs opacity-75 truncate leading-tight'>
-                          {event.startDate.toLocaleTimeString('en-US', {
-                            hour: 'numeric',
-                            minute: '2-digit',
-                            hour12: true,
-                          })}
-                        </div>
-                      </div>
+                        event={event}
+                        onClick={onEventClick}
+                        className='absolute right-1 left-1 z-10 w-auto'
+                        style={{ height: `${height}px` }}
+                      />
                     );
                   })}
                 </div>
@@ -246,14 +300,14 @@ const Calendar: React.FC<CalendarProps> = ({
                     dayIndex < 6 && 'border-r',
                   )}
                 >
-                  <div className='text-sm font-medium'>
+                  <div className='text-[11px] font-medium tracking-wide text-neutral-500 uppercase'>
                     {day.toLocaleDateString('en-US', { weekday: 'short' })}
                   </div>
                   <div
                     className={cn(
-                      'text-[15px]',
+                      'mt-0.5 grid size-8 place-items-center rounded-full text-base font-semibold text-neutral-900 tabular-nums',
                       day.toDateString() === today.toDateString() &&
-                        'text-white grid place-items-center bg-purple font-bold rounded-full w-8 h-8',
+                        'bg-purple text-white',
                     )}
                   >
                     {day.getDate()}
@@ -280,16 +334,14 @@ const Calendar: React.FC<CalendarProps> = ({
                 }
               }
 
-              return timeSlots.map(({ hour, minute }, index) => {
-                const isLastSlot = index === timeSlots.length - 1;
+              return timeSlots.map(({ hour, minute }) => {
                 const isHourStart = minute === 0;
 
                 return (
                   <Fragment key={`${hour}-${minute}`}>
                     <div
                       className={cn(
-                        'border-r py-1 pr-2 text-xs text-gray-500 text-right min-h-[15px]',
-                        !isLastSlot && 'border-b',
+                        'min-h-[15px] border-r pr-2 text-right text-[11px] leading-none text-neutral-400 tabular-nums',
                       )}
                     >
                       {isHourStart && (
@@ -347,14 +399,10 @@ const Calendar: React.FC<CalendarProps> = ({
                         <div
                           key={`${day.toDateString()}-${hour}-${minute}`}
                           className={cn(
-                            'min-h-[15px] p-1 relative transition-colors',
-                            !isLastSlot && 'border-b',
-                            !isRightEdge && 'border-r',
-                            isUnavailable && dayEvents.length === 0
-                              ? 'bg-gray-100 cursor-not-allowed opacity-60'
-                              : dayEvents.length === 0
-                                ? 'cursor-pointer hover:bg-green-50 bg-green-50/30'
-                                : 'cursor-pointer',
+                            'relative min-h-[15px] p-1 transition-colors',
+                            rule(minute),
+                            !isRightEdge && 'border-r border-r-neutral-100',
+                            slotState(isUnavailable, dayEvents.length > 0),
                           )}
                           onClick={() => {
                             if (
@@ -378,29 +426,13 @@ const Calendar: React.FC<CalendarProps> = ({
                             );
 
                             return (
-                              <div
+                              <EventChip
                                 key={event.id}
-                                className='text-white p-1.5 rounded text-xs cursor-pointer hover:opacity-90 absolute left-1 right-1 z-10 overflow-hidden flex flex-col justify-start'
-                                style={{
-                                  height: `${height}px`,
-                                  backgroundColor: event.color || '#5b4bc4',
-                                }}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onEventClick?.(event);
-                                }}
-                              >
-                                <div className='font-medium truncate leading-tight'>
-                                  {event.title}
-                                </div>
-                                <div className='text-xs opacity-75 truncate leading-tight'>
-                                  {event.startDate.toLocaleTimeString('en-US', {
-                                    hour: 'numeric',
-                                    minute: '2-digit',
-                                    hour12: true,
-                                  })}
-                                </div>
-                              </div>
+                                event={event}
+                                onClick={onEventClick}
+                                className='absolute right-1 left-1 z-10 w-auto'
+                                style={{ height: `${height}px` }}
+                              />
                             );
                           })}
                         </div>
@@ -443,7 +475,7 @@ const Calendar: React.FC<CalendarProps> = ({
             <div
               key={day}
               className={cn(
-                'border-b p-2 text-center text-sm font-medium bg-gray-50',
+                'border-b bg-neutral-50/70 p-2 text-center text-[11px] font-medium tracking-wide text-neutral-500 uppercase',
                 idx !== 6 && 'border-r',
               )}
             >
@@ -466,45 +498,31 @@ const Calendar: React.FC<CalendarProps> = ({
               <div
                 key={`${day.toDateString()}-${index}`}
                 className={cn(
-                  'p-3 cursor-pointer hover:bg-gray-50',
+                  'min-h-24 cursor-pointer p-2 transition-colors hover:bg-brand-soft/40',
                   !isBottomRow && 'border-b',
                   !isRightEdge && 'border-r',
-                  !isCurrentMonth && 'text-gray-400 bg-gray-50',
+                  !isCurrentMonth && 'bg-neutral-50/70 text-neutral-400',
                 )}
                 onClick={() => onDateClick?.(day)}
               >
                 <div
                   className={cn(
-                    'text-sm mb-1',
-                    isToday &&
-                      'text-white grid place-items-center bg-purple font-bold rounded-full w-8 h-8',
+                    'mb-1 grid size-7 place-items-center rounded-full text-sm tabular-nums',
+                    isToday && 'bg-purple font-semibold text-white',
                   )}
                 >
                   {day.getDate()}
                 </div>
                 <div className='space-y-1'>
                   {dayEvents.slice(0, 3).map((event) => (
-                    <div
+                    <EventChip
                       key={event.id}
-                      className='text-white p-1 rounded text-xs cursor-pointer hover:opacity-90'
-                      style={{ backgroundColor: event.color || '#5b4bc4' }}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onEventClick?.(event);
-                      }}
-                    >
-                      <div className='font-medium truncate'>{event.title}</div>
-                      <div className='text-xs opacity-75 truncate'>
-                        {event.startDate.toLocaleTimeString('en-US', {
-                          hour: 'numeric',
-                          minute: '2-digit',
-                          hour12: true,
-                        })}
-                      </div>
-                    </div>
+                      event={event}
+                      onClick={onEventClick}
+                    />
                   ))}
                   {dayEvents.length > 3 && (
-                    <div className='text-xs text-gray-500'>
+                    <div className='px-1 text-xs text-neutral-500'>
                       +{dayEvents.length - 3} more
                     </div>
                   )}
@@ -520,23 +538,25 @@ const Calendar: React.FC<CalendarProps> = ({
   return (
     <div
       className={cn(
-        'flex flex-col h-full bg-white overflow-y-scroll border rounded-lg',
+        'flex h-full flex-col overflow-y-auto rounded-2xl border border-neutral-200/80 bg-white shadow-xs',
         className,
       )}
     >
-      <div className='flex items-center justify-between p-4 border-b'>
-        <div className='flex items-center space-x-4'>
-          <div className='flex items-center space-x-2'>
+      <div className='flex flex-wrap items-center justify-between gap-3 border-b p-4'>
+        <div className='flex items-center gap-4'>
+          <div className='flex items-center gap-1.5'>
             <Button
               variant='outline'
-              size='sm'
+              size='icon-sm'
+              aria-label='Previous'
               onClick={() => navigateDate('prev')}
             >
               <ChevronLeft className='w-4 h-4' />
             </Button>
             <Button
               variant='outline'
-              size='sm'
+              size='icon-sm'
+              aria-label='Next'
               onClick={() => navigateDate('next')}
             >
               <ChevronRight className='w-4 h-4' />
@@ -550,39 +570,27 @@ const Calendar: React.FC<CalendarProps> = ({
             </Button>
           </div>
           <div className='flex items-center space-x-2'>
-            <h2 className='text-[17px] font-semibold'>{getDateTitle()}</h2>
+            <h2 className='text-base font-semibold text-neutral-900'>
+              {getDateTitle()}
+            </h2>
             {view === 'day' && currentDayHasEvents() && (
               <div className='w-2 h-2 bg-purple rounded-full'></div>
             )}
           </div>
         </div>
 
-        <div className='flex items-center space-x-2'>
+        <div className='flex flex-wrap items-center gap-2'>
           {headerActions}
-          <Button
-            variant='outline'
-            size='sm'
-            onClick={() => onViewChange('day')}
-            className={view === 'day' ? 'bg-white text-purple shadow-sm' : ''}
-          >
-            Day
-          </Button>
-          <Button
-            variant='outline'
-            size='sm'
-            onClick={() => onViewChange('week')}
-            className={view === 'week' ? 'bg-white text-purple shadow-sm' : ''}
-          >
-            Week
-          </Button>
-          <Button
-            variant='outline'
-            size='sm'
-            onClick={() => onViewChange('month')}
-            className={view === 'month' ? 'bg-white text-purple shadow-sm' : ''}
-          >
-            Month
-          </Button>
+          <Segmented
+            label='Calendar view'
+            value={view}
+            onChange={onViewChange}
+            options={[
+              { value: 'day', label: 'Day' },
+              { value: 'week', label: 'Week' },
+              { value: 'month', label: 'Month' },
+            ]}
+          />
         </div>
       </div>
 

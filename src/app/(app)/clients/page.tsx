@@ -10,6 +10,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { MobileList, MobileListItem } from '@/components/ui/mobile-list';
 import { Button } from '@/components/ui/button';
 import {
   Loader2,
@@ -46,6 +47,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { CreateClientDialog } from '@/components/CreateClientDialog';
 import { StaffName } from '@/components/StaffName';
+import { toTitleCase } from '@/lib/utils/string';
 
 export default function ClientsPage() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -187,125 +189,161 @@ export default function ClientsPage() {
 
       {!isLoading && !error && accounts && accounts.length > 0 && (
         <div className='bg-white border rounded-lg overflow-hidden'>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className='p-4'>
-                  <button
-                    onClick={toggleNameSort}
-                    className='flex items-center gap-1 hover:text-neutral-900 transition-colors'
-                  >
-                    Name
-                    {sortDir === 'asc' ? (
-                      <ArrowUp className='w-3.5 h-3.5' />
-                    ) : sortDir === 'desc' ? (
-                      <ArrowDown className='w-3.5 h-3.5' />
-                    ) : (
-                      <ArrowUpDown className='w-3.5 h-3.5 text-neutral-400' />
+          <MobileList>
+            {accounts.map((account) => (
+              <MobileListItem
+                key={account.id}
+                href={`/clients/${account.id}`}
+                title={
+                  <span className='flex items-center gap-2'>
+                    {account.flag && (
+                      <FlagIcon className='w-3.5 h-3.5 text-red-500 shrink-0' />
                     )}
-                  </button>
-                </TableHead>
-                <TableHead className='p-4'>Date of Birth</TableHead>
-                <TableHead className='p-4'>SSN (Last 4)</TableHead>
-                <TableHead className='p-4'>Phone</TableHead>
-                <TableHead className='p-4'>Created</TableHead>
-                <TableHead className='p-4'>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button className='flex items-center gap-1 hover:text-neutral-900 transition-colors'>
-                        Created By
-                        <ListFilter
-                          className={`w-3.5 h-3.5 ${createdByFilter ? 'text-purple' : 'text-neutral-400'}`}
-                        />
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align='start' className='min-w-40'>
-                      <DropdownMenuItem
-                        onClick={() => {
-                          setCreatedByFilter('');
-                          setPageIndex(0);
-                        }}
-                        className='flex items-center gap-2'
-                      >
-                        <Check
-                          className={`w-3.5 h-3.5 ${!createdByFilter ? 'opacity-100' : 'opacity-0'}`}
-                        />
-                        All creators
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      {creators.map((name) => (
+                    {toTitleCase(`${account.firstName} ${account.lastName}`)}
+                  </span>
+                }
+                meta={[
+                  formatPhone(account.phoneNumber),
+                  account.ssnLastFour && `SSN •${account.ssnLastFour}`,
+                  account.dateOfBirth &&
+                    `Born ${formatDate(account.dateOfBirth)}`,
+                ]}
+              />
+            ))}
+          </MobileList>
+          <div className='hidden md:block'>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className='px-4'>
+                    <button
+                      onClick={toggleNameSort}
+                      className='flex items-center gap-1 hover:text-neutral-900 transition-colors'
+                    >
+                      Name
+                      {sortDir === 'asc' ? (
+                        <ArrowUp className='w-3.5 h-3.5' />
+                      ) : sortDir === 'desc' ? (
+                        <ArrowDown className='w-3.5 h-3.5' />
+                      ) : (
+                        <ArrowUpDown className='w-3.5 h-3.5 text-neutral-400' />
+                      )}
+                    </button>
+                  </TableHead>
+                  <TableHead className='px-4'>Date of Birth</TableHead>
+                  <TableHead className='px-4'>SSN (Last 4)</TableHead>
+                  <TableHead className='px-4'>Phone</TableHead>
+                  <TableHead className='px-4'>Created</TableHead>
+                  <TableHead className='px-4'>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button className='flex items-center gap-1 hover:text-neutral-900 transition-colors'>
+                          Created By
+                          <ListFilter
+                            className={`w-3.5 h-3.5 ${createdByFilter ? 'text-purple' : 'text-neutral-400'}`}
+                          />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align='start' className='min-w-40'>
                         <DropdownMenuItem
-                          key={name}
                           onClick={() => {
-                            setCreatedByFilter(name);
+                            setCreatedByFilter('');
                             setPageIndex(0);
                           }}
                           className='flex items-center gap-2'
                         >
                           <Check
-                            className={`w-3.5 h-3.5 ${createdByFilter === name ? 'opacity-100' : 'opacity-0'}`}
+                            className={`w-3.5 h-3.5 ${!createdByFilter ? 'opacity-100' : 'opacity-0'}`}
                           />
-                          {name}
+                          All creators
                         </DropdownMenuItem>
-                      ))}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {accounts.map((account) => (
-                <TableRow
-                  key={account.id}
-                  className='cursor-pointer'
-                  onClick={() => {
-                    window.location.href = `/clients/${account.id}`;
-                  }}
-                >
-                  <TableCell className='font-medium p-4'>
-                    <div className='flex items-center gap-2'>
-                      {account.flag && (
-                        <FlagIcon className='w-3.5 h-3.5 text-red-500 shrink-0' />
-                      )}
-                      <span>
-                        {account.firstName} {account.lastName}
-                      </span>
-                    </div>
-                  </TableCell>
-                  <TableCell className='p-4'>
-                    {formatDate(account.dateOfBirth)}
-                  </TableCell>
-                  <TableCell className='p-4'>
-                    {account.ssnLastFour ? (
-                      <span className='font-mono'>{account.ssnLastFour}</span>
-                    ) : (
-                      <span className='text-neutral-400'>—</span>
-                    )}
-                  </TableCell>
-                  <TableCell className='p-4'>
-                    {formatPhone(account.phoneNumber) ?? (
-                      <span className='text-neutral-400'>—</span>
-                    )}
-                  </TableCell>
-                  <TableCell className='p-4'>
-                    {formatDate(account.createdAt)}
-                  </TableCell>
-                  <TableCell className='p-4 text-neutral-600'>
-                    <StaffName id={account.createdBy} />
-                  </TableCell>
+                        <DropdownMenuSeparator />
+                        {creators.map((name) => (
+                          <DropdownMenuItem
+                            key={name}
+                            onClick={() => {
+                              setCreatedByFilter(name);
+                              setPageIndex(0);
+                            }}
+                            className='flex items-center gap-2'
+                          >
+                            <Check
+                              className={`w-3.5 h-3.5 ${createdByFilter === name ? 'opacity-100' : 'opacity-0'}`}
+                            />
+                            {name}
+                          </DropdownMenuItem>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {accounts.map((account) => (
+                  <TableRow
+                    key={account.id}
+                    className='cursor-pointer'
+                    onClick={() => {
+                      window.location.href = `/clients/${account.id}`;
+                    }}
+                  >
+                    <TableCell className='font-medium px-4 py-3'>
+                      <div className='flex items-center gap-3'>
+                        <span className='flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs font-semibold text-brand'>
+                          {(account.firstName[0] ?? '') +
+                            (account.lastName[0] ?? '')}
+                        </span>
+                        <span className='text-neutral-900'>
+                          {toTitleCase(
+                            `${account.firstName} ${account.lastName}`,
+                          )}
+                        </span>
+                        {account.flag && (
+                          <FlagIcon
+                            className='size-3.5 shrink-0 text-red-500'
+                            aria-label='Flagged'
+                          />
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell className='px-4 py-3 text-neutral-700 tabular-nums'>
+                      {formatDate(account.dateOfBirth)}
+                    </TableCell>
+                    <TableCell className='px-4 py-3'>
+                      {account.ssnLastFour ? (
+                        <span className='text-neutral-700 tabular-nums'>
+                          <span className='text-neutral-400'>•••</span>{' '}
+                          {account.ssnLastFour}
+                        </span>
+                      ) : (
+                        <span className='text-neutral-400'>—</span>
+                      )}
+                    </TableCell>
+                    <TableCell className='px-4 py-3 text-neutral-700 tabular-nums'>
+                      {formatPhone(account.phoneNumber) ?? (
+                        <span className='text-neutral-400'>—</span>
+                      )}
+                    </TableCell>
+                    <TableCell className='px-4 py-3 text-neutral-600 tabular-nums'>
+                      {formatDate(account.createdAt)}
+                    </TableCell>
+                    <TableCell className='px-4 py-3 text-neutral-600'>
+                      <StaffName id={account.createdBy} />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
 
-          <div className='flex items-center justify-between p-5 border-t'>
+          <div className='flex flex-wrap items-center justify-between gap-3 border-t p-4 sm:p-5'>
             <div className='flex items-center gap-4'>
               <p className='text-sm text-neutral-600'>
                 {Math.min((pageIndex + 1) * pageSize, meta?.total || 0)} of{' '}
                 {meta?.total || 0} client{meta?.total !== 1 ? 's' : ''}
               </p>
               {meta && meta.totalPages > 1 && (
-                <div className='flex items-center gap-2'>
+                <div className='hidden items-center gap-2 sm:flex'>
                   <span className='text-sm text-neutral-600'>
                     Rows per page:
                   </span>
@@ -331,7 +369,7 @@ export default function ClientsPage() {
             </div>
 
             {meta && meta.totalPages > 1 && (
-              <div className='flex items-center gap-5'>
+              <div className='flex items-center gap-3 sm:gap-5'>
                 <span className='text-sm text-neutral-600'>
                   Page {pageIndex + 1} of {meta.totalPages}
                 </span>

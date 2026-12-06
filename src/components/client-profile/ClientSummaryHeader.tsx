@@ -197,12 +197,12 @@ export function ClientSummaryHeader({
       )}
 
       <div className='flex flex-col gap-5 rounded-2xl border border-neutral-200/80 bg-white p-6 shadow-xs'>
-        <div className='flex items-start gap-4'>
-          <div className='flex size-16 shrink-0 items-center justify-center rounded-full bg-purple/10 text-xl font-semibold text-purple'>
+        <div className='flex flex-wrap items-start gap-4'>
+          <div className='flex size-12 shrink-0 items-center justify-center rounded-full bg-purple/10 text-lg font-semibold text-purple sm:size-16 sm:text-xl'>
             {(account.firstName[0] ?? '') + (account.lastName[0] ?? '')}
           </div>
 
-          <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
+          <div className='flex min-w-0 flex-1 basis-56 flex-col gap-1.5'>
             <div className='flex items-center gap-2'>
               <h1 className='truncate text-2xl font-semibold tracking-tight text-neutral-900'>
                 {name}
@@ -243,10 +243,10 @@ export function ClientSummaryHeader({
                   <Link
                     key={b.id}
                     href={`/clients/${account.id}/businesses/${b.id}`}
-                    className='flex items-center gap-1.5 rounded-full bg-purple/5 px-2.5 py-0.5 text-sm text-purple ring-1 ring-purple/15 hover:bg-purple/10'
+                    className='flex max-w-full items-center gap-1.5 rounded-full bg-purple/5 px-2.5 py-0.5 text-sm text-purple ring-1 ring-purple/15 hover:bg-purple/10'
                   >
-                    <Building2Icon size={13} />
-                    {b.registeredName}
+                    <Building2Icon size={13} className='shrink-0' />
+                    <span className='truncate'>{b.registeredName}</span>
                   </Link>
                 ))}
               </div>
