@@ -123,6 +123,8 @@ export async function logCaseHistory(params: {
   caseRow: { id: number; clientId: number | null; businessId: number | null };
   title: string;
   body?: string | null;
+  /** 'case_stage' marks stage moves (counted on the home screen). */
+  entity?: 'case' | 'case_stage';
 }) {
   await logHistory({
     session: params.session,
@@ -132,7 +134,7 @@ export async function logCaseHistory(params: {
     category: 'work',
     title: params.title,
     body: params.body ?? null,
-    entity: 'case',
+    entity: params.entity ?? 'case',
     entityId: params.caseRow.id,
   });
 }

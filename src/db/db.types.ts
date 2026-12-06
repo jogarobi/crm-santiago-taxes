@@ -198,6 +198,28 @@ export type Database = {
           },
         ];
       };
+      AppSettings: {
+        Row: {
+          key: string;
+          updatedAt: string;
+          updatedBy: string | null;
+          value: NonNullable<Json>;
+        };
+        ComputedFields: never;
+        Insert: {
+          key: string;
+          updatedAt?: string;
+          updatedBy?: string | null;
+          value: NonNullable<Json>;
+        };
+        Update: {
+          key?: string;
+          updatedAt?: string;
+          updatedBy?: string | null;
+          value?: NonNullable<Json>;
+        };
+        Relationships: [];
+      };
       Businesses: {
         Row: {
           address: string;

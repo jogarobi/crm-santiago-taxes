@@ -1,79 +1,63 @@
 'use client';
 
-import { Loader2 } from 'lucide-react';
-import Link from 'next/link';
-import { UpcomingAppointments } from '@/components/UpcomingAppointments';
-import { TodaysWork } from '@/components/TodaysWork';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { SearchTrigger } from '@/components/SearchTrigger';
-import { useAccountCount } from '@/hooks/use-accounts';
-import { useAppointmentCount } from '@/hooks/use-appointments';
-import { useStats } from '@/hooks/use-stats';
+import { HomeGreeting } from '@/components/home/HomeGreeting';
+import { OverviewCards } from '@/components/home/OverviewCards';
+import { DayOverview } from '@/components/home/DayOverview';
+import { QuickActions } from '@/components/home/QuickActions';
+import { TasksCard } from '@/components/home/TasksCard';
+import { StalledCases } from '@/components/home/StalledCases';
+import { CreateClientDialog } from '@/components/CreateClientDialog';
+import { AppointmentDialog } from '@/components/AppointmentDialog';
+import { LogTouchpointDialog } from '@/components/LogTouchpointDialog';
+import { CreateTaskDialog } from '@/components/CreateTaskDialog';
+
+type DialogKind = 'client' | 'appointment' | 'contact' | 'task';
 
 export default function Home() {
-  const { data: accountCount, isLoading } = useAccountCount();
-  const { data: appointmentCount, isLoading: isLoadingAppointmentCount } =
-    useAppointmentCount();
-  const { data: stats, isLoading: isLoadingStats } = useStats({ period: 'all' });
+  const router = useRouter();
+  const [day, setDay] = useState(() => new Date());
+  const [dialog, setDialog] = useState<DialogKind | null>(null);
+  const close = (open: boolean) => !open && setDialog(null);
 
   return (
-    <div className='flex flex-col gap-10'>
-      <SearchTrigger size='lg' />
-
-      <div className='flex items-center gap-7'>
-        <Link
-          href='/clients'
-          className='group w-full border p-4 rounded-md flex flex-col gap-2 bg-white hover:shadow-xs transition-shadow'
-        >
-          <div className='flex items-center justify-between'>
-            <p className='text-[15px] text-neutral-600 group-hover:underline'>Total clients</p>
-          </div>
-          <p className='font-bold text-[22px] text-purple'>
-            {isLoading ? (
-              <Loader2 className='animate-spin text-purple' />
-            ) : (
-              accountCount?.count?.toLocaleString() || '0'
-            )}
-          </p>
-        </Link>
-        <Link
-          href='/businesses'
-          className='group w-full border p-4 rounded-md flex flex-col gap-2 bg-white hover:shadow-xs transition-shadow'
-        >
-          <div className='flex items-center justify-between'>
-            <p className='text-[15px] text-neutral-600 group-hover:underline'>Businesses</p>
-          </div>
-          <p className='font-bold text-[22px] text-purple'>
-            {isLoadingStats ? (
-              <Loader2 className='animate-spin text-purple' />
-            ) : (
-              stats?.totalBusinesses?.toLocaleString() || '0'
-            )}
-          </p>
-        </Link>
-        <Link
-          href='/appointments'
-          className='group w-full border p-4 rounded-md flex flex-col gap-2 bg-white hover:shadow-xs transition-shadow'
-        >
-          <div className='flex items-center justify-between'>
-            <p className='text-[15px] text-neutral-600 group-hover:underline'>Appointments</p>
-          </div>
-          <p className='font-bold text-[22px] text-purple'>
-            {isLoadingAppointmentCount ? (
-              <Loader2 className='animate-spin text-purple' />
-            ) : (
-              appointmentCount?.count?.toLocaleString() || '0'
-            )}
-          </p>
-        </Link>
+    <div className='flex flex-col gap-6'>
+      <div className='flex flex-wrap items-end justify-between gap-4'>
+        <HomeGreeting />
+        <SearchTrigger className='w-full max-w-sm' />
       </div>
 
-      <div className='flex gap-14'>
-        <TodaysWork />
+      <OverviewCards />
 
-        <div className='w-full min-w-0'>
-          <UpcomingAppointments />
+      <div className='grid grid-cols-1 items-start gap-6 lg:grid-cols-3'>
+        <div className='min-w-0 lg:col-span-2'>
+          <DayOverview day={day} onDayChange={setDay} />
+        </div>
+        <div className='flex min-w-0 flex-col gap-6'>
+          <QuickActions
+            onNewClient={() => setDialog('client')}
+            onBook={() => setDialog('appointment')}
+            onLogContact={() => setDialog('contact')}
+          />
+          <TasksCard onCreate={() => setDialog('task')} />
+          <StalledCases />
         </div>
       </div>
+
+      <CreateClientDialog
+        open={dialog === 'client'}
+        onOpenChange={close}
+        onSuccess={(id) => router.push(`/clients/${id}`)}
+      />
+      <AppointmentDialog open={dialog === 'appointment'} onOpenChange={close} />
+      <LogTouchpointDialog
+        open={dialog === 'contact'}
+        onOpenChange={close}
+        defaultType='Call'
+      />
+      <CreateTaskDialog open={dialog === 'task'} onOpenChange={close} />
     </div>
   );
 }

@@ -1,0 +1,47 @@
+'use client';
+
+import { differenceInCalendarDays, format } from 'date-fns';
+import { useCurrentUser } from '@/hooks/use-current-user';
+
+/** Next April 15 on or after today (federal filing deadline). */
+function nextTaxDay(now: Date): Date {
+  const thisYear = new Date(now.getFullYear(), 3, 15);
+  return differenceInCalendarDays(thisYear, now) >= 0
+    ? thisYear
+    : new Date(now.getFullYear() + 1, 3, 15);
+}
+
+function greeting(hour: number): string {
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
+export function HomeGreeting() {
+  const { data: me } = useCurrentUser();
+  const now = new Date();
+  const days = differenceInCalendarDays(nextTaxDay(now), now);
+  const firstName = me?.name?.split(/[\s@]/)[0];
+
+  return (
+    <div>
+      <h1 className='text-2xl font-semibold tracking-tight text-neutral-900'>
+        {greeting(now.getHours())}
+        {firstName ? `, ${firstName}` : ''}
+      </h1>
+      <p className='mt-1 text-sm text-neutral-500'>
+        {format(now, 'EEEE, MMMM d')}
+        <span className='mx-1.5 text-neutral-300'>·</span>
+        <span
+          className={
+            days <= 30
+              ? 'font-medium text-rose-600'
+              : 'font-medium text-amber-700'
+          }
+        >
+          {days === 0 ? 'Tax day is today' : `${days} days until April 15`}
+        </span>
+      </p>
+    </div>
+  );
+}

@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { ServiceStagesEditor } from '@/components/settings/ServiceStagesEditor';
+import { GeneralSettings } from '@/components/settings/GeneralSettings';
 import type { Action, PermissionCheck, Resource, Role } from '@/lib/auth-utils';
 
 const ROLES: { id: Role; label: string }[] = [
@@ -124,6 +125,7 @@ export default function SettingsPage() {
   return (
     <div className='flex flex-col gap-6'>
       <h1 className='text-2xl font-semibold'>Settings</h1>
+      <GeneralSettings />
       <ServiceStagesEditor />
       <PermissionsTable />
     </div>

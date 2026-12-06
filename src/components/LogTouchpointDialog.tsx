@@ -16,6 +16,7 @@ import { Loader2 } from 'lucide-react';
 import { useCreateTouchpoint } from '@/hooks/use-touchpoints';
 import { useServices, useClientServices } from '@/hooks/use-services';
 import type { TouchpointType } from '@/lib/types/touchpoint';
+import { ClientPicker, type PickedClient } from '@/components/ClientPicker';
 
 interface LogTouchpointDialogProps {
   open: boolean;
@@ -36,12 +37,16 @@ const TOUCHPOINT_TYPES: TouchpointType[] = [
 export function LogTouchpointDialog({
   open,
   onOpenChange,
-  accountId,
+  accountId: contextAccountId,
   businessId,
   defaultType,
 }: LogTouchpointDialogProps) {
   const NONE = 'none';
   const createTouchpoint = useCreateTouchpoint();
+  // Opened without a client or business (e.g. from the home screen): pick one.
+  const needsClient = !contextAccountId && !businessId;
+  const [picked, setPicked] = useState<PickedClient | null>(null);
+  const accountId = contextAccountId ?? picked?.id;
   const { data: servicesData } = useServices({ isActive: true });
   const { data: clientServicesData } = useClientServices(accountId ?? 0);
 
@@ -77,6 +82,11 @@ export function LogTouchpointDialog({
     e.preventDefault();
     setError(null);
 
+    if (needsClient && !picked) {
+      setError('Please choose a client');
+      return;
+    }
+
     if (!type) {
       setError('Please select a touchpoint type');
       return;
@@ -101,6 +111,7 @@ export function LogTouchpointDialog({
       setType('');
       setNote('');
       setServiceId('');
+      setPicked(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred');
     }
@@ -111,6 +122,7 @@ export function LogTouchpointDialog({
       setType('');
       setNote('');
       setServiceId('');
+      setPicked(null);
       setError(null);
     }
     onOpenChange(newOpen);
@@ -127,6 +139,15 @@ export function LogTouchpointDialog({
           {error && (
             <div className='bg-red-50 border border-red-200 rounded-lg p-3'>
               <p className='text-red-800 text-sm'>{error}</p>
+            </div>
+          )}
+
+          {needsClient && (
+            <div className='flex flex-col gap-3'>
+              <Label>
+                Client <span className='text-red-500'>*</span>
+              </Label>
+              <ClientPicker value={picked} onChange={setPicked} />
             </div>
           )}
 

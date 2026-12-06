@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { apiRequirePermission } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { getAppSettings } from '@/lib/server/settings';
 import {
   CASE_SELECT,
   createTasksFromTemplates,
@@ -16,8 +17,9 @@ function parseOptionalId(value: unknown): number | null | 'invalid' {
 }
 
 /**
- * GET /api/cases?accountId=&businessId=&staffId=&serviceId=&status=open|closed|all
- * Defaults to open cases.
+ * GET /api/cases?accountId=&businessId=&staffId=&serviceId=&status=open|closed|all&stalled=true
+ * Defaults to open cases. stalled=true: open cases with no stage change and no
+ * history entry for the stalledCaseDays setting.
  */
 export async function GET(request: Request) {
   try {
@@ -42,7 +44,10 @@ export async function GET(request: Request) {
       if (raw === null) continue;
       const id = parseOptionalId(raw);
       if (id === 'invalid' || id === null) {
-        return NextResponse.json({ error: `Invalid ${param}` }, { status: 400 });
+        return NextResponse.json(
+          { error: `Invalid ${param}` },
+          { status: 400 },
+        );
       }
       query = query.eq(column, id);
     }
@@ -50,22 +55,50 @@ export async function GET(request: Request) {
     if (status === 'open') query = query.is('closedAt', null);
     if (status === 'closed') query = query.not('closedAt', 'is', null);
 
-    const { data, error } = await query
+    let cutoff: string | null = null;
+    if (searchParams.get('stalled') === 'true') {
+      const { stalledCaseDays } = await getAppSettings();
+      cutoff = new Date(
+        Date.now() - stalledCaseDays * 86_400_000,
+      ).toISOString();
+      query = query.is('closedAt', null).lt('stageChangedAt', cutoff);
+    }
+
+    const { data: rows, error } = await query
       .order('dueAt', { ascending: true, nullsFirst: false })
       .order('openedAt', { ascending: false })
       .limit(200);
     if (error) throw error;
 
-    const counts = await openTaskCounts((data ?? []).map((r) => r.id));
-    const cases = (data ?? []).map((r) => mapCase(r, counts.get(r.id) ?? 0));
+    let data = rows ?? [];
+    if (cutoff && data.length) {
+      // Drop cases that had any history since the cutoff (work still happening).
+      const { data: recent, error: recentError } = await supabaseAdmin
+        .from('Activities')
+        .select('caseId')
+        .in(
+          'caseId',
+          data.map((c) => c.id),
+        )
+        .gte('occurredAt', cutoff);
+      if (recentError) throw recentError;
+      const active = new Set((recent ?? []).map((r) => r.caseId));
+      data = data.filter((c) => !active.has(c.id));
+    }
+
+    const counts = await openTaskCounts(data.map((r) => r.id));
+    const cases = data.map((r) => mapCase(r, counts.get(r.id) ?? 0));
 
     return NextResponse.json({ cases });
   } catch (error) {
     console.error(
       'Error fetching cases:',
-      error instanceof Error ? error.message : 'unknown error'
+      error instanceof Error ? error.message : 'unknown error',
     );
-    return NextResponse.json({ error: 'Failed to fetch cases' }, { status: 500 });
+    return NextResponse.json(
+      { error: 'Failed to fetch cases' },
+      { status: 500 },
+    );
   }
 }
 
@@ -86,15 +119,22 @@ export async function POST(request: Request) {
     const staffId = parseOptionalId(body.staffId);
 
     if (serviceId === null || serviceId === 'invalid') {
-      return NextResponse.json({ error: 'serviceId is required' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'serviceId is required' },
+        { status: 400 },
+      );
     }
-    if (clientId === 'invalid' || businessId === 'invalid' || staffId === 'invalid') {
+    if (
+      clientId === 'invalid' ||
+      businessId === 'invalid' ||
+      staffId === 'invalid'
+    ) {
       return NextResponse.json({ error: 'Invalid ID' }, { status: 400 });
     }
     if (clientId === null && businessId === null) {
       return NextResponse.json(
         { error: 'Either accountId or businessId is required' },
-        { status: 400 }
+        { status: 400 },
       );
     }
     if (body.dueAt && isNaN(Date.parse(body.dueAt))) {
@@ -115,7 +155,7 @@ export async function POST(request: Request) {
           error:
             'This service has no stages yet. Add stages in Settings → Services & stages first.',
         },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -141,8 +181,16 @@ export async function POST(request: Request) {
     if (error) throw error;
 
     const tasksCreated =
-      (await createTasksFromTemplates({ caseRow: created, stageId: null, session })) +
-      (await createTasksFromTemplates({ caseRow: created, stageId: firstStage.id, session }));
+      (await createTasksFromTemplates({
+        caseRow: created,
+        stageId: null,
+        session,
+      })) +
+      (await createTasksFromTemplates({
+        caseRow: created,
+        stageId: firstStage.id,
+        session,
+      }));
 
     await logCaseHistory({
       session,
@@ -152,12 +200,12 @@ export async function POST(request: Request) {
 
     return NextResponse.json(
       { case: mapCase(created, tasksCreated), tasksCreated },
-      { status: 201 }
+      { status: 201 },
     );
   } catch (error) {
     console.error(
       'Error opening case:',
-      error instanceof Error ? error.message : 'unknown error'
+      error instanceof Error ? error.message : 'unknown error',
     );
     return NextResponse.json({ error: 'Failed to open case' }, { status: 500 });
   }
