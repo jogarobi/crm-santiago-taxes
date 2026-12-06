@@ -5,9 +5,10 @@ import { useAppointment, useCancelAppointment } from '@/hooks/use-appointments';
 import { CustomerName } from '@/components/CustomerName';
 import { ServiceName } from '@/components/ServiceName';
 import { TeamMemberName } from '@/components/TeamMemberName';
-import { capitalizeFirst, getRelativeDate } from '@/lib/utils/string';
+import { getRelativeDate } from '@/lib/utils/string';
 import { fmtDateTime } from '@/lib/dates';
 import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/StatusBadge';
 import { Button } from '@/components/ui/button';
 import {
   CalendarIcon,
@@ -43,7 +44,7 @@ export default function AppointmentDetailPage({
 
   const formatDateTime = (
     dateString: string,
-    durationMinutes?: number
+    durationMinutes?: number,
   ): { date: string; time: string } => {
     const startDate = new Date(dateString);
 
@@ -89,29 +90,12 @@ export default function AppointmentDetailPage({
     return { date: dateFormatted, time: startTimeFormatted };
   };
 
-  const getStatusColor = (status?: string) => {
-    switch (status) {
-      case 'ACCEPTED':
-        return 'bg-green-100 text-green-700';
-      case 'PENDING':
-        return 'bg-yellow-100 text-yellow-700';
-      case 'CANCELLED':
-        return 'bg-red-100 text-red-700';
-      case 'DECLINED':
-        return 'bg-red-100 text-red-700';
-      case 'NO_SHOW':
-        return 'bg-gray-100 text-gray-700';
-      default:
-        return 'bg-blue-100 text-blue-700';
-    }
-  };
-
   const handleCancel = async () => {
     if (!appointment?.id) return;
 
     if (
       !confirm(
-        'Are you sure you want to cancel this appointment? This action cannot be undone.'
+        'Are you sure you want to cancel this appointment? This action cannot be undone.',
       )
     ) {
       return;
@@ -179,7 +163,7 @@ export default function AppointmentDetailPage({
     appointment.appointmentSegments?.[0]?.durationMinutes || undefined;
   const { date, time } = formatDateTime(
     appointment.startAt || '',
-    durationMinutes
+    durationMinutes,
   );
 
   return (
@@ -248,14 +232,11 @@ export default function AppointmentDetailPage({
         {/* Status */}
         <div className='bg-white border rounded-lg p-6'>
           <h2 className='text-lg font-semibold mb-4'>Status</h2>
-          <Badge
-            variant='secondary'
-            className={`${getStatusColor(
-              appointment.status
-            )} text-base px-4 py-2`}
-          >
-            {capitalizeFirst(appointment.status || 'UNKNOWN')}
-          </Badge>
+          <StatusBadge
+            kind='appointment'
+            status={appointment.status || 'UNKNOWN'}
+            className='px-3 py-1 text-sm'
+          />
           {appointment.version && (
             <p className='text-sm text-neutral-600 mt-4'>
               Version: {appointment.version}

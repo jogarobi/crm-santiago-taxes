@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { BriefcaseIcon, Loader2, RepeatIcon, TrashIcon } from 'lucide-react';
+import { Loader2, RepeatIcon, TrashIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -22,6 +22,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { HistoryTab } from '@/components/HistoryTab';
+import { ServiceBadge } from '@/components/ServiceBadge';
 import { useDeleteTask, useTask, useUpdateTask } from '@/hooks/use-tasks';
 import { useStaff } from '@/hooks/use-staff';
 import { fmtDate } from '@/lib/dates';
@@ -110,9 +111,7 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
           </Link>
         )}
         {task.caseServiceName && (
-          <span className='flex items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-0.5 text-neutral-700'>
-            <BriefcaseIcon size={12} /> {task.caseServiceName} case
-          </span>
+          <ServiceBadge name={`${task.caseServiceName} case`} />
         )}
         {task.recurrence && (
           <span className='flex items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-0.5 text-neutral-700'>

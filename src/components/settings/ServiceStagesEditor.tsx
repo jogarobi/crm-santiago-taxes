@@ -23,7 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { useServices } from '@/hooks/use-services';
+import { useServices, useUpdateService } from '@/hooks/use-services';
 import { useStaff } from '@/hooks/use-staff';
 import {
   useServiceStageMutations,
@@ -81,7 +81,10 @@ function TemplateList({
   return (
     <div className='flex flex-col gap-2 pl-8'>
       {templates.map((t) => (
-        <div key={t.id} className='flex items-center gap-2 text-sm text-neutral-700'>
+        <div
+          key={t.id}
+          className='flex items-center gap-2 text-sm text-neutral-700'
+        >
           <span className='size-1.5 rounded-full bg-neutral-300' />
           <span className='flex-1'>{t.title}</span>
           <span className='text-xs text-neutral-500'>
@@ -192,7 +195,7 @@ function StageRow({
       }}
       className={cn(
         'flex flex-col gap-3 rounded-lg border bg-white p-3',
-        isDragOver && 'border-purple'
+        isDragOver && 'border-purple',
       )}
     >
       <div className='flex items-center gap-2'>
@@ -254,7 +257,9 @@ function StageRow({
           <Switch
             checked={stage.isTerminal}
             onCheckedChange={(v) =>
-              run(() => m.updateStage.mutateAsync({ id: stage.id, isTerminal: v }))
+              run(() =>
+                m.updateStage.mutateAsync({ id: stage.id, isTerminal: v }),
+              )
             }
           />
         </label>
@@ -290,8 +295,72 @@ function StageRow({
         </button>
       </div>
       {error && <p className='pl-8 text-xs text-red-600'>{error}</p>}
-      <TemplateList serviceId={serviceId} stageId={stage.id} templates={templates} />
+      <TemplateList
+        serviceId={serviceId}
+        stageId={stage.id}
+        templates={templates}
+      />
     </li>
+  );
+}
+
+/** Service colors: hues validated together (dataviz validator, light). */
+const SERVICE_SWATCHES = [
+  '#5b4bc4',
+  '#1f9d74',
+  '#e0663a',
+  '#3b8fe0',
+  '#d6487e',
+  '#a87b12',
+  '#0e9aa7',
+  '#6b7280',
+];
+
+function ServiceColorPicker({
+  serviceId,
+  color,
+}: {
+  serviceId: number;
+  color: string | null;
+}) {
+  const update = useUpdateService();
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <section className='flex flex-col gap-2'>
+      <h4 className='text-sm font-semibold'>Color</h4>
+      <p className='text-xs text-neutral-500'>
+        Used for this service&apos;s dots, bars and badges across the app.
+        Related services can share a color.
+      </p>
+      <div className='flex flex-wrap items-center gap-2'>
+        {SERVICE_SWATCHES.map((c) => (
+          <button
+            key={c}
+            type='button'
+            aria-label={`Use color ${c}`}
+            aria-pressed={color === c}
+            disabled={update.isPending}
+            onClick={async () => {
+              setError(null);
+              try {
+                await update.mutateAsync({ serviceId, data: { color: c } });
+              } catch (e) {
+                setError(errorText(e));
+              }
+            }}
+            className={cn(
+              'size-7 cursor-pointer rounded-full ring-offset-2 transition-transform hover:scale-110',
+              color === c && 'ring-2 ring-neutral-900',
+            )}
+            style={{ backgroundColor: c }}
+          />
+        ))}
+        {update.isPending && (
+          <Loader2 className='size-4 animate-spin text-neutral-400' />
+        )}
+      </div>
+      {error && <p className='text-xs text-red-600'>{error}</p>}
+    </section>
   );
 }
 
@@ -346,8 +415,9 @@ function StagesPanel({ serviceId }: { serviceId: number }) {
         <h4 className='text-sm font-semibold'>Stages</h4>
         {list.length === 0 && (
           <p className='text-sm text-neutral-500'>
-            No stages yet. Cases can&apos;t be opened for this service until it has at
-            least one. Mark the last one as final: moving a case there closes it.
+            No stages yet. Cases can&apos;t be opened for this service until it
+            has at least one. Mark the last one as final: moving a case there
+            closes it.
           </p>
         )}
         <ol className='flex flex-col gap-2' onDragEnd={() => setDragOver(null)}>
@@ -358,7 +428,9 @@ function StagesPanel({ serviceId }: { serviceId: number }) {
               stage={stage}
               index={index}
               count={list.length}
-              templates={(templates ?? []).filter((t) => t.stageId === stage.id)}
+              templates={(templates ?? []).filter(
+                (t) => t.stageId === stage.id,
+              )}
               onMove={move}
               onDragStart={() => setDragFrom(index)}
               onDragOver={() => setDragOver(index)}
@@ -397,9 +469,9 @@ function StagesPanel({ serviceId }: { serviceId: number }) {
 /** Settings → Services & stages: per-service stages and task templates. */
 export function ServiceStagesEditor() {
   const { data: servicesData, isLoading } = useServices({ limit: 100 });
-  const services = (servicesData?.services ?? []).slice().sort((a, b) =>
-    (a.name ?? '').localeCompare(b.name ?? '')
-  );
+  const services = (servicesData?.services ?? [])
+    .slice()
+    .sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''));
   const [selected, setSelected] = useState<number | null>(null);
   const current = selected ?? services[0]?.id ?? null;
 
@@ -427,18 +499,31 @@ export function ServiceStagesEditor() {
                   className={cn(
                     'w-full cursor-pointer px-4 py-2 text-left text-sm hover:bg-neutral-50',
                     current === s.id && 'bg-purple/5 font-medium text-purple',
-                    !s.isActive && 'text-neutral-400'
+                    !s.isActive && 'text-neutral-400',
                   )}
                 >
-                  {s.name}
-                  {!s.isActive && ' (inactive)'}
+                  <span className='flex items-center gap-2'>
+                    <span
+                      className='size-2.5 shrink-0 rounded-full'
+                      style={{ backgroundColor: s.color ?? '#6b7280' }}
+                    />
+                    {s.name}
+                    {!s.isActive && ' (inactive)'}
+                  </span>
                 </button>
               </li>
             ))}
           </ul>
           <div className='p-6'>
             {current ? (
-              <StagesPanel key={current} serviceId={current} />
+              <div className='flex flex-col gap-6'>
+                <ServiceColorPicker
+                  key={`color-${current}`}
+                  serviceId={current}
+                  color={services.find((s) => s.id === current)?.color ?? null}
+                />
+                <StagesPanel key={current} serviceId={current} />
+              </div>
             ) : (
               <p className='text-sm text-neutral-500'>No services yet.</p>
             )}

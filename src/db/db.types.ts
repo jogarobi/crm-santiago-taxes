@@ -800,6 +800,7 @@ export type Database = {
       };
       Services: {
         Row: {
+          color: string | null;
           createdAt: string;
           createdBy: string;
           id: number;
@@ -810,6 +811,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          color?: string | null;
           createdAt: string;
           createdBy: string;
           id?: number;
@@ -819,6 +821,7 @@ export type Database = {
           updatedBy?: string | null;
         };
         Update: {
+          color?: string | null;
           createdAt?: string;
           createdBy?: string;
           id?: number;

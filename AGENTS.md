@@ -179,6 +179,13 @@ Known permission issues:
 - Pages under `(app)` are mostly `'use client'` components that use hooks.
 - Use shadcn/ui components from `src/components/ui` and Tailwind classes. Use `cn()` from
   `src/lib/utils.ts` to merge class names.
+- **Brand and status styling.** Brand colors are CSS variables in `src/app/globals.css`
+  (`--brand`, `--brand-hover`, `--brand-soft`). Default `Button` and `Badge` use them, and
+  `variant='soft'` is the tinted version. Show any task, case, appointment, payment or visit
+  status with `<StatusBadge kind=… />`, which gives one label, color and icon per state. Show
+  services with `<ServiceBadge name=… />`, or get a service's color with `useServiceColor()`.
+  Colors are stored in `Services.color` and edited in Settings → Services & stages. Chart
+  colors must pass the dataviz palette validator.
 - Use the date helpers in `src/lib/dates.ts` (such as `fmtDate`) for display formatting.
 
 ## Environment variables

@@ -1,7 +1,8 @@
 /**
  * Stable color per service name, used for the dots and bars that tell
  * services apart (agenda, day table, case cards). Phase 6 replaces this with
- * a color editable per service.
+ * a color editable per service; this is now only the fallback for names
+ * not in the service catalog.
  */
 const PALETTE = [
   '#5b4bc4', // purple
@@ -9,7 +10,7 @@ const PALETTE = [
   '#e0663a', // orange
   '#d6487e', // pink
   '#3b8fe0', // blue
-  '#c99a1e', // amber
+  '#a87b12', // amber
   '#6b7280', // gray
   '#0e9aa7', // teal
 ];

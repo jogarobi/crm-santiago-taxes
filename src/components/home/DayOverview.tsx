@@ -20,7 +20,8 @@ import {
 } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useDayStats, useMonthContext } from '@/hooks/use-dashboard';
-import { serviceColor } from '@/lib/service-colors';
+import { useServiceColor } from '@/hooks/use-service-colors';
+import { StatusBadge } from '@/components/StatusBadge';
 import { cn } from '@/lib/utils';
 import type { AgendaItem, DayStats, DayVisit } from '@/lib/types/dashboard';
 import {
@@ -44,22 +45,14 @@ type Row = {
 };
 
 function appointmentPill(status: string) {
-  if (status === 'ACCEPTED') return <Pill tone='green'>Confirmed</Pill>;
-  if (status === 'PENDING') return <Pill tone='amber'>Unconfirmed</Pill>;
-  if (status === 'NO_SHOW') return <Pill tone='red'>No-show</Pill>;
-  return <Pill>{status.toLowerCase().replace(/_/g, ' ')}</Pill>;
+  return <StatusBadge kind='appointment' status={status} />;
 }
 
 function visitPill(v: DayVisit) {
-  if (v.statusKind === 'finished') return <Pill tone='green'>Finished</Pill>;
-  if (v.statusKind === 'contact') return <Pill>Contact</Pill>;
-  if (v.statusKind === 'appointment')
-    return <Pill tone='blue'>Appointment</Pill>;
-  const label = v.statusLabel ?? 'In progress';
-  return (
-    <Pill tone={/doc|wait|pend/i.test(label) ? 'amber' : 'purple'}>
-      {label}
-    </Pill>
+  return v.statusKind === 'stage' ? (
+    <StatusBadge kind='case' stage={v.statusLabel} closed={false} />
+  ) : (
+    <StatusBadge kind='visit' status={v.statusKind} />
   );
 }
 
@@ -155,6 +148,7 @@ function Chips({
   items: { name: string; count: number }[];
   dot?: boolean;
 }) {
+  const colorFor = useServiceColor();
   return (
     <>
       {items.map((i) => (
@@ -162,7 +156,7 @@ function Chips({
           key={i.name}
           className='flex items-center gap-1.5 rounded-full bg-neutral-50 px-2.5 py-0.5 text-xs text-neutral-700 ring-1 ring-neutral-200'
         >
-          {dot && <ServiceDot color={serviceColor(i.name)} />}
+          {dot && <ServiceDot color={colorFor(i.name)} />}
           {i.name}
           <span className='font-semibold'>{i.count}</span>
         </span>
@@ -182,6 +176,7 @@ export function DayOverview({
   day: Date;
   onDayChange: (d: Date) => void;
 }) {
+  const colorFor = useServiceColor();
   const { data, isLoading } = useDayStats(day);
   const [pickerOpen, setPickerOpen] = useState(false);
   const rows = useMemo(() => (data ? buildRows(data) : []), [data]);
@@ -350,7 +345,7 @@ export function DayOverview({
               </span>
               <span
                 className='h-9 w-1 shrink-0 rounded-full'
-                style={{ backgroundColor: serviceColor(r.service) }}
+                style={{ backgroundColor: colorFor(r.service) }}
               />
               <div className='min-w-0 flex-1'>
                 <div className='flex items-center gap-2'>
