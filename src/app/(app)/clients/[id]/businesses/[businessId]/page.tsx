@@ -1,7 +1,12 @@
 'use client';
 
 import { use, useState } from 'react';
-import { useBusiness, useBusinessAccounts, useAddBusinessAccount, useRemoveBusinessAccount } from '@/hooks/use-businesses';
+import {
+  useBusiness,
+  useBusinessAccounts,
+  useAddBusinessAccount,
+  useRemoveBusinessAccount,
+} from '@/hooks/use-businesses';
 import { useAccounts } from '@/hooks/use-accounts';
 import {
   Building2Icon,
@@ -52,14 +57,14 @@ function getTimeUntilAnniversary(establishedDate: string): string {
   let nextAnniversary = new Date(
     today.getFullYear(),
     established.getMonth(),
-    established.getDate()
+    established.getDate(),
   );
 
   if (nextAnniversary < today) {
     nextAnniversary = new Date(
       today.getFullYear() + 1,
       established.getMonth(),
-      established.getDate()
+      established.getDate(),
     );
   }
 
@@ -69,7 +74,7 @@ function getTimeUntilAnniversary(establishedDate: string): string {
 
   const daysDiff =
     Math.floor(
-      (nextAnniversary.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
+      (nextAnniversary.getTime() - today.getTime()) / (1000 * 60 * 60 * 24),
     ) -
     monthsDiff * 30;
 
@@ -97,7 +102,6 @@ export default function BusinessDetailPage({ params }: Props) {
   const accountId = parseInt(id);
   const businessIdInt = parseInt(businessId);
 
-
   const {
     data: business,
     isLoading,
@@ -113,19 +117,18 @@ export default function BusinessDetailPage({ params }: Props) {
   const [addAccountDialogOpen, setAddAccountDialogOpen] = useState(false);
   const [accountSearch, setAccountSearch] = useState('');
   const { data: accountsData } = useAccounts(
-    addAccountDialogOpen ? { search: accountSearch, pageSize: 10 } : undefined
+    addAccountDialogOpen ? { search: accountSearch, pageSize: 10 } : undefined,
   );
 
   const [createNoteDialogOpen, setCreateNoteDialogOpen] = useState(false);
   const [editBusinessDialogOpen, setEditBusinessDialogOpen] = useState(false);
-  const [deleteBusinessDialogOpen, setDeleteBusinessDialogOpen] = useState(false);
+  const [deleteBusinessDialogOpen, setDeleteBusinessDialogOpen] =
+    useState(false);
   const [selectedNote, setSelectedNote] = useState<Note | null>(null);
   const [noteDetailDialogOpen, setNoteDetailDialogOpen] = useState(false);
   const [logTouchpointDialogOpen, setLogTouchpointDialogOpen] = useState(false);
   const [createTaskDialogOpen, setCreateTaskDialogOpen] = useState(false);
   const [openCaseDialogOpen, setOpenCaseDialogOpen] = useState(false);
-
-
 
   const handleNoteClick = (note: Note) => {
     setSelectedNote(note);
@@ -178,7 +181,9 @@ export default function BusinessDetailPage({ params }: Props) {
         </div>
 
         <div className='flex flex-col gap-3'>
-          <h1 className='text-2xl font-bold'>{business.registeredName}</h1>
+          <h1 className='text-2xl font-semibold tracking-tight'>
+            {business.registeredName}
+          </h1>
 
           <div className='flex items-center gap-3'>
             {business.entity?.name && (
@@ -215,7 +220,8 @@ export default function BusinessDetailPage({ params }: Props) {
               <div className='flex gap-2 items-center'>
                 <ClockIcon size={16} className='inline-block' />
                 <span className='text-[15px]'>
-                  Anniversary: {getTimeUntilAnniversary(business.establishedDate)}
+                  Anniversary:{' '}
+                  {getTimeUntilAnniversary(business.establishedDate)}
                 </span>
               </div>
             )}
@@ -230,7 +236,9 @@ export default function BusinessDetailPage({ params }: Props) {
                       }}
                     >
                       <UserIcon size={15} />
-                      <span>{link.account.firstName} {link.account.lastName}</span>
+                      <span>
+                        {link.account.firstName} {link.account.lastName}
+                      </span>
                     </button>
                     <button
                       disabled={removeBusinessAccount.isPending}
@@ -312,7 +320,7 @@ export default function BusinessDetailPage({ params }: Props) {
             <div className='flex flex-col gap-1 max-h-64 overflow-y-auto'>
               {accountsData?.data.map((acct) => {
                 const alreadyLinked = linkedAccounts?.some(
-                  (l) => l.accountId === acct.id
+                  (l) => l.accountId === acct.id,
                 );
                 return (
                   <button
@@ -332,7 +340,7 @@ export default function BusinessDetailPage({ params }: Props) {
                         },
                         {
                           onSuccess: () => setAddAccountDialogOpen(false),
-                        }
+                        },
                       );
                     }}
                   >
@@ -448,7 +456,7 @@ export default function BusinessDetailPage({ params }: Props) {
             <div className='flex items-center justify-between mb-4'>
               <h3 className='text-lg font-semibold'>Tasks</h3>
               <Button
-                className='bg-purple cursor-pointer'
+                className='cursor-pointer'
                 onClick={() => setCreateTaskDialogOpen(true)}
               >
                 <span>New Task</span>
@@ -459,7 +467,6 @@ export default function BusinessDetailPage({ params }: Props) {
             <TasksList businessId={businessIdInt} />
           </div>
         </TabsContent>
-
 
         <TabsContent value='overview'>
           <div className='bg-white border rounded-xl p-6 flex flex-col gap-6'>
@@ -476,7 +483,9 @@ export default function BusinessDetailPage({ params }: Props) {
 
               {business.account?.id && (
                 <div>
-                  <label className='text-sm text-neutral-500'>Primary Owner</label>
+                  <label className='text-sm text-neutral-500'>
+                    Primary Owner
+                  </label>
                   <button
                     className='block font-medium text-[15px] text-purple hover:underline text-left'
                     onClick={() => {
@@ -558,7 +567,9 @@ export default function BusinessDetailPage({ params }: Props) {
 
               <div>
                 <label className='text-sm text-neutral-500'>Created By</label>
-                <p className='font-medium text-[15px]'><StaffName id={business.createdBy} /></p>
+                <p className='font-medium text-[15px]'>
+                  <StaffName id={business.createdBy} />
+                </p>
               </div>
 
               {business.updatedAt && (
@@ -602,7 +613,9 @@ export default function BusinessDetailPage({ params }: Props) {
               ) : linkedAccounts && linkedAccounts.length > 0 ? (
                 <div className='flex flex-col gap-2'>
                   {linkedAccounts.map((link) => {
-                    const isPrimary = link.accountId === parseInt(business.accountId?.toString() ?? '');
+                    const isPrimary =
+                      link.accountId ===
+                      parseInt(business.accountId?.toString() ?? '');
                     return (
                       <div
                         key={link.id}
@@ -647,7 +660,9 @@ export default function BusinessDetailPage({ params }: Props) {
                   })}
                 </div>
               ) : (
-                <p className='text-sm text-neutral-500'>No accounts linked yet.</p>
+                <p className='text-sm text-neutral-500'>
+                  No accounts linked yet.
+                </p>
               )}
             </div>
           </div>

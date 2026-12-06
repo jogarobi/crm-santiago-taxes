@@ -47,7 +47,7 @@ export default function TasksPage() {
     <div className='flex flex-col gap-6'>
       <div className='flex flex-wrap items-center justify-between gap-4'>
         <div className='flex flex-wrap items-center gap-2'>
-          <h1 className='mr-3 text-2xl font-semibold'>Tasks</h1>
+          <h1 className='mr-3 text-2xl font-semibold tracking-tight'>Tasks</h1>
           {SCOPES.map((s) => (
             <button
               key={s.value}
@@ -91,10 +91,7 @@ export default function TasksPage() {
           )}
         </div>
 
-        <Button
-          className='cursor-pointer bg-purple'
-          onClick={() => setCreateOpen(true)}
-        >
+        <Button className='cursor-pointer' onClick={() => setCreateOpen(true)}>
           <PlusIcon /> New Task
         </Button>
       </div>

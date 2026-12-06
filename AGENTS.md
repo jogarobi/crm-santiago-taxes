@@ -87,7 +87,8 @@ relevant query keys in mutations.
   (resources: client, appointment, payment, report, staff, task, business, note, service,
   case, login).
   There is no permissions table, and `POST /api/permissions` returns 501. `/settings` shows
-  the matrix read-only, next to the Services & stages editor.
+  the matrix read-only. Service stages and task templates are edited from the Services page
+  (the Stages action on each service).
 - Every API route must enforce authorization server-side. In route handlers, prefer:
   - `const auth = await apiRequirePermission({ task: ['read'] }); if (!auth.ok) return auth.response;`
     It returns `{ ok: true, session, role }` or a JSON 401/403 response.
@@ -191,7 +192,7 @@ Known permission issues:
   `variant='soft'` is the tinted version. Show any task, case, appointment, payment or visit
   status with `<StatusBadge kind=… />`, which gives one label, color and icon per state. Show
   services with `<ServiceBadge name=… />`, or get a service's color with `useServiceColor()`.
-  Colors are stored in `Services.color` and edited in Settings → Services & stages. Chart
+  Colors are stored in `Services.color` and edited from the Services page (Stages). Chart
   colors must pass the dataviz palette validator.
 - Use the date helpers in `src/lib/dates.ts` (such as `fmtDate`) for display formatting.
 

@@ -28,7 +28,9 @@ interface EditStaffDialogProps {
 }
 
 export function EditStaffDialog(props: EditStaffDialogProps) {
-  return props.open ? <EditStaffDialogForm key={props.staffMember?.id} {...props} /> : null;
+  return props.open ? (
+    <EditStaffDialogForm key={props.staffMember?.id} {...props} />
+  ) : null;
 }
 
 function EditStaffDialogForm({
@@ -128,7 +130,7 @@ function EditStaffDialogForm({
       setPasswordSuccess(true);
     } catch (err) {
       setPasswordError(
-        err instanceof Error ? err.message : 'Failed to change password'
+        err instanceof Error ? err.message : 'Failed to change password',
       );
     }
   };
@@ -181,123 +183,123 @@ function EditStaffDialogForm({
           </button>
 
           <div className={`flex-col gap-6 ${showDetails ? 'flex' : 'hidden'}`}>
-          <div className='grid grid-cols-2 gap-4'>
-            <div className='flex flex-col gap-2'>
-              <Label
-                htmlFor='firstName'
-                className='text-sm font-medium text-neutral-700'
-              >
-                First Name <span className='text-red-500'>*</span>
-              </Label>
-              <Input
-                id='firstName'
-                value={formData.firstName}
-                className='p-2'
-                onChange={(e) => handleChange('firstName', e.target.value)}
-                required
-                placeholder='John'
-              />
+            <div className='grid grid-cols-2 gap-4'>
+              <div className='flex flex-col gap-2'>
+                <Label
+                  htmlFor='firstName'
+                  className='text-sm font-medium text-neutral-700'
+                >
+                  First Name <span className='text-red-500'>*</span>
+                </Label>
+                <Input
+                  id='firstName'
+                  value={formData.firstName}
+                  className='p-2'
+                  onChange={(e) => handleChange('firstName', e.target.value)}
+                  required
+                  placeholder='John'
+                />
+              </div>
+
+              <div className='flex flex-col gap-2'>
+                <Label
+                  htmlFor='lastName'
+                  className='text-sm font-medium text-neutral-700'
+                >
+                  Last Name <span className='text-red-500'>*</span>
+                </Label>
+                <Input
+                  id='lastName'
+                  value={formData.lastName}
+                  className='p-2'
+                  onChange={(e) => handleChange('lastName', e.target.value)}
+                  required
+                  placeholder='Doe'
+                />
+              </div>
             </div>
 
             <div className='flex flex-col gap-2'>
               <Label
-                htmlFor='lastName'
+                htmlFor='role'
                 className='text-sm font-medium text-neutral-700'
               >
-                Last Name <span className='text-red-500'>*</span>
+                Role <span className='text-red-500'>*</span>
+              </Label>
+              <Select
+                value={formData.role}
+                onValueChange={(value) => handleChange('role', value)}
+              >
+                <SelectTrigger id='role' className='w-full'>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value='staff'>Staff</SelectItem>
+                  <SelectItem value='admin'>Admin</SelectItem>
+                  <SelectItem value='owner'>Owner</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className='flex flex-col gap-2'>
+              <Label
+                htmlFor='email'
+                className='text-sm font-medium text-neutral-700'
+              >
+                Email Address
               </Label>
               <Input
-                id='lastName'
-                value={formData.lastName}
+                id='email'
+                type='email'
+                value={formData.email}
                 className='p-2'
-                onChange={(e) => handleChange('lastName', e.target.value)}
-                required
-                placeholder='Doe'
+                onChange={(e) => handleChange('email', e.target.value)}
+                placeholder='john.doe@example.com'
+              />
+              <p className='text-xs text-neutral-500'>
+                {staffMember?.userId
+                  ? 'This staff member is already linked to a user account'
+                  : 'Used to send organization invitation'}
+              </p>
+            </div>
+
+            <div className='flex flex-col gap-2'>
+              <Label
+                htmlFor='status'
+                className='text-sm font-medium text-neutral-700'
+              >
+                Status <span className='text-red-500'>*</span>
+              </Label>
+              <Select
+                value={formData.status}
+                onValueChange={(value) => handleChange('status', value)}
+              >
+                <SelectTrigger id='status' className='w-full'>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value='active'>Active</SelectItem>
+                  <SelectItem value='inactive'>Inactive</SelectItem>
+                  <SelectItem value='on-leave'>On Leave</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className='flex flex-col gap-2'>
+              <Label
+                htmlFor='squareId'
+                className='text-sm font-medium text-neutral-700'
+              >
+                Square ID
+              </Label>
+              <Input
+                id='squareId'
+                value={formData.squareId}
+                className='p-2'
+                onChange={(e) => handleChange('squareId', e.target.value)}
+                placeholder='Optional Square ID'
               />
             </div>
-          </div>
-
-          <div className='flex flex-col gap-2'>
-            <Label
-              htmlFor='role'
-              className='text-sm font-medium text-neutral-700'
-            >
-              Role <span className='text-red-500'>*</span>
-            </Label>
-            <Select
-              value={formData.role}
-              onValueChange={(value) => handleChange('role', value)}
-            >
-              <SelectTrigger id='role' className='w-full'>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value='staff'>Staff</SelectItem>
-                <SelectItem value='admin'>Admin</SelectItem>
-                <SelectItem value='owner'>Owner</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className='flex flex-col gap-2'>
-            <Label
-              htmlFor='email'
-              className='text-sm font-medium text-neutral-700'
-            >
-              Email Address
-            </Label>
-            <Input
-              id='email'
-              type='email'
-              value={formData.email}
-              className='p-2'
-              onChange={(e) => handleChange('email', e.target.value)}
-              placeholder='john.doe@example.com'
-            />
-            <p className='text-xs text-neutral-500'>
-              {staffMember?.userId
-                ? 'This staff member is already linked to a user account'
-                : 'Used to send organization invitation'}
-            </p>
-          </div>
-
-          <div className='flex flex-col gap-2'>
-            <Label
-              htmlFor='status'
-              className='text-sm font-medium text-neutral-700'
-            >
-              Status <span className='text-red-500'>*</span>
-            </Label>
-            <Select
-              value={formData.status}
-              onValueChange={(value) => handleChange('status', value)}
-            >
-              <SelectTrigger id='status' className='w-full'>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value='active'>Active</SelectItem>
-                <SelectItem value='inactive'>Inactive</SelectItem>
-                <SelectItem value='on-leave'>On Leave</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className='flex flex-col gap-2'>
-            <Label
-              htmlFor='squareId'
-              className='text-sm font-medium text-neutral-700'
-            >
-              Square ID
-            </Label>
-            <Input
-              id='squareId'
-              value={formData.squareId}
-              className='p-2'
-              onChange={(e) => handleChange('squareId', e.target.value)}
-              placeholder='Optional Square ID'
-            />
-          </div>
           </div>
 
           {canChangePassword && (
@@ -323,79 +325,77 @@ function EditStaffDialogForm({
               </button>
 
               <div
-                className={`flex-col gap-4 ${
-                  showPassword ? 'flex' : 'hidden'
-                }`}
+                className={`flex-col gap-4 ${showPassword ? 'flex' : 'hidden'}`}
               >
-              {passwordError && (
-                <div className='bg-red-50 border border-red-200 rounded-lg p-3'>
-                  <p className='text-red-800 text-sm'>{passwordError}</p>
-                </div>
-              )}
+                {passwordError && (
+                  <div className='bg-red-50 border border-red-200 rounded-lg p-3'>
+                    <p className='text-red-800 text-sm'>{passwordError}</p>
+                  </div>
+                )}
 
-              {passwordSuccess && (
-                <div className='bg-green-50 border border-green-200 rounded-lg p-3'>
-                  <p className='text-green-800 text-sm'>
-                    Password updated successfully
-                  </p>
-                </div>
-              )}
+                {passwordSuccess && (
+                  <div className='bg-green-50 border border-green-200 rounded-lg p-3'>
+                    <p className='text-green-800 text-sm'>
+                      Password updated successfully
+                    </p>
+                  </div>
+                )}
 
-              <div className='grid grid-cols-2 gap-4'>
-                <div className='flex flex-col gap-2'>
-                  <Label
-                    htmlFor='newPassword'
-                    className='text-sm font-medium text-neutral-700'
+                <div className='grid grid-cols-2 gap-4'>
+                  <div className='flex flex-col gap-2'>
+                    <Label
+                      htmlFor='newPassword'
+                      className='text-sm font-medium text-neutral-700'
+                    >
+                      New Password
+                    </Label>
+                    <Input
+                      id='newPassword'
+                      type='password'
+                      value={password}
+                      className='p-2'
+                      autoComplete='new-password'
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder='••••••••'
+                    />
+                  </div>
+
+                  <div className='flex flex-col gap-2'>
+                    <Label
+                      htmlFor='confirmPassword'
+                      className='text-sm font-medium text-neutral-700'
+                    >
+                      Confirm Password
+                    </Label>
+                    <Input
+                      id='confirmPassword'
+                      type='password'
+                      value={confirmPassword}
+                      className='p-2'
+                      autoComplete='new-password'
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder='••••••••'
+                    />
+                  </div>
+                </div>
+
+                <div className='flex justify-end'>
+                  <Button
+                    type='button'
+                    variant='outline'
+                    onClick={handlePasswordChange}
+                    disabled={changePassword.isPending}
                   >
-                    New Password
-                  </Label>
-                  <Input
-                    id='newPassword'
-                    type='password'
-                    value={password}
-                    className='p-2'
-                    autoComplete='new-password'
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder='••••••••'
-                  />
+                    {changePassword.isPending ? (
+                      <>
+                        <Loader2 className='w-4 h-4 animate-spin mr-2' />
+                        Updating...
+                      </>
+                    ) : (
+                      'Change Password'
+                    )}
+                  </Button>
                 </div>
-
-                <div className='flex flex-col gap-2'>
-                  <Label
-                    htmlFor='confirmPassword'
-                    className='text-sm font-medium text-neutral-700'
-                  >
-                    Confirm Password
-                  </Label>
-                  <Input
-                    id='confirmPassword'
-                    type='password'
-                    value={confirmPassword}
-                    className='p-2'
-                    autoComplete='new-password'
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder='••••••••'
-                  />
-                </div>
-              </div>
-
-              <div className='flex justify-end'>
-                <Button
-                  type='button'
-                  variant='outline'
-                  onClick={handlePasswordChange}
-                  disabled={changePassword.isPending}
-                >
-                  {changePassword.isPending ? (
-                    <>
-                      <Loader2 className='w-4 h-4 animate-spin mr-2' />
-                      Updating...
-                    </>
-                  ) : (
-                    'Change Password'
-                  )}
-                </Button>
-              </div>
               </div>
             </div>
           )}
@@ -411,7 +411,7 @@ function EditStaffDialogForm({
             </Button>
             <Button
               type='submit'
-              className='bg-purple cursor-pointer'
+              className='cursor-pointer'
               disabled={updateStaff.isPending}
             >
               {updateStaff.isPending ? (

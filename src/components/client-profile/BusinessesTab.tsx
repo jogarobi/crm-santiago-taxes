@@ -84,7 +84,7 @@ export function BusinessesTab({ accountId }: { accountId: number }) {
           <h3 className='text-lg font-semibold'>Businesses</h3>
 
           <Button
-            className='bg-purple cursor-pointer'
+            className='cursor-pointer'
             onClick={() => setCreateBusinessDialogOpen(true)}
           >
             <span>New</span>

@@ -43,7 +43,7 @@ export function CreateBusinessDialog({
   });
 
   const [establishedDate, setEstablishedDate] = useState<Date | undefined>(
-    undefined
+    undefined,
   );
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -57,7 +57,9 @@ export function CreateBusinessDialog({
 
     try {
       // Strip hyphens from EIN before submitting
-      const cleanedEin = formData.ein ? formData.ein.replace(/-/g, '') : undefined;
+      const cleanedEin = formData.ein
+        ? formData.ein.replace(/-/g, '')
+        : undefined;
 
       const newBusiness = await createBusiness.mutateAsync({
         accountId,
@@ -229,7 +231,7 @@ export function CreateBusinessDialog({
             </Button>
             <Button
               type='submit'
-              className='bg-purple cursor-pointer'
+              className='cursor-pointer'
               disabled={createBusiness.isPending}
             >
               {createBusiness.isPending ? (

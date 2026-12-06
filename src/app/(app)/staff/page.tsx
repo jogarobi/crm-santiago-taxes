@@ -136,11 +136,8 @@ export default function StaffPage() {
   return (
     <div className='flex flex-col gap-6'>
       <div className='flex items-center justify-between'>
-        <h1 className='text-2xl font-semibold'>Staff Members</h1>
-        <Button
-          className='bg-purple'
-          onClick={() => setIsCreateDialogOpen(true)}
-        >
+        <h1 className='text-2xl font-semibold tracking-tight'>Staff Members</h1>
+        <Button onClick={() => setIsCreateDialogOpen(true)}>
           <PlusIcon className='w-4 h-4' />
           <span>New Staff Member</span>
         </Button>
@@ -187,7 +184,7 @@ export default function StaffPage() {
           </h3>
           {!searchQuery && (
             <Button
-              className='bg-purple mt-4'
+              className='mt-4'
               onClick={() => setIsCreateDialogOpen(true)}
             >
               <PlusIcon className='w-4 h-4' />
@@ -227,7 +224,7 @@ export default function StaffPage() {
                         variant='secondary'
                         className={
                           member.role === 'owner'
-                            ? 'bg-purple-100 text-purple-800'
+                            ? 'bg-brand-soft text-brand'
                             : member.role === 'admin'
                               ? 'bg-blue-100 text-blue-800'
                               : 'bg-gray-100 text-gray-800'

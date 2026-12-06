@@ -176,7 +176,9 @@ export default function AppointmentDetailPage({
           </Button>
         </Link>
         <div className='flex-1'>
-          <h1 className='text-2xl font-semibold'>Appointment Details</h1>
+          <h1 className='text-2xl font-semibold tracking-tight'>
+            Appointment Details
+          </h1>
           <p className='text-neutral-600 text-sm mt-1'>
             Booking ID: {appointment.id}
           </p>

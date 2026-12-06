@@ -97,7 +97,7 @@ export function CreateServiceDialog({
             </Button>
             <Button
               type='submit'
-              className='bg-purple cursor-pointer'
+              className='cursor-pointer'
               disabled={createService.isPending}
             >
               {createService.isPending ? (

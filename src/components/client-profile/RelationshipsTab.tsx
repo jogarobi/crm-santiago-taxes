@@ -27,7 +27,7 @@ export function RelationshipsTab({ accountId }: { accountId: number }) {
         <div className='flex items-center justify-between mb-6'>
           <h3 className='text-lg font-semibold'>Relationships</h3>
           <Button
-            className='bg-purple cursor-pointer'
+            className='cursor-pointer'
             onClick={() => setAddRelationshipDialogOpen(true)}
           >
             <span>Add Relationship</span>

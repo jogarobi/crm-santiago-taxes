@@ -217,7 +217,7 @@ function RevealDialog({
             <Button
               type='submit'
               disabled={!pw || isPending}
-              className='bg-purple cursor-pointer'
+              className='cursor-pointer'
             >
               {isPending ? (
                 <Loader2 size={14} className='animate-spin' />
@@ -452,7 +452,7 @@ export function LoginsTab({ accountId }: Props) {
           <h3 className='text-lg font-semibold'>Logins & Accounts</h3>
         </div>
         {can('login', 'create') && (
-          <Button className='bg-purple cursor-pointer' onClick={handleAdd}>
+          <Button className='cursor-pointer' onClick={handleAdd}>
             <PlusIcon size={14} />
             <span>Add Login</span>
           </Button>
@@ -522,7 +522,7 @@ export function LoginsTab({ accountId }: Props) {
               Cancel
             </Button>
             <Button
-              className='bg-purple cursor-pointer'
+              className='cursor-pointer'
               disabled={
                 !form.label ||
                 !form.username ||
@@ -567,7 +567,7 @@ export function LoginsTab({ accountId }: Props) {
               Cancel
             </Button>
             <Button
-              className='bg-purple cursor-pointer'
+              className='cursor-pointer'
               disabled={!form.label || !form.username || updateLogin.isPending}
               onClick={handleEditSubmit}
             >

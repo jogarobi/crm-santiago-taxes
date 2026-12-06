@@ -18,7 +18,9 @@ interface EditServiceDialogProps {
 }
 
 export function EditServiceDialog(props: EditServiceDialogProps) {
-  return props.open ? <EditServiceDialogForm key={props.service?.id} {...props} /> : null;
+  return props.open ? (
+    <EditServiceDialogForm key={props.service?.id} {...props} />
+  ) : null;
 }
 
 function EditServiceDialogForm({
@@ -96,7 +98,9 @@ function EditServiceDialogForm({
               id='name'
               value={formData.name}
               className='p-2'
-              onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
+              onChange={(e) =>
+                setFormData((prev) => ({ ...prev, name: e.target.value }))
+              }
               required
               placeholder='e.g., Tax Preparation'
             />
@@ -129,7 +133,7 @@ function EditServiceDialogForm({
             </Button>
             <Button
               type='submit'
-              className='bg-purple cursor-pointer'
+              className='cursor-pointer'
               disabled={updateService.isPending}
             >
               {updateService.isPending ? (

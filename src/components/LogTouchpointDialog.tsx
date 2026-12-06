@@ -66,7 +66,10 @@ export function LogTouchpointDialog({
         .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
         .map((e) => ({ id: e.serviceId, name: e.service.name }));
     }
-    return (servicesData?.services ?? []).map((s) => ({ id: s.id, name: s.name }));
+    return (servicesData?.services ?? []).map((s) => ({
+      id: s.id,
+      name: s.name,
+    }));
   }, [accountId, clientServicesData, servicesData]);
 
   // Effective selection: until the user picks something (serviceId === ''),
@@ -104,7 +107,9 @@ export function LogTouchpointDialog({
         type: type as TouchpointType,
         note: note.trim(),
         serviceId:
-          effectiveServiceId !== NONE ? parseInt(effectiveServiceId) : undefined,
+          effectiveServiceId !== NONE
+            ? parseInt(effectiveServiceId)
+            : undefined,
       });
 
       onOpenChange(false);
@@ -214,7 +219,7 @@ export function LogTouchpointDialog({
             </Button>
             <Button
               type='submit'
-              className='bg-purple cursor-pointer'
+              className='cursor-pointer'
               disabled={createTouchpoint.isPending}
             >
               {createTouchpoint.isPending ? (

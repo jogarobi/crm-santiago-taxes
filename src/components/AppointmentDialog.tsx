@@ -171,33 +171,44 @@ export function AppointmentDialog({
     } else if (teamMembers.length > 0 && !selectedTeamMemberId) {
       const id = teamMembers[0].id || '';
       setSelectedTeamMemberId(id);
-      setSelectedSegments((prev) => prev.map((s) => ({ ...s, teamMemberId: id })));
+      setSelectedSegments((prev) =>
+        prev.map((s) => ({ ...s, teamMemberId: id })),
+      );
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentStaff, teamMembers]);
 
-  const appointmentServices: ServiceOption[] = (catalogItems || [])
-    .flatMap((item) => {
-      if (item.type !== 'ITEM' || item.itemData?.productType !== 'APPOINTMENTS_SERVICE') {
+  const appointmentServices: ServiceOption[] = (catalogItems || []).flatMap(
+    (item) => {
+      if (
+        item.type !== 'ITEM' ||
+        item.itemData?.productType !== 'APPOINTMENTS_SERVICE'
+      ) {
         return [];
       }
 
       const { name, variations } = item.itemData;
       return (variations ?? []).flatMap((variation) => {
-        if (variation.type !== 'ITEM_VARIATION' || !variation.itemVariationData?.serviceDuration) {
+        if (
+          variation.type !== 'ITEM_VARIATION' ||
+          !variation.itemVariationData?.serviceDuration
+        ) {
           return [];
         }
 
         const { serviceDuration, priceMoney } = variation.itemVariationData;
-        return [{
-          variationId: variation.id || '',
-          serviceName: name || '',
-          durationMinutes: Math.round(Number(serviceDuration) / 60_000),
-          version: variation.version?.toString(),
-          price: Number(priceMoney?.amount ?? 0),
-        }];
+        return [
+          {
+            variationId: variation.id || '',
+            serviceName: name || '',
+            durationMinutes: Math.round(Number(serviceDuration) / 60_000),
+            version: variation.version?.toString(),
+            price: Number(priceMoney?.amount ?? 0),
+          },
+        ];
       });
-    });
+    },
+  );
 
   const availabilitySegments = selectedSegments.map((s) => ({
     serviceVariationId: s.serviceVariationId,
@@ -228,7 +239,9 @@ export function AppointmentDialog({
 
   const handleTeamMemberChange = (memberId: string) => {
     setSelectedTeamMemberId(memberId);
-    setSelectedSegments((prev) => prev.map((s) => ({ ...s, teamMemberId: memberId })));
+    setSelectedSegments((prev) =>
+      prev.map((s) => ({ ...s, teamMemberId: memberId })),
+    );
     setSelectedTime('');
   };
 
@@ -299,8 +312,7 @@ export function AppointmentDialog({
           serviceVariationId: s.serviceVariationId,
           teamMemberId: s.teamMemberId,
           serviceVariationVersion: s.serviceVariationVersion as
-            | bigint
-            | undefined,
+            bigint | undefined,
         })),
       });
 
@@ -486,10 +498,13 @@ export function AppointmentDialog({
               <SelectContent>
                 {teamMembers.map((member) => {
                   const isCurrentUser = member.id === currentStaff?.squareId;
-                  const name = [member.givenName, member.familyName].filter(Boolean).join(' ');
+                  const name = [member.givenName, member.familyName]
+                    .filter(Boolean)
+                    .join(' ');
                   return (
                     <SelectItem key={member.id} value={member.id || ''}>
-                      {name}{isCurrentUser ? ' (you)' : ''}
+                      {name}
+                      {isCurrentUser ? ' (you)' : ''}
                     </SelectItem>
                   );
                 })}
@@ -666,7 +681,7 @@ export function AppointmentDialog({
             <Button
               type='submit'
               disabled={createAppointment.isPending}
-              className='bg-purple hover:bg-purple/90'
+             
             >
               {createAppointment.isPending ? (
                 <>

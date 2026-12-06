@@ -24,7 +24,9 @@ interface EditContactDialogProps {
 }
 
 export function EditContactDialog(props: EditContactDialogProps) {
-  return props.open ? <EditContactDialogForm key={props.contact?.id} {...props} /> : null;
+  return props.open ? (
+    <EditContactDialogForm key={props.contact?.id} {...props} />
+  ) : null;
 }
 
 function EditContactDialogForm({
@@ -35,7 +37,9 @@ function EditContactDialogForm({
 }: EditContactDialogProps) {
   const updateContact = useUpdateAccountContact();
   const [error, setError] = useState<string | null>(null);
-  const [contactType, setContactType] = useState<'email' | 'phone'>(contact?.contactType === 'phone' ? 'phone' : 'email');
+  const [contactType, setContactType] = useState<'email' | 'phone'>(
+    contact?.contactType === 'phone' ? 'phone' : 'email',
+  );
   const [contactValue, setContactValue] = useState(contact?.contactValue ?? '');
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -45,7 +49,9 @@ function EditContactDialogForm({
     if (!contact) return;
 
     if (!contactValue.trim()) {
-      setError(`Please provide a ${contactType === 'email' ? 'email' : 'phone number'}`);
+      setError(
+        `Please provide a ${contactType === 'email' ? 'email' : 'phone number'}`,
+      );
       return;
     }
 
@@ -123,7 +129,11 @@ function EditContactDialogForm({
               value={contactValue}
               className='p-2'
               onChange={(e) => setContactValue(e.target.value)}
-              placeholder={contactType === 'email' ? 'contact@example.com' : '(555) 123-4567'}
+              placeholder={
+                contactType === 'email'
+                  ? 'contact@example.com'
+                  : '(555) 123-4567'
+              }
             />
           </div>
 
@@ -138,7 +148,7 @@ function EditContactDialogForm({
             </Button>
             <Button
               type='submit'
-              className='bg-purple cursor-pointer'
+              className='cursor-pointer'
               disabled={updateContact.isPending}
             >
               {updateContact.isPending ? (

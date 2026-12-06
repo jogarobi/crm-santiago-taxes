@@ -74,7 +74,7 @@ import { fmtDateTime } from '@/lib/dates';
 import { StaffName } from '@/components/StaffName';
 
 const STAFF_COLORS = [
-  '#7c3aed',
+  '#5b4bc4',
   '#2563eb',
   '#059669',
   '#d97706',
@@ -500,12 +500,7 @@ export default function Appointments() {
           <div className='text-lg text-red-600 mb-4'>
             Error: {error.message}
           </div>
-          <button
-            onClick={handleRefresh}
-            className='px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600'
-          >
-            Retry
-          </button>
+          <Button onClick={handleRefresh}>Retry</Button>
         </div>
       </div>
     );
@@ -895,12 +890,13 @@ export default function Appointments() {
 
               <div className='border-t pt-6 mt-3 text-sm text-neutral-500 flex flex-col gap-2'>
                 {selectedAppointment.createdBy && (
-                  <p>Booked by: <StaffName id={selectedAppointment.createdBy} /></p>
+                  <p>
+                    Booked by: <StaffName id={selectedAppointment.createdBy} />
+                  </p>
                 )}
                 {selectedAppointment.createdAt && (
                   <p>
-                    Created on:{' '}
-                    {fmtDateTime(selectedAppointment.createdAt)}
+                    Created on: {fmtDateTime(selectedAppointment.createdAt)}
                   </p>
                 )}
               </div>
@@ -1142,12 +1138,14 @@ export default function Appointments() {
 
                   <div className='border-t pt-6 mt-3 text-sm text-neutral-500 flex flex-col gap-2'>
                     {selectedAppointment.createdBy && (
-                      <p>Booked by: <StaffName id={selectedAppointment.createdBy} /></p>
+                      <p>
+                        Booked by:{' '}
+                        <StaffName id={selectedAppointment.createdBy} />
+                      </p>
                     )}
                     {selectedAppointment.createdAt && (
                       <p>
-                        Created on:{' '}
-                        {fmtDateTime(selectedAppointment.createdAt)}
+                        Created on: {fmtDateTime(selectedAppointment.createdAt)}
                       </p>
                     )}
                   </div>

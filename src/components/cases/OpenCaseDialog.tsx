@@ -184,7 +184,6 @@ export function OpenCaseDialog({
             Cancel
           </Button>
           <Button
-            className='bg-purple'
             disabled={
               !serviceId || noStages || stagesLoading || openCase.isPending
             }

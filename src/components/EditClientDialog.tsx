@@ -79,7 +79,9 @@ interface EditClientDialogProps {
 }
 
 export function EditClientDialog(props: EditClientDialogProps) {
-  return props.open ? <EditClientDialogForm key={props.account?.id} {...props} /> : null;
+  return props.open ? (
+    <EditClientDialogForm key={props.account?.id} {...props} />
+  ) : null;
 }
 
 function EditClientDialogForm({
@@ -336,7 +338,7 @@ function EditClientDialogForm({
             </Button>
             <Button
               type='submit'
-              className='bg-purple cursor-pointer'
+              className='cursor-pointer'
               disabled={updateAccount.isPending}
             >
               {updateAccount.isPending ? (

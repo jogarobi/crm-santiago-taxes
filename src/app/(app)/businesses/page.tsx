@@ -103,7 +103,7 @@ export default function BusinessesPage() {
   return (
     <div className='flex flex-col gap-6'>
       <div className='flex items-center justify-between'>
-        <h1 className='text-2xl font-semibold'>Businesses</h1>
+        <h1 className='text-2xl font-semibold tracking-tight'>Businesses</h1>
       </div>
 
       <InputGroup className='py-6 bg-white'>
@@ -181,22 +181,35 @@ export default function BusinessesPage() {
                         />
                       </button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align='start' className='min-w-[10rem]'>
+                    <DropdownMenuContent
+                      align='start'
+                      className='min-w-[10rem]'
+                    >
                       <DropdownMenuItem
-                        onClick={() => { setCreatedByFilter(''); setPageIndex(0); }}
+                        onClick={() => {
+                          setCreatedByFilter('');
+                          setPageIndex(0);
+                        }}
                         className='flex items-center gap-2'
                       >
-                        <Check className={`w-3.5 h-3.5 ${!createdByFilter ? 'opacity-100' : 'opacity-0'}`} />
+                        <Check
+                          className={`w-3.5 h-3.5 ${!createdByFilter ? 'opacity-100' : 'opacity-0'}`}
+                        />
                         All creators
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
                       {creators.map((name) => (
                         <DropdownMenuItem
                           key={name}
-                          onClick={() => { setCreatedByFilter(name); setPageIndex(0); }}
+                          onClick={() => {
+                            setCreatedByFilter(name);
+                            setPageIndex(0);
+                          }}
                           className='flex items-center gap-2'
                         >
-                          <Check className={`w-3.5 h-3.5 ${createdByFilter === name ? 'opacity-100' : 'opacity-0'}`} />
+                          <Check
+                            className={`w-3.5 h-3.5 ${createdByFilter === name ? 'opacity-100' : 'opacity-0'}`}
+                          />
                           {name}
                         </DropdownMenuItem>
                       ))}
@@ -239,7 +252,9 @@ export default function BusinessesPage() {
                   </TableCell>
                   <TableCell className='p-4'>
                     {business.ein ? (
-                      <span className='font-mono'>{formatEIN(business.ein)}</span>
+                      <span className='font-mono'>
+                        {formatEIN(business.ein)}
+                      </span>
                     ) : (
                       <span className='text-neutral-400'>—</span>
                     )}

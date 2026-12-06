@@ -254,7 +254,7 @@ export function ClientSummaryHeader({
           </div>
 
           <div className='flex shrink-0 items-center gap-2'>
-            <Button className='cursor-pointer bg-purple' onClick={onOpenCase}>
+            <Button className='cursor-pointer' onClick={onOpenCase}>
               <PlusIcon /> Open case
             </Button>
             <DropdownMenu>
