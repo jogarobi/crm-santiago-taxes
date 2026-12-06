@@ -1,48 +1,55 @@
-export interface Payment {
+export interface PaymentRow {
   id: string;
   createdAt: string;
-  updatedAt?: string;
-  amountMoney: {
-    amount: bigint;
-    currency: string;
-  };
   status: string;
-  sourceType?: string;
-  cardDetails?: {
-    status?: string;
-    card?: {
-      cardBrand?: string;
-      last4?: string;
-      expMonth?: bigint;
-      expYear?: bigint;
-    };
-    entryMethod?: string;
-  };
-  customerId?: string;
-  locationId?: string;
-  orderId?: string;
-  receiptNumber?: string;
-  receiptUrl?: string;
-  refundedMoney?: {
-    amount: bigint;
-    currency: string;
-  };
-  totalMoney?: {
-    amount: bigint;
-    currency: string;
-  };
+  grossCents: number;
+  refundCents: number;
+  feeCents: number;
+  netCents: number;
+  currency: string;
+  sourceType: string;
+  methodLabel: string;
+  receiptUrl: string | null;
+  receiptNumber: string | null;
+  orderId: string | null;
+  customer: { squareId: string; accountId: number | null; name: string } | null;
 }
 
-export interface PaginatedPaymentsResponse {
-  payments: Payment[];
-  cursor?: string;
-  hasMore: boolean;
+export interface PaymentsSummary {
+  count: number;
+  grossCents: number;
+  refundCents: number;
+  feeCents: number;
+  netCents: number;
+  averageCents: number;
+  refundedCount: number;
+  /** Completed gross by payment method family (Card, Cash, ...). */
+  byMethod: { method: string; cents: number; count: number }[];
 }
+
+export interface PaymentsResponse {
+  data: PaymentRow[];
+  meta: { total: number; pageSize: number; pageIndex: number; totalPages: number };
+  summary: PaymentsSummary;
+  /** Values present in the range, for the filter menus. */
+  facets: { statuses: string[]; methods: string[] };
+}
+
+export interface PaymentDetail extends PaymentRow {
+  note: string | null;
+  lines: { name: string; cents: number; quantity: number }[];
+}
+
+export type PaymentSort = 'newest' | 'oldest' | 'largest' | 'smallest';
 
 export interface FetchPaymentsParams {
-  limit?: number;
-  cursor?: string;
-  beginTime?: string;
-  endTime?: string;
-  sortOrder?: 'ASC' | 'DESC';
+  from: string;
+  to: string;
+  status?: string;
+  method?: string;
+  q?: string;
+  accountId?: number;
+  sort?: PaymentSort;
+  pageIndex?: number;
+  pageSize?: number;
 }
