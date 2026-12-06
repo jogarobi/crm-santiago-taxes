@@ -9,10 +9,10 @@ import {
 } from 'lucide-react';
 import { fmtDate } from '@/lib/dates';
 import { daysInStage, isOverdue, isStalled } from '@/lib/cases';
-import { serviceColor } from '@/lib/service-colors';
 import { cn } from '@/lib/utils';
 import { useStalledCaseDays } from '@/hooks/use-settings';
-import { Pill } from '@/components/home/ui';
+import { useServiceColor } from '@/hooks/use-service-colors';
+import { StatusBadge } from '@/components/StatusBadge';
 import type { Case } from '@/lib/types/case';
 
 function StageBar({ c, color }: { c: Case; color: string }) {
@@ -67,8 +67,8 @@ export function CaseCard({
   const stalledDays = useStalledCaseDays();
   const overdue = isOverdue(c);
   const stalled = isStalled(c, stalledDays);
-  const color = serviceColor(c.serviceName);
-  const waiting = /wait|doc|pend/i.test(c.stageName ?? '');
+  const colorFor = useServiceColor();
+  const color = colorFor(c.serviceName);
 
   return (
     <button
@@ -102,9 +102,7 @@ export function CaseCard({
               : `opened ${formatDistanceToNowStrict(new Date(c.openedAt), { addSuffix: true })}`}
           </p>
         </div>
-        <Pill tone={c.closedAt ? 'green' : waiting ? 'amber' : 'purple'}>
-          {c.closedAt ? 'Done' : c.stageName}
-        </Pill>
+        <StatusBadge kind='case' stage={c.stageName} closed={!!c.closedAt} />
       </div>
 
       <StageBar c={c} color={color} />

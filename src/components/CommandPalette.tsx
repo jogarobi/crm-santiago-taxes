@@ -19,6 +19,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useSearch } from '@/hooks/use-search';
+import { ServiceBadge } from '@/components/ServiceBadge';
 import { fmtDate } from '@/lib/dates';
 import type {
   SearchBusinessResult,
@@ -50,6 +51,23 @@ function clientStatus(c: SearchClientResult): string {
     c.nextAppointmentAt ? `next appt ${fmtDate(c.nextAppointmentAt)}` : null,
   ].filter(Boolean);
   return parts.length ? parts.join(' · ') : 'Nothing open';
+}
+
+/** Up to two open-case service badges, then "+n". */
+function OpenCases({ names }: { names: string[] }) {
+  if (names.length === 0) return null;
+  return (
+    <span className='flex items-center gap-1'>
+      {names.slice(0, 2).map((n, i) => (
+        <ServiceBadge key={`${n}-${i}`} name={n} className='max-w-36' />
+      ))}
+      {names.length > 2 && (
+        <span className='text-xs text-muted-foreground'>
+          +{names.length - 2}
+        </span>
+      )}
+    </span>
+  );
 }
 
 function businessHref(b: SearchBusinessResult): string {
@@ -105,15 +123,22 @@ export function CommandPalette() {
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className='overflow-hidden p-0 sm:max-w-xl' showCloseButton={false}>
+      <DialogContent
+        className='overflow-hidden p-0 sm:max-w-xl'
+        showCloseButton={false}
+      >
         <DialogHeader className='sr-only'>
           <DialogTitle>Search</DialogTitle>
           <DialogDescription>
-            Search clients and businesses by name, SSN last 4, phone, email or EIN.
+            Search clients and businesses by name, SSN last 4, phone, email or
+            EIN.
           </DialogDescription>
         </DialogHeader>
         {/* Results are already filtered and ranked by the server. */}
-        <Command shouldFilter={false} className='[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]]:px-2 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-2.5'>
+        <Command
+          shouldFilter={false}
+          className='[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]]:px-2 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-2.5'
+        >
           <CommandInput
             value={input}
             onValueChange={setInput}
@@ -159,8 +184,15 @@ export function CommandPalette() {
                           .join(' · ')}
                       </span>
                     </div>
-                    <span className='shrink-0 text-xs text-muted-foreground'>
-                      {clientStatus(c)}
+                    <span className='flex shrink-0 flex-col items-end gap-1'>
+                      <OpenCases names={c.openCases} />
+                      <span className='text-xs text-muted-foreground'>
+                        {c.openCases.length &&
+                        !c.openTasks &&
+                        !c.nextAppointmentAt
+                          ? ''
+                          : clientStatus(c)}
+                      </span>
                     </span>
                   </CommandItem>
                 ))}
@@ -184,8 +216,12 @@ export function CommandPalette() {
                         </span>
                       )}
                     </div>
-                    <span className='shrink-0 text-xs text-muted-foreground'>
-                      {tasksLabel(b.openTasks) ?? 'Nothing open'}
+                    <span className='flex shrink-0 flex-col items-end gap-1'>
+                      <OpenCases names={b.openCases} />
+                      <span className='text-xs text-muted-foreground'>
+                        {tasksLabel(b.openTasks) ??
+                          (b.openCases.length ? '' : 'Nothing open')}
+                      </span>
                     </span>
                   </CommandItem>
                 ))}

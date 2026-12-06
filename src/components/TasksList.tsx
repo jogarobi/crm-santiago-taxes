@@ -3,7 +3,6 @@
 import { useMemo, useState } from 'react';
 import { format, isThisYear } from 'date-fns';
 import {
-  BriefcaseIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   Loader2,
@@ -12,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { TaskSheet } from '@/components/tasks/TaskSheet';
+import { ServiceBadge } from '@/components/ServiceBadge';
 import { useTasks, useUpdateTask } from '@/hooks/use-tasks';
 import { groupTasks, taskGroup } from '@/lib/tasks';
 import { cn } from '@/lib/utils';
@@ -88,9 +88,10 @@ function TaskRow({
           </span>
         )}
         {showParty && task.caseServiceName && (
-          <span className='hidden items-center gap-1 rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-700 lg:flex'>
-            <BriefcaseIcon size={11} /> {task.caseServiceName}
-          </span>
+          <ServiceBadge
+            name={task.caseServiceName}
+            className='hidden lg:inline-flex'
+          />
         )}
         {showParty && party && (
           <span className='hidden max-w-40 truncate rounded-full border px-2 py-0.5 text-xs text-purple md:inline'>

@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useHistory } from '@/hooks/use-history';
+import { ServiceBadge } from '@/components/ServiceBadge';
 import { cn } from '@/lib/utils';
 import type { HistoryCategory, HistoryEntry } from '@/lib/types/history';
 import type { Note } from '@/lib/types/note';
@@ -163,7 +164,10 @@ function HistoryItem({
           {(entry.caseName || entry.serviceName) && (
             <>
               <span className='text-neutral-300'>·</span>
-              <span>{entry.caseName ?? entry.serviceName}</span>
+              <ServiceBadge
+                name={entry.caseName ?? entry.serviceName}
+                variant='dot'
+              />
             </>
           )}
           {long && (

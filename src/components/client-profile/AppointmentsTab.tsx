@@ -3,12 +3,12 @@
 import { useState } from 'react';
 import { format } from 'date-fns';
 import { CalendarIcon, ClockIcon, Loader2 } from 'lucide-react';
-import clsx from 'clsx';
-import { Badge } from '@/components/ui/badge';
+import { ServiceBadge } from '@/components/ServiceBadge';
+import { StatusBadge } from '@/components/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { CancelAppointmentDialog } from '@/components/CancelAppointmentDialog';
 import { useAppointments } from '@/hooks/use-appointments';
-import { capitalizeFirst, getRelativeDate } from '@/lib/utils/string';
+import { getRelativeDate } from '@/lib/utils/string';
 import type { Appointment } from '@/lib/types/appointment';
 
 /** The client's appointments, with cancel. */
@@ -51,38 +51,19 @@ export function AppointmentsTab({ accountId }: { accountId: number }) {
                 >
                   <div className='flex items-start justify-between'>
                     <div className='flex items-center gap-3'>
-                      {appointment.status && (
-                        <Badge
-                          variant='secondary'
-                          className={clsx('text-[13px] font-medium w-fit', {
-                            'bg-green-100 text-green-700':
-                              appointment.status === 'ACCEPTED',
-                            'bg-yellow-100 text-yellow-700':
-                              appointment.status === 'PENDING',
-                            'bg-red-100 text-red-700':
-                              appointment.status === 'CANCELLED_BY_CUSTOMER' ||
-                              appointment.status === 'CANCELLED_BY_SELLER' ||
-                              appointment.status === 'DECLINED',
-                            'bg-gray-100 text-gray-700':
-                              appointment.status === 'NO_SHOW',
-                            'bg-blue-100 text-blue-700':
-                              appointment.status !== 'ACCEPTED' &&
-                              appointment.status !== 'PENDING' &&
-                              appointment.status !== 'CANCELLED_BY_CUSTOMER' &&
-                              appointment.status !== 'CANCELLED_BY_SELLER' &&
-                              appointment.status !== 'DECLINED' &&
-                              appointment.status !== 'NO_SHOW',
-                          })}
-                        >
-                          {capitalizeFirst(
-                            appointment.status.replace(/_/g, ' '),
-                          )}
-                        </Badge>
-                      )}
                       {appointment.service && (
-                        <h4 className='font-semibold text-[16px]'>
-                          {appointment.service}
+                        <h4 className='text-[16px] font-semibold'>
+                          <ServiceBadge
+                            name={appointment.service}
+                            variant='dot'
+                          />
                         </h4>
+                      )}
+                      {appointment.status && (
+                        <StatusBadge
+                          kind='appointment'
+                          status={appointment.status}
+                        />
                       )}
                     </div>
                     {appointment.status !== 'CANCELLED_BY_CUSTOMER' &&

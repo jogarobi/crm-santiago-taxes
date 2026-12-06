@@ -72,15 +72,38 @@ export async function GET(request: Request) {
             .order('startAt', { ascending: true })
         : Promise.resolve({ data: [], error: null }),
     ]);
+    const { data: openCaseRows, error: casesError } =
+      clientIds.length || businessIds.length
+        ? await supabaseAdmin
+            .from('Cases')
+            .select('clientId, businessId, Services(name)')
+            .is('closedAt', null)
+            .or(
+              [
+                clientIds.length && `clientId.in.(${clientIds.join(',')})`,
+                businessIds.length &&
+                  `businessId.in.(${businessIds.join(',')})`,
+              ]
+                .filter(Boolean)
+                .join(','),
+            )
+        : { data: [], error: null };
+    if (casesError) throw casesError;
+    const casesFor = (key: 'clientId' | 'businessId', id: number) =>
+      (openCaseRows ?? [])
+        .filter((c) => c[key] === id)
+        .map((c) => (c.Services as { name: string | null } | null)?.name)
+        .filter((n): n is string => !!n);
+
     if (clientTasks.error) throw clientTasks.error;
     if (businessTasks.error) throw businessTasks.error;
     if (appointments.error) throw appointments.error;
 
     const openByClient = countBy(
-      (clientTasks.data ?? []).map((t) => t.clientId)
+      (clientTasks.data ?? []).map((t) => t.clientId),
     );
     const openByBusiness = countBy(
-      (businessTasks.data ?? []).map((t) => t.businessId)
+      (businessTasks.data ?? []).map((t) => t.businessId),
     );
     const nextAppointment = new Map<number, string>();
     for (const a of appointments.data ?? []) {
@@ -98,6 +121,7 @@ export async function GET(request: Request) {
       email: h.email || null,
       openTasks: openByClient.get(h.id) ?? 0,
       nextAppointmentAt: nextAppointment.get(h.id) ?? null,
+      openCases: casesFor('clientId', h.id),
     }));
 
     const businesses: SearchBusinessResult[] = businessHits.map((h) => ({
@@ -106,6 +130,7 @@ export async function GET(request: Request) {
       einLastFour: h.detail || null,
       accountId: h.client_id ?? null,
       openTasks: openByBusiness.get(h.id) ?? 0,
+      openCases: casesFor('businessId', h.id),
     }));
 
     return NextResponse.json<SearchResponse>({ clients, businesses });
@@ -113,7 +138,7 @@ export async function GET(request: Request) {
     // Never log the query or results: they can contain SSN digits and PII.
     console.error(
       'Error running search:',
-      error instanceof Error ? error.message : 'unknown error'
+      error instanceof Error ? error.message : 'unknown error',
     );
     return NextResponse.json({ error: 'Search failed' }, { status: 500 });
   }

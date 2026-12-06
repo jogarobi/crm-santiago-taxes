@@ -1,6 +1,6 @@
 'use client';
 
-import { Pill } from '@/components/home/ui';
+import { StatusBadge } from '@/components/StatusBadge';
 
 /** Validated categorical order (dataviz validator: all checks pass, light). */
 export const CATEGORICAL = [
@@ -19,16 +19,5 @@ export function methodColor(method: string, allMethods: string[]): string {
 }
 
 export function statusPill(status: string, refundCents = 0) {
-  if (status === 'COMPLETED') {
-    return refundCents > 0 ? (
-      <Pill tone='amber'>Refunded</Pill>
-    ) : (
-      <Pill tone='green'>Completed</Pill>
-    );
-  }
-  if (status === 'APPROVED' || status === 'PENDING')
-    return <Pill tone='blue'>Pending</Pill>;
-  if (status === 'FAILED') return <Pill tone='red'>Failed</Pill>;
-  if (status === 'CANCELED') return <Pill>Canceled</Pill>;
-  return <Pill>{status.toLowerCase()}</Pill>;
+  return <StatusBadge kind='payment' status={status} refunded={refundCents > 0} />;
 }
