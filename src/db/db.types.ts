@@ -208,6 +208,7 @@ export type Database = {
           establishedAt: string;
           id: number;
           name: string;
+          reconciledThrough: string | null;
           state: string;
           typeId: number;
           updatedAt: string | null;
@@ -224,6 +225,7 @@ export type Database = {
           establishedAt: string;
           id?: number;
           name: string;
+          reconciledThrough?: string | null;
           state: string;
           typeId: number;
           updatedAt?: string | null;
@@ -239,6 +241,7 @@ export type Database = {
           establishedAt?: string;
           id?: number;
           name?: string;
+          reconciledThrough?: string | null;
           state?: string;
           typeId?: number;
           updatedAt?: string | null;
