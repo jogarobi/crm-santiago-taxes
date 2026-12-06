@@ -86,9 +86,12 @@ relevant query keys in mutations.
   - Or wrap with `withAuth` / `withPermissions` from `src/lib/with-auth.ts` to return JSON 401/403.
   - `requirePermission()` redirects to `/login` or `/403`. Use it in pages and server
     components, not API routes.
-- `getCurrentStaff()` in `auth-utils.ts` returns the signed-in user's `Staff` row (matched by
-  `userId`, then email), cached per request. Use it for role scoping, for example non-owners
-  only see tasks assigned to them.
+- `getCurrentStaff(session)` in `auth-utils.ts` returns the signed-in user's `Staff` row
+  (matched by `userId`, then case-insensitive email). Pass the session you already have:
+  React `cache()` does not memoize in route handlers. Use it for role scoping, for example
+  non-owners only see tasks assigned to them.
+- Roles are read only from `app_metadata.role`. Never fall back to `user_metadata`, which
+  users can edit.
 - `GET /api/permissions?role=<role>` returns a role's matrix entry. `POST /api/permissions`
   returns 501, and `PUT /api/permissions/initialize` is a no-op.
 - The permission table in `README.md` mirrors `DEFAULT_PERMISSIONS`. Update both together.
@@ -97,8 +100,7 @@ Known permission issues:
 
 - `redirect()` works by throwing. Most API routes still call `requirePermission` inside a
   `try/catch` that returns 500, so unauthorized calls to them get a 500 instead of a 403.
-  Access is still denied. Migrate them to `apiRequirePermission` as you touch them (the task
-  routes are done).
+  Access is still denied. Migrate them to `apiRequirePermission` as you touch them.
 - `/settings` still shows permission toggles and a Save button, but saving hits the 501 endpoint.
 
 ### Data access

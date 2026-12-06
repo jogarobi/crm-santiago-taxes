@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requirePermission } from '@/lib/auth-utils';
+import { apiRequirePermission } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
 type BusinessRow = {
@@ -47,7 +47,8 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await requirePermission({ business: ['read'] });
+    const auth = await apiRequirePermission({ business: ['read'] });
+    if (!auth.ok) return auth.response;
 
     const { id } = await params;
     const accountId = parseInt(id);
@@ -94,7 +95,9 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { session } = await requirePermission({ business: ['create'] });
+    const auth = await apiRequirePermission({ business: ['create'] });
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
 
     const { id } = await params;
     const accountId = parseInt(id);

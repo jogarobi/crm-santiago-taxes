@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requirePermission } from '@/lib/auth-utils';
+import { apiRequirePermission } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
 // Collects the set of client ids that are linked to at least one business.
@@ -12,7 +12,8 @@ async function getBusinessClientIds(): Promise<number[]> {
 
 export async function GET(request: Request) {
   try {
-    await requirePermission({ client: ['read'] });
+    const auth = await apiRequirePermission({ client: ['read'] });
+    if (!auth.ok) return auth.response;
     const { searchParams } = new URL(request.url);
     const search = searchParams.get('search');
     const onlyWithSquareId = searchParams.get('onlyWithSquareId') === 'true';
@@ -182,7 +183,9 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const { session } = await requirePermission({ client: ['create'] });
+    const auth = await apiRequirePermission({ client: ['create'] });
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
 
     const body = await request.json();
 

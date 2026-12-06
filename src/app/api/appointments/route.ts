@@ -7,7 +7,7 @@ import {
 } from '@/lib/types/appointment';
 import { NextResponse } from 'next/server';
 import { AppointmentSegment } from 'square';
-import { requirePermission, actorFromSession } from '@/lib/auth-utils';
+import { apiRequirePermission, actorFromSession } from '@/lib/auth-utils';
 
 const CANCELLED_STATUSES = [
   'CANCELLED_BY_CUSTOMER',
@@ -17,7 +17,8 @@ const CANCELLED_STATUSES = [
 
 export async function GET(request: Request) {
   try {
-    await requirePermission({ appointment: ['read'] });
+    const auth = await apiRequirePermission({ appointment: ['read'] });
+    if (!auth.ok) return auth.response;
     const { searchParams } = new URL(request.url);
     const limit = Math.min(parseInt(searchParams.get('limit') || '20'), 100);
     const startAtMin = searchParams.get('start_at_min') || undefined;
@@ -82,7 +83,9 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const { session } = await requirePermission({ appointment: ['create'] });
+    const auth = await apiRequirePermission({ appointment: ['create'] });
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
     const actor = actorFromSession(session);
 
     const locationId = process.env.SQUARE_LOCATION_ID!;

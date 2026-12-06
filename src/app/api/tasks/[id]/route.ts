@@ -40,7 +40,7 @@ export async function GET(
   try {
     const auth = await apiRequirePermission({ task: ['read'] });
     if (!auth.ok) return auth.response;
-    const { role } = auth;
+    const { session, role } = auth;
 
     const { id } = await params;
     const taskId = parseInt(id);
@@ -61,7 +61,7 @@ export async function GET(
     }
 
     if (role !== 'owner') {
-      const staff = await getCurrentStaff();
+      const staff = await getCurrentStaff(session);
       if (!staff || task.staffId !== staff.id) {
         return NextResponse.json(
           { error: 'Access denied. This task is not assigned to you.' },
@@ -106,7 +106,7 @@ export async function PUT(
     }
 
     if (role !== 'owner') {
-      const staff = await getCurrentStaff();
+      const staff = await getCurrentStaff(session);
       if (!staff || existing.staffId !== staff.id) {
         return NextResponse.json(
           { error: 'Access denied. This task is not assigned to you.' },
@@ -152,7 +152,7 @@ export async function DELETE(
   try {
     const auth = await apiRequirePermission({ task: ['delete'] });
     if (!auth.ok) return auth.response;
-    const { role } = auth;
+    const { session, role } = auth;
 
     const { id } = await params;
     const taskId = parseInt(id);
@@ -173,7 +173,7 @@ export async function DELETE(
     }
 
     if (role !== 'owner') {
-      const staff = await getCurrentStaff();
+      const staff = await getCurrentStaff(session);
       if (!staff || existing.staffId !== staff.id) {
         return NextResponse.json(
           { error: 'Access denied. This task is not assigned to you.' },

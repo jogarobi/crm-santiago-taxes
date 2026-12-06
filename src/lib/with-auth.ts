@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import {
+  apiRequirePermission,
   getSession,
   hasPermission,
   type PermissionCheck,
@@ -34,22 +35,10 @@ export function withPermissions(
   handler: AuthWithPermissionsHandler
 ) {
   return async (req: Request, context?: Record<string, unknown>) => {
-    const session = await getSession();
+    const auth = await apiRequirePermission(permissions);
+    if (!auth.ok) return auth.response;
 
-    if (!session) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const allowed = await hasPermission(permissions);
-
-    if (!allowed) {
-      return NextResponse.json(
-        { error: 'Forbidden', message: 'Insufficient permissions' },
-        { status: 403 }
-      );
-    }
-
-    return handler(req, { session, ...context });
+    return handler(req, { session: auth.session, ...context });
   };
 }
 
