@@ -31,7 +31,7 @@ function decodeCursor(raw: string): Cursor | null {
 }
 
 /**
- * GET /api/history?accountId=|businessId=&category=&cursor=&limit=
+ * GET /api/history?accountId=|businessId=|caseId=&category=&cursor=&limit=
  *
  * Unified history for a client or a business, newest first, with keyset
  * pagination on (occurredAt, id).
@@ -47,6 +47,7 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const accountId = searchParams.get('accountId');
     const businessId = searchParams.get('businessId');
+    const caseId = searchParams.get('caseId');
     const category = searchParams.get('category');
     const rawCursor = searchParams.get('cursor');
     const limit = Math.min(
@@ -54,9 +55,9 @@ export async function GET(request: Request) {
       MAX_LIMIT
     );
 
-    if (!accountId && !businessId) {
+    if (!accountId && !businessId && !caseId) {
       return NextResponse.json(
-        { error: 'Either accountId or businessId is required' },
+        { error: 'One of accountId, businessId or caseId is required' },
         { status: 400 }
       );
     }
@@ -67,7 +68,7 @@ export async function GET(request: Request) {
     let query = supabaseAdmin
       .from('Activities')
       .select(
-        'id, clientId, businessId, category, title, body, entity, entityId, typeId, staffId, occurredAt, createdAt, Staff(firstName, lastName)'
+        'id, clientId, businessId, caseId, category, title, body, entity, entityId, typeId, staffId, occurredAt, createdAt, Staff(firstName, lastName)'
       );
 
     if (accountId) {
@@ -83,6 +84,13 @@ export async function GET(request: Request) {
         return NextResponse.json({ error: 'Invalid business ID' }, { status: 400 });
       }
       query = query.eq('businessId', id);
+    }
+    if (caseId) {
+      const id = parseInt(caseId);
+      if (isNaN(id)) {
+        return NextResponse.json({ error: 'Invalid case ID' }, { status: 400 });
+      }
+      query = query.eq('caseId', id);
     }
     if (category) query = query.eq('category', category);
 
@@ -137,6 +145,7 @@ export async function GET(request: Request) {
         id: r.id,
         accountId: r.clientId,
         businessId: r.businessId,
+        caseId: r.caseId,
         category: r.category as HistoryCategory,
         title: r.title,
         body: r.body,

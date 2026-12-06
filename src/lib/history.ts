@@ -23,6 +23,8 @@ export type HistoryInput = {
   /** Source record this entry points back to, such as 'task' and its id. */
   entity?: string | null;
   entityId?: number | null;
+  /** Case this entry belongs to, if any. */
+  caseId?: number | null;
   /** Activity type (Call, Walk-in, ...). Only for contact entries. */
   typeId?: number | null;
   /** Explicit staff attribution for events without a session (webhooks). */
@@ -57,6 +59,7 @@ export async function insertHistory(input: HistoryInput): Promise<ActivityRow> {
       body: input.body ?? null,
       entity: input.entity ?? null,
       entityId: input.entityId ?? null,
+      caseId: input.caseId ?? null,
       typeId: input.typeId ?? null,
       staffId,
       createdBy: input.session?.user.id ?? input.createdBy ?? 'system',

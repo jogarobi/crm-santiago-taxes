@@ -15,6 +15,7 @@ export const taskKeys = {
 export interface FetchTasksParams {
   accountId?: number;
   businessId?: number;
+  caseId?: number;
   status?: TaskStatus;
   assignedTo?: string;
   search?: string;
@@ -48,6 +49,9 @@ async function fetchTasks(
   }
   if (params?.businessId !== undefined) {
     urlParams.append('businessId', params.businessId.toString());
+  }
+  if (params?.caseId !== undefined) {
+    urlParams.append('caseId', params.caseId.toString());
   }
   if (params?.status) {
     urlParams.append('status', params.status);

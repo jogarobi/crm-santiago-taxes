@@ -4,6 +4,7 @@ import type { HistoryCategory, HistoryPage } from '@/lib/types/history';
 export interface HistoryParams {
   accountId?: number;
   businessId?: number;
+  caseId?: number;
   category?: HistoryCategory;
 }
 
@@ -22,6 +23,7 @@ async function fetchHistory(
     search.set('accountId', String(params.accountId));
   if (params.businessId !== undefined)
     search.set('businessId', String(params.businessId));
+  if (params.caseId !== undefined) search.set('caseId', String(params.caseId));
   if (params.category) search.set('category', params.category);
   if (cursor) search.set('cursor', cursor);
 
@@ -37,7 +39,10 @@ export function useHistory(params: HistoryParams) {
     queryFn: ({ pageParam }) => fetchHistory(params, pageParam),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
-    enabled: params.accountId !== undefined || params.businessId !== undefined,
+    enabled:
+      params.accountId !== undefined ||
+      params.businessId !== undefined ||
+      params.caseId !== undefined,
     staleTime: 30_000,
   });
 }
