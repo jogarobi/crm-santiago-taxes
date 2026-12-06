@@ -28,9 +28,9 @@ export default function SetupTwoFactorPage() {
           </span>
           <h1 className='text-xl font-semibold'>Set up two-step login</h1>
           <p className='text-sm text-neutral-600'>
-            The CRM holds client SSNs and portal passwords, so every account
-            needs a code from your phone in addition to your password. This
-            takes about a minute and you only do it once.
+            As an added security measure, signing in now also requires a code
+            from an authenticator app on your phone. Setup takes about a minute
+            and you only need to do it once.
           </p>
         </div>
         <TotpEnroll
