@@ -84,14 +84,14 @@ export function isMfaRequired(): boolean {
   return process.env.MFA_REQUIRED !== 'false';
 }
 
-function normalizeRole(value: unknown): Role {
+function parseRole(value: unknown): Role | null {
   if (typeof value === 'string') {
     const role = value.toLowerCase();
     if (role === 'owner' || role === 'admin' || role === 'staff') {
       return role;
     }
   }
-  return 'staff';
+  return null;
 }
 
 // cache() deduplicates calls within a single request — avoids redundant auth
@@ -119,8 +119,25 @@ export const getSession = cache(async () => {
 
   // Role lives only in app_metadata, which only the service role can write
   // (set on staff creation). Never read it from user_metadata: users can edit
-  // that themselves. A missing role falls back to staff.
-  const role = normalizeRole(appMetadata.role);
+  // that themselves.
+  let role = parseRole(appMetadata.role);
+  if (!role) {
+    // No role assigned. Only accounts linked to a Staff record get in (as
+    // staff); anything else, e.g. someone who signed themselves up, is not
+    // a CRM user.
+    const { data: staff } = await supabaseAdmin
+      .from('Staff')
+      .select('id')
+      .or(
+        user.email
+          ? `userId.eq.${user.id},email.eq."${user.email.toLowerCase().replace(/"/g, '')}"`
+          : `userId.eq.${user.id}`
+      )
+      .limit(1)
+      .maybeSingle();
+    if (!staff) return null;
+    role = 'staff';
+  }
 
   return {
     user: {
