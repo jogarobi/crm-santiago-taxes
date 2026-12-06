@@ -48,7 +48,7 @@ export function TasksCard({ onCreate }: { onCreate: () => void }) {
         <div className='flex items-center gap-2'>
           {me?.role === 'owner' && (
             <Select value={who} onValueChange={setWho}>
-              <SelectTrigger className='h-7 w-36 text-xs'>
+              <SelectTrigger size='sm' className='w-36 text-xs'>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

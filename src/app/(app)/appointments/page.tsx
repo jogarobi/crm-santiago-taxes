@@ -593,8 +593,11 @@ export default function Appointments() {
       <div className='h-screen'>
         {displayMode === 'calendar' ? (
           <div className='h-[calc(100vh-120px)] pt-2 flex flex-col gap-2'>
-            <div className='flex items-center justify-between gap-3'>
-              {legend || <div />}
+            <div className='flex flex-wrap items-center justify-between gap-3'>
+              <div className='flex flex-wrap items-center gap-x-6 gap-y-1'>
+                <h1 className='text-2xl font-semibold tracking-tight'>Appointments</h1>
+                {legend}
+              </div>
               {viewToggle}
             </div>
             <div className='flex-1 min-h-0'>
@@ -620,9 +623,12 @@ export default function Appointments() {
           </div>
         ) : (
           <div className='h-[calc(100vh-120px)] pt-2 flex flex-col gap-3'>
+            <div className='flex items-center justify-between gap-3'>
+              <h1 className='text-2xl font-semibold tracking-tight'>Appointments</h1>
+              {viewToggle}
+            </div>
             <div className='flex items-center justify-between gap-3 flex-wrap'>
               <div className='flex items-center gap-2 flex-wrap'>
-                {viewToggle}
                 <div className='flex items-center gap-1'>
                   <Button
                     variant='outline'
@@ -653,7 +659,7 @@ export default function Appointments() {
                   value={currentView}
                   onValueChange={(v: CalendarView) => setCurrentView(v)}
                 >
-                  <SelectTrigger className='w-[110px] bg-white'>
+                  <SelectTrigger size='sm' className='w-[110px] bg-white'>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

@@ -131,11 +131,11 @@ export default function AccountDetailPage({ params }: Props) {
       />
 
       <Tabs defaultValue='activity-overview' className='w-full'>
-        <TabsList className='mb-5 py-7 px-2 gap-2 w-full'>
+        <TabsList className='mb-5 h-auto w-full justify-start gap-2 overflow-x-auto p-2'>
           {tabs.map((t) => (
             <TabsTrigger
               key={t.value}
-              className='py-5 cursor-pointer'
+              className='h-10 cursor-pointer'
               value={t.value}
             >
               {t.label}

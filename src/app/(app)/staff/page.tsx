@@ -128,7 +128,7 @@ export default function StaffPage() {
     }
     return (
       <Badge variant='secondary' className='bg-gray-100 text-gray-800'>
-        {status}
+        {status.charAt(0).toUpperCase() + statusLower.slice(1)}
       </Badge>
     );
   };
@@ -204,7 +204,7 @@ export default function StaffPage() {
                 <TableHead className='p-4'>Email</TableHead>
                 <TableHead className='p-4'>Status</TableHead>
                 <TableHead className='p-4'>Created</TableHead>
-                <TableHead className='p-4'>Created By</TableHead>
+                <TableHead className='hidden p-4 2xl:table-cell'>Created By</TableHead>
                 <TableHead className='p-4'>Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -248,7 +248,7 @@ export default function StaffPage() {
                   <TableCell className='p-4'>
                     {formatDate(member.createdAt)}
                   </TableCell>
-                  <TableCell className='p-4 text-neutral-600'>
+                  <TableCell className='hidden p-4 text-neutral-600 2xl:table-cell'>
                     <StaffName id={member.createdBy} />
                   </TableCell>
                   <TableCell className='p-4'>

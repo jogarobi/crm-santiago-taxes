@@ -114,11 +114,13 @@ function Stat({
 }) {
   return (
     <div className='flex flex-col gap-2 rounded-xl bg-neutral-50 px-4 py-3'>
-      <div className='flex items-center gap-2'>
+      <div className='flex items-start gap-2'>
         <IconBadge tone={tone} size='sm'>
           {icon}
         </IconBadge>
-        <span className='truncate text-sm text-neutral-600'>{label}</span>
+        <span className='text-sm leading-tight text-balance text-neutral-600'>
+          {label}
+        </span>
       </div>
       {loading ? (
         <Skeleton className='h-7 w-16' />

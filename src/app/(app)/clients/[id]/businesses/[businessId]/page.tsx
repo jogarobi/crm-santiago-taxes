@@ -419,17 +419,17 @@ export default function BusinessDetailPage({ params }: Props) {
       />
 
       <Tabs defaultValue='history' className='w-full'>
-        <TabsList className='mb-5 py-7 px-2 gap-2 w-full'>
-          <TabsTrigger className='py-5 cursor-pointer' value='history'>
+        <TabsList className='mb-5 h-auto w-full justify-start gap-2 overflow-x-auto p-2'>
+          <TabsTrigger className='h-10 cursor-pointer' value='history'>
             History
           </TabsTrigger>
-          <TabsTrigger className='py-5 cursor-pointer' value='cases'>
+          <TabsTrigger className='h-10 cursor-pointer' value='cases'>
             Cases
           </TabsTrigger>
-          <TabsTrigger className='py-5 cursor-pointer' value='tasks'>
+          <TabsTrigger className='h-10 cursor-pointer' value='tasks'>
             Tasks
           </TabsTrigger>
-          <TabsTrigger className='py-5 cursor-pointer' value='overview'>
+          <TabsTrigger className='h-10 cursor-pointer' value='overview'>
             Overview
           </TabsTrigger>
         </TabsList>

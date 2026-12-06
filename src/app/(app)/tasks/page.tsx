@@ -72,8 +72,9 @@ export default function TasksPage() {
               onValueChange={(v) => setTeamView(v)}
             >
               <SelectTrigger
+                size='sm'
                 className={cn(
-                  'h-9 w-48',
+                  'w-48',
                   teamView && 'border-purple text-purple',
                 )}
               >
