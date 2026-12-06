@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requirePermission } from '@/lib/auth-utils';
-import { supabaseAdmin, nextId } from '@/lib/supabase/admin';
+import { supabaseAdmin } from '@/lib/supabase/admin';
 
 type BusinessRow = {
   id: number;
@@ -134,7 +134,6 @@ export async function POST(
     const { data: newBusiness, error: createError } = await supabaseAdmin
       .from('Businesses')
       .insert({
-        id: await nextId('Businesses'),
         name: body.registeredName,
         establishedAt: body.establishedDate || '',
         ein: body.ein || '',
@@ -155,7 +154,6 @@ export async function POST(
     const { error: linkError } = await supabaseAdmin
       .from('ClientBusiness')
       .insert({
-        id: await nextId('ClientBusiness'),
         businessId: newBusiness.id,
         clientId: accountId,
         createdBy: session.user.id,

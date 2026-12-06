@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requirePermission } from '@/lib/auth-utils';
-import { supabaseAdmin, nextId } from '@/lib/supabase/admin';
+import { supabaseAdmin } from '@/lib/supabase/admin';
 
 // Builds a userId -> role map from Supabase auth users.
 async function getRoleMap(): Promise<Map<string, string>> {
@@ -129,7 +129,6 @@ export async function POST(request: Request) {
     const { data: newStaff, error: staffError } = await supabaseAdmin
       .from('Staff')
       .insert({
-        id: await nextId('Staff'),
         firstName: body.firstName,
         lastName: body.lastName,
         title: body.title,

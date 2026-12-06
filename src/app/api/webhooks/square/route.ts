@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { square } from '@/app/api/clients';
-import { supabaseAdmin, nextId } from '@/lib/supabase/admin';
+import { supabaseAdmin } from '@/lib/supabase/admin';
 
 type SquareWebhookEvent = {
   merchant_id: string;
@@ -29,7 +29,6 @@ async function getOrCreateActivityType(
   const { data: created, error } = await supabaseAdmin
     .from('ActitityTypes')
     .insert({
-      id: await nextId('ActitityTypes'),
       name,
       icon,
       createdAt: new Date().toISOString(),
@@ -58,7 +57,6 @@ async function resolveStaffId(teamMemberId: string): Promise<number | null> {
     const { data: inserted, error } = await supabaseAdmin
       .from('Staff')
       .insert({
-        id: await nextId('Staff'),
         squareId: result.teamMember.id || '',
         title:
           result.teamMember.wageSetting?.jobAssignments?.[0]?.jobTitle ||
@@ -228,7 +226,6 @@ async function handleBookingEvent(event: SquareWebhookEvent) {
           .from('Appointments')
           .insert({
             ...baseValues,
-            id: await nextId('Appointments'),
             createdBy: createdBy || 'SQUARE_WEBHOOK',
             createdAt: new Date().toISOString(),
           })
@@ -248,7 +245,6 @@ async function handleBookingEvent(event: SquareWebhookEvent) {
                 ? accountName || 'a customer'
                 : createdBy || 'staff';
             await supabaseAdmin.from('Activities').insert({
-              id: await nextId('Activities'),
               clientId,
               typeId: activityTypeId,
               title: `${createdBy || 'Someone'} booked an appointment with ${withPerson}${serviceName ? ` for ${serviceName}` : ''}`,
@@ -300,7 +296,6 @@ async function handleBookingEvent(event: SquareWebhookEvent) {
             'X'
           );
           await supabaseAdmin.from('Activities').insert({
-            id: await nextId('Activities'),
             clientId: appointmentToCancel.clientId ?? null,
             typeId: activityTypeId,
             title: `Appointment${appointmentToCancel.service ? ` for ${appointmentToCancel.service}` : ''} with ${appointmentToCancel.accountName || 'customer'} was cancelled`,

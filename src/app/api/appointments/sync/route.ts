@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { square } from '@/app/api/clients';
-import { supabaseAdmin, nextId } from '@/lib/supabase/admin';
+import { supabaseAdmin } from '@/lib/supabase/admin';
 import { requirePermission } from '@/lib/auth-utils';
 import type * as Square from 'square';
 
@@ -35,7 +35,6 @@ async function resolveStaffId(teamMemberId: string): Promise<number | null> {
     const { data: inserted, error } = await supabaseAdmin
       .from('Staff')
       .insert({
-        id: await nextId('Staff'),
         squareId: result.teamMember.id || '',
         title:
           result.teamMember.wageSetting?.jobAssignments?.[0]?.jobTitle ||
@@ -217,7 +216,6 @@ export async function POST(request: Request) {
         if (CANCELLED_STATUSES.has(status)) continue;
         await supabaseAdmin.from('Appointments').insert({
           ...values,
-          id: await nextId('Appointments'),
           createdAt: new Date().toISOString(),
         });
       } else {

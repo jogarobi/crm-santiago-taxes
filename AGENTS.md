@@ -80,25 +80,25 @@ relevant query keys in mutations.
 - Permissions are the **in-code** `DEFAULT_PERMISSIONS` matrix in `src/lib/auth-utils.ts`
   (resources: client, appointment, payment, report, staff, task, business, note, service).
   There is no permissions table, and `POST /api/permissions` returns 501.
-- Every API route must enforce authorization server-side:
-  - `await requirePermission({ task: ['read'] })` returns `{ session, role }`, or redirects
-    to `/login` or `/403`.
+- Every API route must enforce authorization server-side. In route handlers, prefer:
+  - `const auth = await apiRequirePermission({ task: ['read'] }); if (!auth.ok) return auth.response;`
+    It returns `{ ok: true, session, role }` or a JSON 401/403 response.
   - Or wrap with `withAuth` / `withPermissions` from `src/lib/with-auth.ts` to return JSON 401/403.
-- Some routes also scope by role (for example, non-owners only see tasks assigned to their
-  `Staff` record, matched by email).
+  - `requirePermission()` redirects to `/login` or `/403`. Use it in pages and server
+    components, not API routes.
+- `getCurrentStaff()` in `auth-utils.ts` returns the signed-in user's `Staff` row (matched by
+  `userId`, then email), cached per request. Use it for role scoping, for example non-owners
+  only see tasks assigned to them.
 - `GET /api/permissions?role=<role>` returns a role's matrix entry. `POST /api/permissions`
   returns 501, and `PUT /api/permissions/initialize` is a no-op.
 - The permission table in `README.md` mirrors `DEFAULT_PERMISSIONS`. Update both together.
 
 Known permission issues:
 
-- `redirect()` works by throwing, and most API routes call `requirePermission` inside a
-  `try/catch` that returns 500. As a result, unauthorized API calls get a 500 instead of a 403.
-  Access is still denied. Prefer `withPermissions` for new API routes.
-- There is no `/403` page yet, so the `/403` redirect lands on a 404.
-- `withPermissions` has its own narrower `PermissionCheck` type (only client, appointment,
-  payment, report and staff). Widen it to the type exported from `auth-utils.ts` before using
-  it for other resources.
+- `redirect()` works by throwing. Most API routes still call `requirePermission` inside a
+  `try/catch` that returns 500, so unauthorized calls to them get a 500 instead of a 403.
+  Access is still denied. Migrate them to `apiRequirePermission` as you touch them (the task
+  routes are done).
 - `/settings` still shows permission toggles and a Save button, but saving hits the 501 endpoint.
 
 ### Data access
@@ -106,9 +106,8 @@ Known permission issues:
 - Route handlers use `supabaseAdmin` (`src/lib/supabase/admin.ts`), which uses the
   **service-role key and bypasses RLS**. It is `server-only`. Never import it into client
   components. Authorization lives entirely in app code.
-- Many table primary keys are not identity columns. Inserts must pass an explicit
-  `id: await nextId('Table')`. This is racy under concurrency and is a known issue to fix in the
-  schema.
+- All table primary keys are identity columns. Do not pass `id` on insert. New tables must
+  use identity primary keys too.
 - **API contracts use legacy field names.** The Supabase schema was redesigned, but routes map
   rows back to the old shapes so the frontend and `src/lib/types` stay unchanged. Examples:
   - `Clients` ↔ "account" (`accountId`, `accountName`)
@@ -122,8 +121,11 @@ Known permission issues:
   Keep mapping functions (such as `mapTask`) in sync when you change either side.
 - Several columns are `NOT NULL` where older code expected nullable values (for example,
   `Clients` address fields and some `Appointments` fields). Routes default them to `''` or `0`.
+- Schema changes go in `supabase/migrations/<version>_<name>.sql`. The file's version must
+  match the version recorded in the database's migration history.
 - After schema changes, regenerate `src/db/db.types.ts` with the Supabase CLI
-  (`supabase gen types typescript --linked > src/db/db.types.ts`).
+  (`supabase gen types typescript --project-id cnsyalhmrnfoqepdzmho > src/db/db.types.ts`, or
+  `--linked` once the repo is linked), then format it with Prettier (single quotes).
 
 ### Square
 

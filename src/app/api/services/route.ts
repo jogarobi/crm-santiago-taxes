@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requirePermission } from '@/lib/auth-utils';
-import { supabaseAdmin, nextId } from '@/lib/supabase/admin';
+import { supabaseAdmin } from '@/lib/supabase/admin';
 
 export async function GET(request: Request) {
   try {
@@ -63,7 +63,6 @@ export async function POST(request: Request) {
     const { data, error } = await supabaseAdmin
       .from('Services')
       .insert({
-        id: await nextId('Services'),
         name: body.name,
         isActive: 1,
         createdBy: session.user.id,

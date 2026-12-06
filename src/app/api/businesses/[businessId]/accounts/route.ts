@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requirePermission } from '@/lib/auth-utils';
-import { supabaseAdmin, nextId } from '@/lib/supabase/admin';
+import { supabaseAdmin } from '@/lib/supabase/admin';
 
 type ClientLite = { id: number; firstName: string; lastName: string } | null;
 
@@ -117,7 +117,6 @@ export async function POST(
     const { data, error } = await supabaseAdmin
       .from('ClientBusiness')
       .insert({
-        id: await nextId('ClientBusiness'),
         businessId: businessIdInt,
         clientId: accountIdInt,
         createdBy: session.user.id,
