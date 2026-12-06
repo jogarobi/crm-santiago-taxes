@@ -81,7 +81,8 @@ relevant query keys in mutations.
 - Permissions are the **in-code** `DEFAULT_PERMISSIONS` matrix in `src/lib/auth-utils.ts`
   (resources: client, appointment, payment, report, staff, task, business, note, service,
   case).
-  There is no permissions table, and `POST /api/permissions` returns 501.
+  There is no permissions table, and `POST /api/permissions` returns 501. `/settings` shows
+  the matrix read-only, next to the Services & stages editor.
 - Every API route must enforce authorization server-side. In route handlers, prefer:
   - `const auth = await apiRequirePermission({ task: ['read'] }); if (!auth.ok) return auth.response;`
     It returns `{ ok: true, session, role }` or a JSON 401/403 response.
@@ -103,7 +104,6 @@ Known permission issues:
 - `redirect()` works by throwing. Most API routes still call `requirePermission` inside a
   `try/catch` that returns 500, so unauthorized calls to them get a 500 instead of a 403.
   Access is still denied. Migrate them to `apiRequirePermission` as you touch them.
-- `/settings` still shows permission toggles and a Save button, but saving hits the 501 endpoint.
 
 ### Data access
 
