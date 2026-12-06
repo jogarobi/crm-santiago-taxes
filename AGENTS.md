@@ -76,11 +76,16 @@ relevant query keys in mutations.
 - Auth is **Supabase Auth**. `src/proxy.ts` refreshes the session on every request and redirects
   unauthenticated page requests to `/login` (API routes are not redirected; they must check auth
   themselves).
+- **Two-step login (TOTP) is required.** `getSession()` returns null unless the session is
+  AAL2, so API routes answer 401. The proxy sends AAL1 sessions to `/login?step=code` (has an
+  authenticator) or `/setup-2fa` (doesn't). People manage their authenticator at
+  `/settings/security`. Owners can reset someone's 2FA from the Staff page
+  (`POST /api/staff/[id]/reset-2fa`). Emergency switch: `MFA_REQUIRED=false`.
 - A user's role (`owner` | `admin` | `staff`) lives in Supabase `app_metadata.role`, set with the
   service role when staff are created. Unknown or missing roles fall back to `staff`.
 - Permissions are the **in-code** `DEFAULT_PERMISSIONS` matrix in `src/lib/auth-utils.ts`
   (resources: client, appointment, payment, report, staff, task, business, note, service,
-  case).
+  case, login).
   There is no permissions table, and `POST /api/permissions` returns 501. `/settings` shows
   the matrix read-only, next to the Services & stages editor.
 - Every API route must enforce authorization server-side. In route handlers, prefer:
@@ -170,7 +175,9 @@ Known permission issues:
 ### Sensitive data
 
 - Client portal logins are encrypted with `src/lib/encrypt.ts` and only decrypted through the
-  `/api/accounts/[id]/logins/[loginId]/reveal` endpoint. Never return plaintext passwords from
+  `/api/accounts/[id]/logins/[loginId]/reveal` endpoint. Revealing needs `login: reveal`
+  (owner and admin), a fresh password check, and is logged to the client's history.
+  `scripts/audit-login-encryption.mjs` checks every stored password is encrypted. Never return plaintext passwords from
   list endpoints, and never log them.
 - Clients include SSNs and other PII. Do not log row payloads or add them to error messages.
 

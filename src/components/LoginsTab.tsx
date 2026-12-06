@@ -1,5 +1,6 @@
 'use client';
 
+import { usePermissions } from '@/hooks/use-permissions';
 import { useState } from 'react';
 import {
   useClientLogins,
@@ -242,6 +243,8 @@ function LoginRow({
   onEdit: (login: ClientLogin) => void;
   onDelete: (login: ClientLogin) => void;
 }) {
+  // The server enforces these; the UI just hides what the role can't do.
+  const { can } = usePermissions();
   const [revealDialogOpen, setRevealDialogOpen] = useState(false);
   const [revealedPassword, setRevealedPassword] = useState<string | null>(null);
   const [showRevealed, setShowRevealed] = useState(false);
@@ -320,35 +323,41 @@ function LoginRow({
               <span className='text-sm text-neutral-400 tracking-widest'>
                 ••••••••
               </span>
-              <button
-                className='text-neutral-400 hover:text-purple transition-colors'
-                title='Reveal password'
-                onClick={() => {
-                  setRevealError(null);
-                  setRevealDialogOpen(true);
-                }}
-              >
-                <EyeIcon size={13} />
-              </button>
+              {can('login', 'reveal') && (
+                <button
+                  className='text-neutral-400 hover:text-purple transition-colors'
+                  title='Reveal password'
+                  onClick={() => {
+                    setRevealError(null);
+                    setRevealDialogOpen(true);
+                  }}
+                >
+                  <EyeIcon size={13} />
+                </button>
+              )}
             </>
           )}
         </div>
 
         <div className='flex items-center gap-3'>
-          <button
-            className='text-neutral-400 hover:text-purple transition-colors'
-            title='Edit'
-            onClick={() => onEdit(login)}
-          >
-            <Edit2Icon size={14} />
-          </button>
-          <button
-            className='text-neutral-400 hover:text-red-500 transition-colors'
-            title='Delete'
-            onClick={() => onDelete(login)}
-          >
-            <TrashIcon size={14} />
-          </button>
+          {can('login', 'update') && (
+            <button
+              className='text-neutral-400 hover:text-purple transition-colors'
+              title='Edit'
+              onClick={() => onEdit(login)}
+            >
+              <Edit2Icon size={14} />
+            </button>
+          )}
+          {can('login', 'delete') && (
+            <button
+              className='text-neutral-400 hover:text-red-500 transition-colors'
+              title='Delete'
+              onClick={() => onDelete(login)}
+            >
+              <TrashIcon size={14} />
+            </button>
+          )}
         </div>
       </div>
 
@@ -364,6 +373,7 @@ function LoginRow({
 }
 
 export function LoginsTab({ accountId }: Props) {
+  const { can } = usePermissions();
   const { data: logins, isLoading } = useClientLogins(accountId);
   const createLogin = useCreateClientLogin();
   const updateLogin = useUpdateClientLogin();
@@ -441,10 +451,12 @@ export function LoginsTab({ accountId }: Props) {
           <KeyIcon size={18} className='text-neutral-500' />
           <h3 className='text-lg font-semibold'>Logins & Accounts</h3>
         </div>
-        <Button className='bg-purple cursor-pointer' onClick={handleAdd}>
-          <PlusIcon size={14} />
-          <span>Add Login</span>
-        </Button>
+        {can('login', 'create') && (
+          <Button className='bg-purple cursor-pointer' onClick={handleAdd}>
+            <PlusIcon size={14} />
+            <span>Add Login</span>
+          </Button>
+        )}
       </div>
 
       {isLoading ? (

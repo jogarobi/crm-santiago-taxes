@@ -88,6 +88,7 @@ can do, edit that matrix and deploy.
 | note | create, read, update, delete | create, read, update, delete | create, read, update |
 | service | create, read, update, delete | create, read, update, delete | read |
 | case | create, read, update, delete | create, read, update, delete | create, read, update |
+| login | create, read, update, delete, reveal | create, read, update, delete, reveal | read |
 
 ## Database
 

@@ -31,7 +31,7 @@ function mapRelation(r: RelationRow) {
 
 async function getOwnedRelation(
   relationshipId: number,
-  accountId: number
+  accountId: number,
 ): Promise<{ row: RelationRow | null; wrongOwner: boolean }> {
   const { data } = await supabaseAdmin
     .from('ClientRelatives')
@@ -46,7 +46,7 @@ async function getOwnedRelation(
 
 export async function GET(
   _request: Request,
-  { params }: { params: Promise<{ id: string; relationshipId: string }> }
+  { params }: { params: Promise<{ id: string; relationshipId: string }> },
 ) {
   try {
     await requirePermission({ client: ['read'] });
@@ -58,24 +58,24 @@ export async function GET(
     if (isNaN(accountId) || isNaN(relationshipIdInt)) {
       return NextResponse.json(
         { error: 'Invalid account ID or relationship ID' },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     const { row, wrongOwner } = await getOwnedRelation(
       relationshipIdInt,
-      accountId
+      accountId,
     );
     if (wrongOwner) {
       return NextResponse.json(
         { error: 'Relationship does not belong to this account' },
-        { status: 403 }
+        { status: 403 },
       );
     }
     if (!row) {
       return NextResponse.json(
         { error: 'Account relationship not found' },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
@@ -84,14 +84,14 @@ export async function GET(
     console.error('Error fetching account relationship:', error);
     return NextResponse.json(
       { error: 'Failed to fetch account relationship' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
 
 export async function PUT(
   request: Request,
-  { params }: { params: Promise<{ id: string; relationshipId: string }> }
+  { params }: { params: Promise<{ id: string; relationshipId: string }> },
 ) {
   try {
     const { session } = await requirePermission({ client: ['update'] });
@@ -104,24 +104,24 @@ export async function PUT(
     if (isNaN(accountId) || isNaN(relationshipIdInt)) {
       return NextResponse.json(
         { error: 'Invalid account ID or relationship ID' },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     const { row, wrongOwner } = await getOwnedRelation(
       relationshipIdInt,
-      accountId
+      accountId,
     );
     if (wrongOwner) {
       return NextResponse.json(
         { error: 'Relationship does not belong to this account' },
-        { status: 403 }
+        { status: 403 },
       );
     }
     if (!row) {
       return NextResponse.json(
         { error: 'Account relationship not found' },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
@@ -148,14 +148,14 @@ export async function PUT(
     console.error('Error updating account relationship:', error);
     return NextResponse.json(
       { error: 'Failed to update account relationship' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
 
 export async function DELETE(
   _request: Request,
-  { params }: { params: Promise<{ id: string; relationshipId: string }> }
+  { params }: { params: Promise<{ id: string; relationshipId: string }> },
 ) {
   try {
     await requirePermission({ client: ['delete'] });
@@ -167,24 +167,24 @@ export async function DELETE(
     if (isNaN(accountId) || isNaN(relationshipIdInt)) {
       return NextResponse.json(
         { error: 'Invalid account ID or relationship ID' },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     const { row, wrongOwner } = await getOwnedRelation(
       relationshipIdInt,
-      accountId
+      accountId,
     );
     if (wrongOwner) {
       return NextResponse.json(
         { error: 'Relationship does not belong to this account' },
-        { status: 403 }
+        { status: 403 },
       );
     }
     if (!row) {
       return NextResponse.json(
         { error: 'Account relationship not found' },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
@@ -197,13 +197,13 @@ export async function DELETE(
 
     return NextResponse.json(
       { message: 'Account relationship deleted successfully' },
-      { status: 200 }
+      { status: 200 },
     );
   } catch (error) {
     console.error('Error deleting account relationship:', error);
     return NextResponse.json(
       { error: 'Failed to delete account relationship' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

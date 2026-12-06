@@ -12,7 +12,7 @@ function contactLabel(type: string): string {
 
 export async function PUT(
   request: Request,
-  { params }: { params: Promise<{ id: string; contactId: string }> }
+  { params }: { params: Promise<{ id: string; contactId: string }> },
 ) {
   try {
     const auth = await apiRequirePermission({ client: ['update'] });
@@ -65,14 +65,14 @@ export async function PUT(
     console.error('Error updating contact:', error);
     return NextResponse.json(
       { error: 'Failed to update contact' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
 
 export async function DELETE(
   _request: Request,
-  { params }: { params: Promise<{ id: string; contactId: string }> }
+  { params }: { params: Promise<{ id: string; contactId: string }> },
 ) {
   try {
     const auth = await apiRequirePermission({ client: ['delete'] });
@@ -121,7 +121,7 @@ export async function DELETE(
     console.error('Error deleting contact:', error);
     return NextResponse.json(
       { error: 'Failed to delete contact' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

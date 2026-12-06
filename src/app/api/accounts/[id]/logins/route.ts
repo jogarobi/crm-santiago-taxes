@@ -38,17 +38,20 @@ const SELECT =
 
 export async function GET(
   _request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const auth = await apiRequirePermission({ client: ['read'] });
+    const auth = await apiRequirePermission({ login: ['read'] });
     if (!auth.ok) return auth.response;
 
     const { id } = await params;
     const accountId = parseInt(id);
 
     if (isNaN(accountId)) {
-      return NextResponse.json({ error: 'Invalid account ID' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Invalid account ID' },
+        { status: 400 },
+      );
     }
 
     const { data, error } = await supabaseAdmin
@@ -63,17 +66,17 @@ export async function GET(
     console.error('Error fetching client logins:', error);
     return NextResponse.json(
       { error: 'Failed to fetch logins' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
 
 export async function POST(
   request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const auth = await apiRequirePermission({ client: ['create'] });
+    const auth = await apiRequirePermission({ login: ['create'] });
     if (!auth.ok) return auth.response;
     const { session } = auth;
 
@@ -82,7 +85,10 @@ export async function POST(
     const body = await request.json();
 
     if (isNaN(accountId)) {
-      return NextResponse.json({ error: 'Invalid account ID' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Invalid account ID' },
+        { status: 400 },
+      );
     }
 
     if (!body.label || !body.username || !body.password) {
@@ -90,7 +96,7 @@ export async function POST(
         {
           error: 'Missing required fields: label, username, password',
         },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -137,7 +143,7 @@ export async function POST(
     console.error('Error creating client login:', error);
     return NextResponse.json(
       { error: 'Failed to create login' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

@@ -5,7 +5,7 @@ import { logHistory } from '@/lib/history';
 
 export async function GET(
   _request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     const auth = await apiRequirePermission({ client: ['read'] });
@@ -15,7 +15,10 @@ export async function GET(
     const accountId = parseInt(id);
 
     if (isNaN(accountId)) {
-      return NextResponse.json({ error: 'Invalid account ID' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Invalid account ID' },
+        { status: 400 },
+      );
     }
 
     const { data: account, error: accountError } = await supabaseAdmin
@@ -41,14 +44,14 @@ export async function GET(
     console.error('Error fetching account contacts:', error);
     return NextResponse.json(
       { error: 'Failed to fetch account contacts' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
 
 export async function POST(
   request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     const auth = await apiRequirePermission({ client: ['create'] });
@@ -60,7 +63,10 @@ export async function POST(
     const body = await request.json();
 
     if (isNaN(accountId)) {
-      return NextResponse.json({ error: 'Invalid account ID' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Invalid account ID' },
+        { status: 400 },
+      );
     }
 
     if (!body.contactType || !body.contactValue) {
@@ -68,14 +74,14 @@ export async function POST(
         {
           error: 'Missing required fields: contactType, contactValue',
         },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     if (!['email', 'phone'].includes(body.contactType)) {
       return NextResponse.json(
         { error: 'contactType must be "email" or "phone"' },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -118,7 +124,7 @@ export async function POST(
     console.error('Error creating account contact:', error);
     return NextResponse.json(
       { error: 'Failed to create account contact' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

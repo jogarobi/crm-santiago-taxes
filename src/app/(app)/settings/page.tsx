@@ -2,7 +2,8 @@
 
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Loader2 } from 'lucide-react';
+import Link from 'next/link';
+import { Loader2, ShieldCheckIcon } from 'lucide-react';
 import {
   Table,
   TableBody,
@@ -26,6 +27,7 @@ const RESOURCE_LABELS: Record<Resource, string> = {
   client: 'Clients',
   business: 'Businesses',
   case: 'Cases',
+  login: 'Client portal logins',
   task: 'Tasks',
   note: 'Notes',
   appointment: 'Appointments',
@@ -42,7 +44,7 @@ async function fetchMatrix(): Promise<Record<Role, PermissionCheck>> {
       if (!res.ok) throw new Error('Failed to load permissions');
       const body = await res.json();
       return [r.id, (body.permissions ?? {}) as PermissionCheck] as const;
-    })
+    }),
   );
   return Object.fromEntries(entries) as Record<Role, PermissionCheck>;
 }
@@ -71,7 +73,9 @@ function PermissionsTable() {
           <Loader2 className='size-4 animate-spin' /> Loading permissions...
         </div>
       ) : isError || !data ? (
-        <p className='p-6 text-sm text-red-700'>Couldn&apos;t load permissions.</p>
+        <p className='p-6 text-sm text-red-700'>
+          Couldn&apos;t load permissions.
+        </p>
       ) : (
         <Table>
           <TableHeader>
@@ -95,11 +99,17 @@ function PermissionsTable() {
                   return (
                     <TableCell key={r.id} className='p-4'>
                       {actions.length === 0 ? (
-                        <span className='text-sm text-neutral-400'>No access</span>
+                        <span className='text-sm text-neutral-400'>
+                          No access
+                        </span>
                       ) : (
                         <div className='flex flex-wrap gap-1'>
                           {actions.map((a) => (
-                            <Badge key={a} variant='secondary' className='font-normal'>
+                            <Badge
+                              key={a}
+                              variant='secondary'
+                              className='font-normal'
+                            >
                               {a}
                             </Badge>
                           ))}
@@ -124,7 +134,15 @@ export default function SettingsPage() {
 
   return (
     <div className='flex flex-col gap-6'>
-      <h1 className='text-2xl font-semibold'>Settings</h1>
+      <div className='flex items-center justify-between'>
+        <h1 className='text-2xl font-semibold'>Settings</h1>
+        <Link
+          href='/settings/security'
+          className='flex items-center gap-1.5 text-sm text-purple hover:underline'
+        >
+          <ShieldCheckIcon className='size-4' /> Security &amp; two-step login
+        </Link>
+      </div>
       <GeneralSettings />
       <ServiceStagesEditor />
       <PermissionsTable />

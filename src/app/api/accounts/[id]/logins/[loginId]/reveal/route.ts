@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { getSession } from '@/lib/auth-utils';
+import { apiRequirePermission } from '@/lib/auth-utils';
+import { logHistory } from '@/lib/history';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { decrypt } from '@/lib/encrypt';
 
 export async function POST(
   request: Request,
-  { params }: { params: Promise<{ id: string; loginId: string }> }
+  { params }: { params: Promise<{ id: string; loginId: string }> },
 ) {
   try {
     const { id, loginId } = await params;
@@ -21,12 +22,15 @@ export async function POST(
     if (!body.password) {
       return NextResponse.json(
         { error: 'Password is required' },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    const session = await getSession();
-    if (!session?.user?.email) {
+    // Owners and admins only (login: reveal), plus a fresh password check.
+    const auth = await apiRequirePermission({ login: ['reveal'] });
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
+    if (!session.user.email) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -35,7 +39,7 @@ export async function POST(
     const verifier = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      { auth: { autoRefreshToken: false, persistSession: false } }
+      { auth: { autoRefreshToken: false, persistSession: false } },
     );
 
     const { error: signInError } = await verifier.auth.signInWithPassword({
@@ -44,13 +48,16 @@ export async function POST(
     });
 
     if (signInError) {
-      return NextResponse.json({ error: 'Incorrect password' }, { status: 403 });
+      return NextResponse.json(
+        { error: 'Incorrect password' },
+        { status: 403 },
+      );
     }
 
     // Fetch and decrypt the stored credential.
     const { data: loginRecord, error } = await supabaseAdmin
       .from('Logins')
-      .select('password')
+      .select('password, label')
       .eq('id', loginIdInt)
       .eq('clientId', clientId)
       .maybeSingle();
@@ -63,12 +70,26 @@ export async function POST(
 
     const password = decrypt(loginRecord.password);
 
+    // Audit trail: who revealed which login, and when (never the password).
+    await logHistory({
+      session,
+      clientId,
+      category: 'system',
+      title: `Password revealed: ${loginRecord.label}`,
+      entity: 'login',
+      entityId: loginIdInt,
+    });
+
     return NextResponse.json({ password });
   } catch (error) {
-    console.error('Error revealing login password:', error);
+    // Never log the error object here: it could carry decrypted data.
+    console.error(
+      'Error revealing login password:',
+      error instanceof Error ? error.message : 'unknown error',
+    );
     return NextResponse.json(
       { error: 'Failed to reveal password' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
