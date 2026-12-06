@@ -31,7 +31,7 @@ function decodeCursor(raw: string): Cursor | null {
 }
 
 /**
- * GET /api/history?accountId=|businessId=|caseId=&category=&cursor=&limit=
+ * GET /api/history?accountId=|businessId=|caseId=|taskId=&category=&cursor=&limit=
  *
  * Unified history for a client or a business, newest first, with keyset
  * pagination on (occurredAt, id).
@@ -48,6 +48,7 @@ export async function GET(request: Request) {
     const accountId = searchParams.get('accountId');
     const businessId = searchParams.get('businessId');
     const caseId = searchParams.get('caseId');
+    const taskId = searchParams.get('taskId');
     const category = searchParams.get('category');
     const rawCursor = searchParams.get('cursor');
     const limit = Math.min(
@@ -55,9 +56,9 @@ export async function GET(request: Request) {
       MAX_LIMIT
     );
 
-    if (!accountId && !businessId && !caseId) {
+    if (!accountId && !businessId && !caseId && !taskId) {
       return NextResponse.json(
-        { error: 'One of accountId, businessId or caseId is required' },
+        { error: 'One of accountId, businessId, caseId or taskId is required' },
         { status: 400 }
       );
     }
@@ -91,6 +92,13 @@ export async function GET(request: Request) {
         return NextResponse.json({ error: 'Invalid case ID' }, { status: 400 });
       }
       query = query.eq('caseId', id);
+    }
+    if (taskId) {
+      const id = parseInt(taskId);
+      if (isNaN(id)) {
+        return NextResponse.json({ error: 'Invalid task ID' }, { status: 400 });
+      }
+      query = query.eq('entity', 'task').eq('entityId', id);
     }
     if (category) query = query.eq('category', category);
 

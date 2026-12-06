@@ -100,11 +100,13 @@ export async function createTasksFromTemplates(params: {
       clientId: caseRow.clientId,
       businessId: caseRow.businessId,
       caseId: caseRow.id,
+      title: t.title.slice(0, 200),
       content: t.title,
       status: 'todo',
       staffId: t.assignStaffId ?? caseRow.staffId ?? actorStaffId,
       dueAt: addDays(now, t.offsetDays).toISOString(),
       createdBy: session.user.id,
+      createdByStaffId: actorStaffId,
       createdAt: now.toISOString(),
     }))
     .filter((r): r is typeof r & { staffId: number } => r.staffId !== null);

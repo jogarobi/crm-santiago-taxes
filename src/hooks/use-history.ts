@@ -5,6 +5,7 @@ export interface HistoryParams {
   accountId?: number;
   businessId?: number;
   caseId?: number;
+  taskId?: number;
   category?: HistoryCategory;
 }
 
@@ -24,6 +25,7 @@ async function fetchHistory(
   if (params.businessId !== undefined)
     search.set('businessId', String(params.businessId));
   if (params.caseId !== undefined) search.set('caseId', String(params.caseId));
+  if (params.taskId !== undefined) search.set('taskId', String(params.taskId));
   if (params.category) search.set('category', params.category);
   if (cursor) search.set('cursor', cursor);
 
@@ -42,7 +44,8 @@ export function useHistory(params: HistoryParams) {
     enabled:
       params.accountId !== undefined ||
       params.businessId !== undefined ||
-      params.caseId !== undefined,
+      params.caseId !== undefined ||
+      params.taskId !== undefined,
     staleTime: 30_000,
   });
 }

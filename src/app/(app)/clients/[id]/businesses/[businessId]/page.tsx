@@ -37,102 +37,6 @@ import type { Note } from '@/lib/types/note';
 import { fmtDate } from '@/lib/dates';
 import { StaffName } from '@/components/StaffName';
 
-type DatePreset = 'all' | 'today' | 'this_week' | 'this_month' | 'custom';
-
-function getDateRange(preset: DatePreset, customFrom: string, customTo: string) {
-  const now = new Date();
-  if (preset === 'today') {
-    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
-    return { dateFrom: start.toISOString(), dateTo: end.toISOString() };
-  }
-  if (preset === 'this_week') {
-    const day = now.getDay();
-    const diff = day === 0 ? -6 : 1 - day;
-    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diff);
-    const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6, 23, 59, 59, 999);
-    return { dateFrom: monday.toISOString(), dateTo: sunday.toISOString() };
-  }
-  if (preset === 'this_month') {
-    const start = new Date(now.getFullYear(), now.getMonth(), 1);
-    const end = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
-    return { dateFrom: start.toISOString(), dateTo: end.toISOString() };
-  }
-  if (preset === 'custom') {
-    return {
-      dateFrom: customFrom ? new Date(customFrom).toISOString() : undefined,
-      dateTo: customTo ? new Date(customTo + 'T23:59:59.999').toISOString() : undefined,
-    };
-  }
-  return {};
-}
-
-const DATE_PRESETS: { value: DatePreset; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'today', label: 'Today' },
-  { value: 'this_week', label: 'This Week' },
-  { value: 'this_month', label: 'This Month' },
-  { value: 'custom', label: 'Custom' },
-];
-
-function DatePresetPills({
-  preset,
-  onChange,
-  customFrom,
-  customTo,
-  onCustomFromChange,
-  onCustomToChange,
-}: {
-  preset: DatePreset;
-  onChange: (p: DatePreset) => void;
-  customFrom: string;
-  customTo: string;
-  onCustomFromChange: (v: string) => void;
-  onCustomToChange: (v: string) => void;
-}) {
-  return (
-    <div className='flex items-center gap-2 flex-wrap'>
-      {DATE_PRESETS.map(({ value, label }) => (
-        <button
-          key={value}
-          onClick={() => {
-            onChange(value);
-            if (value !== 'custom') {
-              onCustomFromChange('');
-              onCustomToChange('');
-            }
-          }}
-          className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
-            preset === value
-              ? 'bg-purple text-white border-purple'
-              : 'bg-white text-neutral-600 border-neutral-200 hover:border-neutral-300 hover:text-neutral-900'
-          }`}
-        >
-          {label}
-        </button>
-      ))}
-      {preset === 'custom' && (
-        <>
-          <input
-            type='date'
-            value={customFrom}
-            onChange={(e) => onCustomFromChange(e.target.value)}
-            className='text-sm border border-neutral-200 rounded-md px-2 py-1.5 text-neutral-700 focus:outline-none focus:ring-1 focus:ring-purple'
-          />
-          <span className='text-neutral-400 text-sm'>to</span>
-          <input
-            type='date'
-            value={customTo}
-            min={customFrom}
-            onChange={(e) => onCustomToChange(e.target.value)}
-            className='text-sm border border-neutral-200 rounded-md px-2 py-1.5 text-neutral-700 focus:outline-none focus:ring-1 focus:ring-purple'
-          />
-        </>
-      )}
-    </div>
-  );
-}
-
 function formatEIN(ein: string): string {
   const cleaned = ein.replace(/\D/g, '');
   if (cleaned.length === 9) {
@@ -221,12 +125,7 @@ export default function BusinessDetailPage({ params }: Props) {
   const [createTaskDialogOpen, setCreateTaskDialogOpen] = useState(false);
   const [openCaseDialogOpen, setOpenCaseDialogOpen] = useState(false);
 
-  // Tasks date filter
-  const [tasksPreset, setTasksPreset] = useState<DatePreset>('all');
-  const [tasksCustomFrom, setTasksCustomFrom] = useState('');
-  const [tasksCustomTo, setTasksCustomTo] = useState('');
 
-  const tasksDateRange = tasksPreset !== 'all' ? getDateRange(tasksPreset, tasksCustomFrom, tasksCustomTo) : {};
 
   const handleNoteClick = (note: Note) => {
     setSelectedNote(note);
@@ -557,21 +456,7 @@ export default function BusinessDetailPage({ params }: Props) {
               </Button>
             </div>
 
-            <div className='mb-6'>
-              <DatePresetPills
-                preset={tasksPreset}
-                onChange={setTasksPreset}
-                customFrom={tasksCustomFrom}
-                customTo={tasksCustomTo}
-                onCustomFromChange={setTasksCustomFrom}
-                onCustomToChange={setTasksCustomTo}
-              />
-            </div>
-
-            <TasksList
-              businessId={businessIdInt}
-              {...tasksDateRange}
-            />
+            <TasksList businessId={businessIdInt} />
           </div>
         </TabsContent>
 

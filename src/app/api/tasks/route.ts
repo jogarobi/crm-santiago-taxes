@@ -2,51 +2,29 @@ import { NextResponse } from 'next/server';
 import { apiRequirePermission, getCurrentStaff } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { logHistory, summarize } from '@/lib/history';
+import {
+  TASK_SELECT,
+  contentFrom,
+  mapTask,
+  parseRecurrence,
+  splitContent,
+} from '@/lib/server/tasks';
 
-type TaskRow = {
-  id: number;
-  clientId: number | null;
-  businessId: number | null;
-  content: string;
-  status: string;
-  staffId: number;
-  caseId: number | null;
-  dueAt: string | null;
-  createdAt: string;
-  createdBy: string;
-  updatedAt: string | null;
-  updatedBy: string | null;
-  Clients?: { firstName: string; lastName: string } | null;
-  Businesses?: {
-    name: string;
-    ClientBusiness?: { clientId: number }[] | null;
-  } | null;
-};
-
-function mapTask(r: TaskRow) {
-  return {
-    id: r.id,
-    accountId: r.clientId,
-    businessId: r.businessId,
-    content: r.content,
-    status: r.status,
-    assignedTo: r.staffId != null ? String(r.staffId) : null,
-    caseId: r.caseId,
-    dueAt: r.dueAt,
-    createdAt: r.createdAt,
-    createdBy: r.createdBy,
-    updatedAt: r.updatedAt,
-    updatedBy: r.updatedBy,
-    accountName: r.Clients
-      ? `${r.Clients.firstName} ${r.Clients.lastName}`
-      : null,
-    businessName: r.Businesses?.name ?? null,
-    // Owning client of the linked business, so the UI can build the nested
-    // /clients/{accountId}/businesses/{businessId} profile link.
-    businessAccountId: r.Businesses?.ClientBusiness?.[0]?.clientId ?? null,
-  };
+function intParam(value: string | null): number | null | 'invalid' {
+  if (value === null || value === '') return null;
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 ? n : 'invalid';
 }
 
+/**
+ * GET /api/tasks
+ *   scope=mine|assigned|created  narrow to my tasks (mine = assigned to me OR
+ *                                created by me). Without scope, owners see
+ *                                every task and everyone else sees "mine".
+ *   status=open|<status>         open = anything not done
+ *   accountId, businessId, caseId, assignedTo, search, dateFrom, dateTo,
+ *   limit, offset
+ */
 export async function GET(request: Request) {
   try {
     const auth = await apiRequirePermission({ task: ['read'] });
@@ -54,77 +32,81 @@ export async function GET(request: Request) {
     const { session, role } = auth;
 
     const { searchParams } = new URL(request.url);
-    const accountId = searchParams.get('accountId');
-    const businessId = searchParams.get('businessId');
-    const caseId = searchParams.get('caseId');
+    const requested = searchParams.get('scope');
+    if (requested && !['mine', 'assigned', 'created'].includes(requested)) {
+      return NextResponse.json({ error: 'Invalid scope' }, { status: 400 });
+    }
+    // Non-owners never see other people's tasks.
+    const scope = requested ?? (role === 'owner' ? null : 'mine');
     const status = searchParams.get('status');
-    const assignedTo = searchParams.get('assignedTo');
     const search = searchParams.get('search');
     const dateFrom = searchParams.get('dateFrom');
     const dateTo = searchParams.get('dateTo');
-    const limit = parseInt(searchParams.get('limit') || '100');
-    const offset = parseInt(searchParams.get('offset') || '0');
+    const limit = Math.min(
+      Math.max(parseInt(searchParams.get('limit') || '100') || 100, 1),
+      500,
+    );
+    const offset = Math.max(
+      parseInt(searchParams.get('offset') || '0') || 0,
+      0,
+    );
 
     let query = supabaseAdmin
       .from('Tasks')
-      .select(
-        '*, Clients(firstName, lastName), Businesses(name, ClientBusiness(clientId))',
-        {
-          count: 'exact',
-        }
-      );
+      .select(TASK_SELECT, { count: 'exact' });
 
-    // Non-owners only see tasks assigned to their staff record.
-    if (role !== 'owner') {
-      const staffRecord = await getCurrentStaff(session);
+    const me = await getCurrentStaff(session);
+    const empty = () =>
+      NextResponse.json({
+        success: true,
+        tasks: [],
+        count: 0,
+        total: 0,
+        hasMore: false,
+      });
 
-      if (!staffRecord) {
-        return NextResponse.json({
-          success: true,
-          tasks: [],
-          count: 0,
-          total: 0,
-          hasMore: false,
-        });
+    if (scope) {
+      if (!me) return empty();
+      if (scope === 'assigned') query = query.eq('staffId', me.id);
+      else if (scope === 'created') query = query.eq('createdByStaffId', me.id);
+      else query = query.or(`staffId.eq.${me.id},createdByStaffId.eq.${me.id}`);
+    }
+
+    for (const [param, column] of [
+      ['caseId', 'caseId'],
+      ['accountId', 'clientId'],
+      ['businessId', 'businessId'],
+      ['assignedTo', 'staffId'],
+    ] as const) {
+      const id = intParam(searchParams.get(param));
+      if (id === 'invalid') {
+        return NextResponse.json(
+          { error: `Invalid ${param}` },
+          { status: 400 },
+        );
       }
-      query = query.eq('staffId', staffRecord.id);
+      if (id !== null) query = query.eq(column, id);
     }
 
-    if (caseId) {
-      const caseIdInt = parseInt(caseId);
-      if (isNaN(caseIdInt))
-        return NextResponse.json({ error: 'Invalid case ID' }, { status: 400 });
-      query = query.eq('caseId', caseIdInt);
+    if (status === 'open') query = query.neq('status', 'done');
+    else if (status) query = query.eq('status', status);
+    if (search && search.trim()) {
+      const term = search
+        .trim()
+        .replace(/[\\%_]/g, '\\$&')
+        .replace(/[,()]/g, ' ');
+      query = query.or(`title.ilike.%${term}%,details.ilike.%${term}%`);
     }
-
-    if (accountId) {
-      const accountIdInt = parseInt(accountId);
-      if (isNaN(accountIdInt))
-        return NextResponse.json({ error: 'Invalid account ID' }, { status: 400 });
-      query = query.eq('clientId', accountIdInt);
-    }
-
-    if (businessId) {
-      const businessIdInt = parseInt(businessId);
-      if (isNaN(businessIdInt))
-        return NextResponse.json({ error: 'Invalid business ID' }, { status: 400 });
-      query = query.eq('businessId', businessIdInt);
-    }
-
-    if (status) query = query.eq('status', status);
-    if (assignedTo) query = query.eq('staffId', parseInt(assignedTo));
-    if (search && search.trim())
-      query = query.ilike('content', `%${search.trim()}%`);
     if (dateFrom) query = query.gte('createdAt', dateFrom);
     if (dateTo) query = query.lte('createdAt', dateTo);
 
     const { data, error, count } = await query
+      .order('dueAt', { ascending: true, nullsFirst: false })
       .order('createdAt', { ascending: false })
       .range(offset, offset + limit - 1);
-
     if (error) throw error;
 
-    const tasks = (data ?? []).map((r) => mapTask(r as TaskRow));
+    const tasks = (data ?? []).map(mapTask);
     const total = count ?? 0;
 
     return NextResponse.json({
@@ -135,11 +117,22 @@ export async function GET(request: Request) {
       hasMore: offset + tasks.length < total,
     });
   } catch (error) {
-    console.error('Error fetching tasks:', error);
-    return NextResponse.json({ error: 'Failed to fetch tasks' }, { status: 500 });
+    console.error(
+      'Error fetching tasks:',
+      error instanceof Error ? error.message : 'unknown error',
+    );
+    return NextResponse.json(
+      { error: 'Failed to fetch tasks' },
+      { status: 500 },
+    );
   }
 }
 
+/**
+ * POST /api/tasks — { title, details?, assignedTo? (default: you), accountId?, businessId?,
+ * caseId?, dueAt?, waitingOn?, recurrence?: { freq, interval } }.
+ * Legacy `content` is still accepted: first line → title, rest → details.
+ */
 export async function POST(request: Request) {
   try {
     const auth = await apiRequirePermission({ task: ['create'] });
@@ -148,69 +141,114 @@ export async function POST(request: Request) {
 
     const body = await request.json();
 
-    if (!body.content) {
+    let title = typeof body.title === 'string' ? body.title.trim() : '';
+    let details: string | null =
+      typeof body.details === 'string' && body.details.trim()
+        ? body.details.trim()
+        : null;
+    if (!title && typeof body.content === 'string' && body.content.trim()) {
+      ({ title, details } = splitContent(body.content));
+    }
+    if (!title) {
       return NextResponse.json(
-        { error: 'Missing required field: content' },
-        { status: 400 }
+        { error: 'Missing required field: title' },
+        { status: 400 },
+      );
+    }
+    if (title.length > 200) {
+      return NextResponse.json(
+        { error: 'Title is too long (200 max)' },
+        { status: 400 },
       );
     }
 
-    const accountIdInt = body.accountId ? parseInt(body.accountId) : null;
-    const businessIdInt = body.businessId ? parseInt(body.businessId) : null;
+    const clientId = intParam(
+      body.accountId == null ? null : String(body.accountId),
+    );
+    const businessId = intParam(
+      body.businessId == null ? null : String(body.businessId),
+    );
+    const caseId = intParam(body.caseId == null ? null : String(body.caseId));
+    const staffId = intParam(
+      body.assignedTo != null
+        ? String(body.assignedTo)
+        : body.staffId != null
+          ? String(body.staffId)
+          : null,
+    );
+    if ([clientId, businessId, caseId, staffId].includes('invalid')) {
+      return NextResponse.json({ error: 'Invalid ID' }, { status: 400 });
+    }
 
-    if (body.accountId && isNaN(Number(accountIdInt)))
-      return NextResponse.json({ error: 'Invalid account ID' }, { status: 400 });
-    if (body.businessId && isNaN(Number(businessIdInt)))
-      return NextResponse.json({ error: 'Invalid business ID' }, { status: 400 });
+    if (body.dueAt && isNaN(Date.parse(body.dueAt))) {
+      return NextResponse.json({ error: 'Invalid dueAt' }, { status: 400 });
+    }
+    const recurrence = parseRecurrence(body.recurrence);
+    if (recurrence === 'invalid') {
+      return NextResponse.json(
+        { error: 'Invalid recurrence' },
+        { status: 400 },
+      );
+    }
 
-    const staffId = body.assignedTo
-      ? parseInt(body.assignedTo)
-      : body.staffId
-        ? parseInt(body.staffId)
-        : null;
-
-    if (staffId == null || isNaN(staffId)) {
+    // Unassigned tasks go to the person creating them.
+    const me = await getCurrentStaff(session);
+    const assignee = (staffId as number | null) ?? me?.id ?? null;
+    if (assignee === null) {
       return NextResponse.json(
         { error: 'Missing required field: assignedTo (staff)' },
-        { status: 400 }
+        { status: 400 },
       );
     }
-
     const { data, error } = await supabaseAdmin
       .from('Tasks')
       .insert({
-        clientId: accountIdInt,
-        businessId: businessIdInt,
-        content: body.content,
-        caseId: body.caseId ? Number(body.caseId) : null,
-        dueAt: body.dueAt ? new Date(body.dueAt).toISOString() : null,
+        clientId: clientId as number | null,
+        businessId: businessId as number | null,
+        caseId: caseId as number | null,
+        title,
+        details,
+        content: contentFrom(title, details),
         status: body.status || 'todo',
-        staffId,
+        staffId: assignee,
+        dueAt: body.dueAt ? new Date(body.dueAt).toISOString() : null,
+        waitingOn:
+          typeof body.waitingOn === 'string' && body.waitingOn.trim()
+            ? body.waitingOn.trim()
+            : null,
+        recurrenceFreq: recurrence?.freq ?? null,
+        recurrenceInterval: recurrence?.interval ?? 1,
         createdBy: session.user.id,
+        createdByStaffId: me?.id ?? null,
         createdAt: new Date().toISOString(),
       })
-      .select()
+      .select(TASK_SELECT)
       .single();
-
     if (error) throw error;
 
     await logHistory({
       session,
       clientId: data.clientId,
       businessId: data.businessId,
-      category: 'work',
       caseId: data.caseId,
-      title: `Task created: ${summarize(data.content, 60)}`,
+      category: 'work',
+      title: `Task created: ${summarize(data.title, 60)}`,
       entity: 'task',
       entityId: data.id,
     });
 
     return NextResponse.json(
-      { success: true, task: mapTask(data as TaskRow) },
-      { status: 201 }
+      { success: true, task: mapTask(data) },
+      { status: 201 },
     );
   } catch (error) {
-    console.error('Error creating task:', error);
-    return NextResponse.json({ error: 'Failed to create task' }, { status: 500 });
+    console.error(
+      'Error creating task:',
+      error instanceof Error ? error.message : 'unknown error',
+    );
+    return NextResponse.json(
+      { error: 'Failed to create task' },
+      { status: 500 },
+    );
   }
 }
