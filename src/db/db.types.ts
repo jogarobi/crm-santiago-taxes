@@ -791,7 +791,20 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      search_crm: {
+        Args: { max_results?: number; q: string };
+        Returns: {
+          client_id: number;
+          detail: string;
+          email: string;
+          flag: string;
+          id: number;
+          kind: string;
+          name: string;
+          phone: string;
+          rank: number;
+        }[];
+      };
     };
     Enums: {
       [_ in never]: never;

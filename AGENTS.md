@@ -123,6 +123,10 @@ Known permission issues:
   Keep mapping functions (such as `mapTask`) in sync when you change either side.
 - Several columns are `NOT NULL` where older code expected nullable values (for example,
   `Clients` address fields and some `Appointments` fields). Routes default them to `''` or `0`.
+- Postgres functions called with `supabaseAdmin.rpc()` (for example `search_crm`, used by
+  `/api/search`) must `revoke all ... from public, anon, authenticated` and grant execute to
+  `service_role` only. Otherwise they are callable through the public REST API, bypassing the
+  app's permission checks.
 - Schema changes go in `supabase/migrations/<version>_<name>.sql`. The file's version must
   match the version recorded in the database's migration history.
 - After schema changes, regenerate `src/db/db.types.ts` with the Supabase CLI

@@ -4,7 +4,7 @@ import { Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { UpcomingAppointments } from '@/components/UpcomingAppointments';
 import { TodaysWork } from '@/components/TodaysWork';
-import { SearchAccounts } from '@/components/SearchAccounts';
+import { SearchTrigger } from '@/components/SearchTrigger';
 import { useAccountCount } from '@/hooks/use-accounts';
 import { useAppointmentCount } from '@/hooks/use-appointments';
 import { useStats } from '@/hooks/use-stats';
@@ -17,7 +17,7 @@ export default function Home() {
 
   return (
     <div className='flex flex-col gap-10'>
-      <SearchAccounts />
+      <SearchTrigger size='lg' />
 
       <div className='flex items-center gap-7'>
         <Link

@@ -1,5 +1,6 @@
 import Sidebar from '@/components/Sidebar';
 import { AppHeader } from '@/components/AppHeader';
+import { CommandPalette } from '@/components/CommandPalette';
 import { requireAuth } from '@/lib/auth-utils';
 
 export default async function AppLayout({
@@ -16,6 +17,8 @@ export default async function AppLayout({
         <AppHeader />
         <section className='px-10 pt-2 pb-10'>{children}</section>
       </main>
+
+      <CommandPalette />
     </>
   );
 }
