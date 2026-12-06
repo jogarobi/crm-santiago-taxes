@@ -46,7 +46,7 @@ export async function GET(request: Request) {
   try {
     const auth = await apiRequirePermission({ task: ['read'] });
     if (!auth.ok) return auth.response;
-    const { role } = auth;
+    const { session, role } = auth;
 
     const { searchParams } = new URL(request.url);
     const accountId = searchParams.get('accountId');
@@ -70,7 +70,7 @@ export async function GET(request: Request) {
 
     // Non-owners only see tasks assigned to their staff record.
     if (role !== 'owner') {
-      const staffRecord = await getCurrentStaff();
+      const staffRecord = await getCurrentStaff(session);
 
       if (!staffRecord) {
         return NextResponse.json({

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requirePermission } from '@/lib/auth-utils';
+import { apiRequirePermission } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
 // Builds a userId -> role map from Supabase auth users.
@@ -24,7 +24,8 @@ async function getRoleMap(): Promise<Map<string, string>> {
 
 export async function GET(request: Request) {
   try {
-    await requirePermission({ staff: ['read'] });
+    const auth = await apiRequirePermission({ staff: ['read'] });
+    if (!auth.ok) return auth.response;
     const { searchParams } = new URL(request.url);
     const search = searchParams.get('search');
     const pageIndex = parseInt(searchParams.get('pageIndex') || '0');
@@ -76,7 +77,9 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const { session } = await requirePermission({ staff: ['create'] });
+    const auth = await apiRequirePermission({ staff: ['create'] });
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
 
     const body = await request.json();
 

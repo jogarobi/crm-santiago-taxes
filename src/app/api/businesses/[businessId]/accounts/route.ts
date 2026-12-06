@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requirePermission } from '@/lib/auth-utils';
+import { apiRequirePermission } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
 type ClientLite = { id: number; firstName: string; lastName: string } | null;
@@ -9,7 +9,8 @@ export async function GET(
   { params }: { params: Promise<{ businessId: string }> }
 ) {
   try {
-    await requirePermission({ business: ['read'] });
+    const auth = await apiRequirePermission({ business: ['read'] });
+    if (!auth.ok) return auth.response;
 
     const { businessId } = await params;
     const businessIdInt = parseInt(businessId);
@@ -60,7 +61,9 @@ export async function POST(
   { params }: { params: Promise<{ businessId: string }> }
 ) {
   try {
-    const { session } = await requirePermission({ business: ['update'] });
+    const auth = await apiRequirePermission({ business: ['update'] });
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
 
     const { businessId } = await params;
     const businessIdInt = parseInt(businessId);

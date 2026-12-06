@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import { redirect } from 'next/navigation';
 import { NextResponse } from 'next/server';
 import { cache } from 'react';
+import type { Database } from '@/db/db.types';
 
 // Define all available resources and actions
 export type Resource =
@@ -91,9 +92,10 @@ export const getSession = cache(async () => {
   const appMetadata = user.app_metadata ?? {};
   const userMetadata = user.user_metadata ?? {};
 
-  // Role lives in Supabase auth metadata (set via the service role on staff
-  // creation). app_metadata is preferred since users cannot edit it themselves.
-  const role = normalizeRole(appMetadata.role ?? userMetadata.role);
+  // Role lives only in app_metadata, which only the service role can write
+  // (set on staff creation). Never read it from user_metadata: users can edit
+  // that themselves. A missing role falls back to staff.
+  const role = normalizeRole(appMetadata.role);
 
   return {
     user: {
@@ -204,44 +206,46 @@ export async function apiRequirePermission(
   return { ok: true, session, role: session.role };
 }
 
-export type CurrentStaff = {
-  id: number;
-  firstName: string;
-  lastName: string;
-  email: string | null;
-  userId: string | null;
-};
+export type CurrentStaff = Database['public']['Tables']['Staff']['Row'];
+
+type SessionUser = { id: string; email: string };
 
 /**
- * Resolves the Staff record for the signed-in user: by auth user id first,
- * then by email. Cached per request. Returns null when there is no session or
- * no matching Staff row.
+ * Resolves the Staff record for an auth user: by linked userId first, then by
+ * email (case-insensitive exact match), since a Staff row's userId may be
+ * unset or stale. Returns null when no row matches.
+ *
+ * Pass the session when the caller already has it. React's cache() does not
+ * memoize in route handlers, so this saves a second auth lookup there.
  */
-export const getCurrentStaff = cache(async (): Promise<CurrentStaff | null> => {
-  const session = await getSession();
-  if (!session) return null;
-
-  const columns = 'id, firstName, lastName, email, userId';
+export async function getCurrentStaff(
+  session?: { user: SessionUser } | null
+): Promise<CurrentStaff | null> {
+  const current = session ?? (await getSession());
+  if (!current) return null;
 
   const { data: byUserId, error: userIdError } = await supabaseAdmin
     .from('Staff')
-    .select(columns)
-    .eq('userId', session.user.id)
+    .select('*')
+    .eq('userId', current.user.id)
     .maybeSingle();
   if (userIdError) throw userIdError;
   if (byUserId) return byUserId;
 
-  if (!session.user.email) return null;
+  if (!current.user.email) return null;
 
+  // ilike without wildcards is a case-insensitive exact match. Escape the
+  // LIKE metacharacters so an email like a_b@x.com doesn't match axb@x.com.
+  const emailPattern = current.user.email.replace(/[\\%_]/g, '\\$&');
   const { data: byEmail, error: emailError } = await supabaseAdmin
     .from('Staff')
-    .select(columns)
-    .eq('email', session.user.email.toLowerCase())
+    .select('*')
+    .ilike('email', emailPattern)
     .maybeSingle();
   if (emailError) throw emailError;
 
   return byEmail ?? null;
-});
+}
 
 /**
  * Check if user has specific permissions (returns boolean)

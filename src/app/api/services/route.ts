@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
-import { requirePermission } from '@/lib/auth-utils';
+import { apiRequirePermission } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
 export async function GET(request: Request) {
   try {
-    await requirePermission({ service: ['read'] });
+    const auth = await apiRequirePermission({ service: ['read'] });
+    if (!auth.ok) return auth.response;
 
     const { searchParams } = new URL(request.url);
     const search = searchParams.get('search');
@@ -49,7 +50,9 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const { session } = await requirePermission({ service: ['create'] });
+    const auth = await apiRequirePermission({ service: ['create'] });
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
 
     const body = await request.json();
 

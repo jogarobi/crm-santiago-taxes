@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { square } from '@/app/api/clients';
 import { supabaseAdmin } from '@/lib/supabase/admin';
-import { requirePermission } from '@/lib/auth-utils';
+import { apiRequirePermission } from '@/lib/auth-utils';
 import type * as Square from 'square';
 
 async function resolveServiceName(
@@ -103,7 +103,8 @@ const CANCELLED_STATUSES = new Set([
 
 export async function POST(request: Request) {
   try {
-    await requirePermission({ appointment: ['read'] });
+    const auth = await apiRequirePermission({ appointment: ['read'] });
+    if (!auth.ok) return auth.response;
 
     const locationId = process.env.SQUARE_LOCATION_ID!;
 
