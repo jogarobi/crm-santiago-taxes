@@ -22,6 +22,8 @@ interface LogTouchpointDialogProps {
   onOpenChange: (open: boolean) => void;
   accountId?: number;
   businessId?: number;
+  /** Preselects the type, for example 'Call' from a "Log call" button. */
+  defaultType?: TouchpointType;
 }
 
 const TOUCHPOINT_TYPES: TouchpointType[] = [
@@ -36,13 +38,15 @@ export function LogTouchpointDialog({
   onOpenChange,
   accountId,
   businessId,
+  defaultType,
 }: LogTouchpointDialogProps) {
   const NONE = 'none';
   const createTouchpoint = useCreateTouchpoint();
   const { data: servicesData } = useServices({ isActive: true });
   const { data: clientServicesData } = useClientServices(accountId ?? 0);
 
-  const [type, setType] = useState<TouchpointType | ''>('');
+  const [selectedType, setType] = useState<TouchpointType | ''>('');
+  const type = selectedType !== '' ? selectedType : (defaultType ?? '');
   const [note, setNote] = useState('');
   const [serviceId, setServiceId] = useState<string>('');
   const [error, setError] = useState<string | null>(null);

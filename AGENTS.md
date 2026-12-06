@@ -45,6 +45,7 @@ src/
       clients.ts    Shared Square client instance (`square`)
       webhooks/square  Square webhook receiver
   components/       Feature components (dialogs, lists, sidebar, etc.)
+    client-profile/ Client profile pieces: ClientSummaryHeader and one component per tab
     ui/             shadcn/ui primitives — prefer reusing these
   hooks/            TanStack Query hooks per resource (use-tasks.ts, use-accounts.ts, ...)
   lib/
