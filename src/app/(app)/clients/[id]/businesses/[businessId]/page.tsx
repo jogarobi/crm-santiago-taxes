@@ -29,6 +29,8 @@ import { NoteDetailDialog } from '@/components/NoteDetailDialog';
 import { EditBusinessDialog } from '@/components/EditBusinessDialog';
 import { DeleteBusinessDialog } from '@/components/DeleteBusinessDialog';
 import { LogTouchpointDialog } from '@/components/LogTouchpointDialog';
+import { CasesPanel } from '@/components/cases/CasesPanel';
+import { OpenCaseDialog } from '@/components/cases/OpenCaseDialog';
 import { CreateTaskDialog } from '@/components/CreateTaskDialog';
 import { TasksList } from '@/components/TasksList';
 import type { Note } from '@/lib/types/note';
@@ -217,6 +219,7 @@ export default function BusinessDetailPage({ params }: Props) {
   const [noteDetailDialogOpen, setNoteDetailDialogOpen] = useState(false);
   const [logTouchpointDialogOpen, setLogTouchpointDialogOpen] = useState(false);
   const [createTaskDialogOpen, setCreateTaskDialogOpen] = useState(false);
+  const [openCaseDialogOpen, setOpenCaseDialogOpen] = useState(false);
 
   // Tasks date filter
   const [tasksPreset, setTasksPreset] = useState<DatePreset>('all');
@@ -496,10 +499,25 @@ export default function BusinessDetailPage({ params }: Props) {
         businessId={businessIdInt}
       />
 
+      <OpenCaseDialog
+        open={openCaseDialogOpen}
+        onOpenChange={setOpenCaseDialogOpen}
+        businessId={businessIdInt}
+      />
+
+      <CasesPanel
+        businessId={businessIdInt}
+        variant='panel'
+        onOpenCase={() => setOpenCaseDialogOpen(true)}
+      />
+
       <Tabs defaultValue='history' className='w-full'>
         <TabsList className='mb-5 py-7 px-2 gap-2 w-full'>
           <TabsTrigger className='py-5 cursor-pointer' value='history'>
             History
+          </TabsTrigger>
+          <TabsTrigger className='py-5 cursor-pointer' value='cases'>
+            Cases
           </TabsTrigger>
           <TabsTrigger className='py-5 cursor-pointer' value='tasks'>
             Tasks
@@ -515,6 +533,14 @@ export default function BusinessDetailPage({ params }: Props) {
             onLogContact={() => setLogTouchpointDialogOpen(true)}
             onAddNote={() => setCreateNoteDialogOpen(true)}
             onNoteClick={handleNoteClick}
+          />
+        </TabsContent>
+
+        <TabsContent value='cases'>
+          <CasesPanel
+            businessId={businessIdInt}
+            variant='full'
+            onOpenCase={() => setOpenCaseDialogOpen(true)}
           />
         </TabsContent>
 

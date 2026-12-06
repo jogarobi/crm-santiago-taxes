@@ -14,6 +14,8 @@ import { AppointmentsTab } from '@/components/client-profile/AppointmentsTab';
 import { BusinessesTab } from '@/components/client-profile/BusinessesTab';
 import { TasksTab } from '@/components/client-profile/TasksTab';
 import { RelationshipsTab } from '@/components/client-profile/RelationshipsTab';
+import { CasesPanel } from '@/components/cases/CasesPanel';
+import { OpenCaseDialog } from '@/components/cases/OpenCaseDialog';
 import { AppointmentDialog } from '@/components/AppointmentDialog';
 import { CreateNoteDialog } from '@/components/CreateNoteDialog';
 import { NoteDetailDialog } from '@/components/NoteDetailDialog';
@@ -33,6 +35,7 @@ type Props = {
 const TABS = [
   { value: 'activity-overview', label: 'Overview' },
   { value: 'history', label: 'History' },
+  { value: 'cases', label: 'Cases' },
   { value: 'logins', label: 'Logins' },
   { value: 'businesses', label: 'Businesses' },
   { value: 'tasks', label: 'Tasks' },
@@ -57,6 +60,7 @@ export default function AccountDetailPage({ params }: Props) {
   const [logTouchpointDialogOpen, setLogTouchpointDialogOpen] = useState(false);
   const [createTaskDialogOpen, setCreateTaskDialogOpen] = useState(false);
   const [appointmentDialogOpen, setAppointmentDialogOpen] = useState(false);
+  const [openCaseDialogOpen, setOpenCaseDialogOpen] = useState(false);
   const [editClientDialogOpen, setEditClientDialogOpen] = useState(false);
   const [deleteClientDialogOpen, setDeleteClientDialogOpen] = useState(false);
   const [manageContactsDialogOpen, setManageContactsDialogOpen] =
@@ -106,6 +110,7 @@ export default function AccountDetailPage({ params }: Props) {
         onLogCall={() => openLogTouchpoint('Call')}
         onAddNote={() => setCreateNoteDialogOpen(true)}
         onNewTask={() => setCreateTaskDialogOpen(true)}
+        onOpenCase={() => setOpenCaseDialogOpen(true)}
         onBookAppointment={() => setAppointmentDialogOpen(true)}
         onEdit={() => setEditClientDialogOpen(true)}
         onManageContacts={() => setManageContactsDialogOpen(true)}
@@ -114,6 +119,12 @@ export default function AccountDetailPage({ params }: Props) {
           updateAccount.mutate({ id: accountId, data: { flag: null } })
         }
         onDelete={() => setDeleteClientDialogOpen(true)}
+      />
+
+      <CasesPanel
+        accountId={accountId}
+        variant='panel'
+        onOpenCase={() => setOpenCaseDialogOpen(true)}
       />
 
       <Tabs defaultValue='activity-overview' className='w-full'>
@@ -140,6 +151,13 @@ export default function AccountDetailPage({ params }: Props) {
             onNoteClick={setSelectedNote}
           />
         </TabsContent>
+        <TabsContent value='cases'>
+          <CasesPanel
+            accountId={accountId}
+            variant='full'
+            onOpenCase={() => setOpenCaseDialogOpen(true)}
+          />
+        </TabsContent>
         <TabsContent value='logins'>
           <LoginsTab accountId={accountId} />
         </TabsContent>
@@ -160,6 +178,11 @@ export default function AccountDetailPage({ params }: Props) {
         </TabsContent>
       </Tabs>
 
+      <OpenCaseDialog
+        open={openCaseDialogOpen}
+        onOpenChange={setOpenCaseDialogOpen}
+        accountId={accountId}
+      />
       <CreateNoteDialog
         open={createNoteDialogOpen}
         onOpenChange={setCreateNoteDialogOpen}
