@@ -10,6 +10,8 @@ type TaskRow = {
   content: string;
   status: string;
   staffId: number;
+  caseId: number | null;
+  dueAt: string | null;
   createdAt: string;
   createdBy: string;
   updatedAt: string | null;
@@ -29,6 +31,8 @@ function mapTask(r: TaskRow) {
     content: r.content,
     status: r.status,
     assignedTo: r.staffId != null ? String(r.staffId) : null,
+    caseId: r.caseId,
+    dueAt: r.dueAt,
     createdAt: r.createdAt,
     createdBy: r.createdBy,
     updatedAt: r.updatedAt,
@@ -52,6 +56,7 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const accountId = searchParams.get('accountId');
     const businessId = searchParams.get('businessId');
+    const caseId = searchParams.get('caseId');
     const status = searchParams.get('status');
     const assignedTo = searchParams.get('assignedTo');
     const search = searchParams.get('search');
@@ -83,6 +88,13 @@ export async function GET(request: Request) {
         });
       }
       query = query.eq('staffId', staffRecord.id);
+    }
+
+    if (caseId) {
+      const caseIdInt = parseInt(caseId);
+      if (isNaN(caseIdInt))
+        return NextResponse.json({ error: 'Invalid case ID' }, { status: 400 });
+      query = query.eq('caseId', caseIdInt);
     }
 
     if (accountId) {
@@ -170,6 +182,8 @@ export async function POST(request: Request) {
         clientId: accountIdInt,
         businessId: businessIdInt,
         content: body.content,
+        caseId: body.caseId ? Number(body.caseId) : null,
+        dueAt: body.dueAt ? new Date(body.dueAt).toISOString() : null,
         status: body.status || 'todo',
         staffId,
         createdBy: session.user.id,
@@ -185,6 +199,7 @@ export async function POST(request: Request) {
       clientId: data.clientId,
       businessId: data.businessId,
       category: 'work',
+      caseId: data.caseId,
       title: `Task created: ${summarize(data.content, 60)}`,
       entity: 'task',
       entityId: data.id,

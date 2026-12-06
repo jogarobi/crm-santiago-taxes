@@ -19,6 +19,8 @@ type TaskRow = {
   content: string;
   status: string;
   staffId: number;
+  caseId: number | null;
+  dueAt: string | null;
   createdAt: string;
   createdBy: string;
   updatedAt: string | null;
@@ -33,6 +35,8 @@ function mapTask(r: TaskRow) {
     content: r.content,
     status: r.status,
     assignedTo: r.staffId != null ? String(r.staffId) : null,
+    caseId: r.caseId,
+    dueAt: r.dueAt,
     createdAt: r.createdAt,
     createdBy: r.createdBy,
     updatedAt: r.updatedAt,
@@ -162,6 +166,7 @@ export async function PUT(
         session,
         clientId: updated.clientId,
         businessId: updated.businessId,
+        caseId: updated.caseId,
         category: 'work',
         title,
         entity: 'task',
@@ -221,6 +226,7 @@ export async function DELETE(
       session,
       clientId: existing.clientId,
       businessId: existing.businessId,
+      caseId: existing.caseId,
       category: 'work',
       title: `Task deleted: ${summarize(existing.content, 60)}`,
       entity: 'task',

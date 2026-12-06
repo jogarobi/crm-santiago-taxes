@@ -49,6 +49,7 @@ export type Database = {
         Row: {
           body: string | null;
           businessId: number | null;
+          caseId: number | null;
           category: string;
           clientId: number | null;
           createdAt: string;
@@ -67,6 +68,7 @@ export type Database = {
         Insert: {
           body?: string | null;
           businessId?: number | null;
+          caseId?: number | null;
           category?: string;
           clientId?: number | null;
           createdAt: string;
@@ -84,6 +86,7 @@ export type Database = {
         Update: {
           body?: string | null;
           businessId?: number | null;
+          caseId?: number | null;
           category?: string;
           clientId?: number | null;
           createdAt?: string;
@@ -104,6 +107,13 @@ export type Database = {
             columns: ['businessId'];
             isOneToOne: false;
             referencedRelation: 'Businesses';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'Activities_caseId_fkey';
+            columns: ['caseId'];
+            isOneToOne: false;
+            referencedRelation: 'Cases';
             referencedColumns: ['id'];
           },
           {
@@ -272,6 +282,97 @@ export type Database = {
           updatedBy?: string | null;
         };
         Relationships: [];
+      };
+      Cases: {
+        Row: {
+          businessId: number | null;
+          clientId: number | null;
+          closedAt: string | null;
+          createdAt: string;
+          createdBy: string;
+          dueAt: string | null;
+          id: number;
+          nextStep: string | null;
+          openedAt: string;
+          serviceId: number;
+          staffId: number | null;
+          stageChangedAt: string;
+          stageId: number;
+          updatedAt: string | null;
+          updatedBy: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          businessId?: number | null;
+          clientId?: number | null;
+          closedAt?: string | null;
+          createdAt?: string;
+          createdBy: string;
+          dueAt?: string | null;
+          id?: number;
+          nextStep?: string | null;
+          openedAt?: string;
+          serviceId: number;
+          staffId?: number | null;
+          stageChangedAt?: string;
+          stageId: number;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Update: {
+          businessId?: number | null;
+          clientId?: number | null;
+          closedAt?: string | null;
+          createdAt?: string;
+          createdBy?: string;
+          dueAt?: string | null;
+          id?: number;
+          nextStep?: string | null;
+          openedAt?: string;
+          serviceId?: number;
+          staffId?: number | null;
+          stageChangedAt?: string;
+          stageId?: number;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'Cases_businessId_fkey';
+            columns: ['businessId'];
+            isOneToOne: false;
+            referencedRelation: 'Businesses';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'Cases_clientId_fkey';
+            columns: ['clientId'];
+            isOneToOne: false;
+            referencedRelation: 'Clients';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'Cases_serviceId_fkey';
+            columns: ['serviceId'];
+            isOneToOne: false;
+            referencedRelation: 'Services';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'Cases_staffId_fkey';
+            columns: ['staffId'];
+            isOneToOne: false;
+            referencedRelation: 'Staff';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'Cases_stageId_fkey';
+            columns: ['stageId'];
+            isOneToOne: false;
+            referencedRelation: 'ServiceStages';
+            referencedColumns: ['id'];
+          },
+        ];
       };
       ClientBusiness: {
         Row: {
@@ -703,6 +804,104 @@ export type Database = {
         };
         Relationships: [];
       };
+      ServiceStages: {
+        Row: {
+          createdAt: string;
+          createdBy: string;
+          id: number;
+          isTerminal: boolean;
+          name: string;
+          position: number;
+          serviceId: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          createdAt?: string;
+          createdBy: string;
+          id?: number;
+          isTerminal?: boolean;
+          name: string;
+          position: number;
+          serviceId: number;
+        };
+        Update: {
+          createdAt?: string;
+          createdBy?: string;
+          id?: number;
+          isTerminal?: boolean;
+          name?: string;
+          position?: number;
+          serviceId?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'ServiceStages_serviceId_fkey';
+            columns: ['serviceId'];
+            isOneToOne: false;
+            referencedRelation: 'Services';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      ServiceTaskTemplates: {
+        Row: {
+          assignStaffId: number | null;
+          createdAt: string;
+          createdBy: string;
+          id: number;
+          offsetDays: number;
+          position: number;
+          serviceId: number;
+          stageId: number | null;
+          title: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          assignStaffId?: number | null;
+          createdAt?: string;
+          createdBy: string;
+          id?: number;
+          offsetDays?: number;
+          position?: number;
+          serviceId: number;
+          stageId?: number | null;
+          title: string;
+        };
+        Update: {
+          assignStaffId?: number | null;
+          createdAt?: string;
+          createdBy?: string;
+          id?: number;
+          offsetDays?: number;
+          position?: number;
+          serviceId?: number;
+          stageId?: number | null;
+          title?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'ServiceTaskTemplates_assignStaffId_fkey';
+            columns: ['assignStaffId'];
+            isOneToOne: false;
+            referencedRelation: 'Staff';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'ServiceTaskTemplates_serviceId_fkey';
+            columns: ['serviceId'];
+            isOneToOne: false;
+            referencedRelation: 'Services';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'ServiceTaskTemplates_stageId_fkey';
+            columns: ['stageId'];
+            isOneToOne: false;
+            referencedRelation: 'ServiceStages';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       Staff: {
         Row: {
           createdAt: string;
@@ -752,10 +951,12 @@ export type Database = {
       Tasks: {
         Row: {
           businessId: number | null;
+          caseId: number | null;
           clientId: number | null;
           content: string;
           createdAt: string;
           createdBy: string;
+          dueAt: string | null;
           id: number;
           staffId: number;
           status: string;
@@ -765,10 +966,12 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           businessId?: number | null;
+          caseId?: number | null;
           clientId?: number | null;
           content: string;
           createdAt: string;
           createdBy: string;
+          dueAt?: string | null;
           id?: number;
           staffId: number;
           status: string;
@@ -777,10 +980,12 @@ export type Database = {
         };
         Update: {
           businessId?: number | null;
+          caseId?: number | null;
           clientId?: number | null;
           content?: string;
           createdAt?: string;
           createdBy?: string;
+          dueAt?: string | null;
           id?: number;
           staffId?: number;
           status?: string;
@@ -793,6 +998,13 @@ export type Database = {
             columns: ['businessId'];
             isOneToOne: false;
             referencedRelation: 'Businesses';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'Tasks_caseId_fkey';
+            columns: ['caseId'];
+            isOneToOne: false;
+            referencedRelation: 'Cases';
             referencedColumns: ['id'];
           },
           {

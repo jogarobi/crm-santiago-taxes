@@ -13,6 +13,7 @@ export interface HistoryEntry {
   id: number;
   accountId: number | null;
   businessId: number | null;
+  caseId: number | null;
   category: HistoryCategory;
   title: string;
   body: string | null;

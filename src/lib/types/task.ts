@@ -7,6 +7,8 @@ export type Task = {
   content: string;
   status: TaskStatus;
   assignedTo: string | null;
+  caseId?: number | null;
+  dueAt?: string | null;
   createdAt: string;
   createdBy: string;
   updatedAt: string | null;

@@ -79,7 +79,8 @@ relevant query keys in mutations.
 - A user's role (`owner` | `admin` | `staff`) lives in Supabase `app_metadata.role`, set with the
   service role when staff are created. Unknown or missing roles fall back to `staff`.
 - Permissions are the **in-code** `DEFAULT_PERMISSIONS` matrix in `src/lib/auth-utils.ts`
-  (resources: client, appointment, payment, report, staff, task, business, note, service).
+  (resources: client, appointment, payment, report, staff, task, business, note, service,
+  case).
   There is no permissions table, and `POST /api/permissions` returns 501.
 - Every API route must enforce authorization server-side. In route handlers, prefer:
   - `const auth = await apiRequirePermission({ task: ['read'] }); if (!auth.ok) return auth.response;`
@@ -118,6 +119,12 @@ Known permission issues:
   `title` or `body`. Notes are history rows with `category = 'note'`. The legacy `Notes`
   table is read-only and kept until the copy is signed off; do not write to it.
   `GET /api/history` serves the History tab with keyset pagination on `(occurredAt, id)`.
+- **Cases.** A case (`Cases`) is a service being delivered to a client or business. It sits in
+  one of the service's ordered `ServiceStages`. A final stage (`isTerminal`) closes it. Moving
+  stages goes through `PATCH /api/cases/[id]`, which logs history and creates that stage's
+  `ServiceTaskTemplates` tasks (`src/lib/server/cases.ts`). A service with no stages can't
+  have cases. Stages are managed per service under `/api/services/[id]/stages` and
+  `/templates`. Tasks and history rows link to a case through `caseId`.
 - **API contracts use legacy field names.** The Supabase schema was redesigned, but routes map
   rows back to the old shapes so the frontend and `src/lib/types` stay unchanged. Examples:
   - `Clients` ↔ "account" (`accountId`, `accountName`)
