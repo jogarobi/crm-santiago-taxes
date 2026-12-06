@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { apiRequirePermission } from '@/lib/auth-utils';
 import { square } from '@/app/api/clients';
 import {
   CatalogObject,
@@ -9,6 +10,8 @@ import {
 // POST /api/catalog/batch-retrieve - Retrieve multiple catalog objects
 export async function POST(request: Request) {
   try {
+    const auth = await apiRequirePermission({ service: ['read'] });
+    if (!auth.ok) return auth.response;
     const body = await request.json();
     const { objectIds } = body;
 

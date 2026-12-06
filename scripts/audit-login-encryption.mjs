@@ -44,10 +44,21 @@ function decrypts(value) {
 const sb = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false },
 });
-const { data, error } = await sb.from('Logins').select('id, password').order('id');
-if (error) {
-  console.error('Could not read Logins:', error.message);
-  process.exit(1);
+// Read every row in pages (a single select is capped by the API's row limit).
+const data = [];
+const PAGE = 500;
+for (let from = 0; ; from += PAGE) {
+  const { data: page, error } = await sb
+    .from('Logins')
+    .select('id, password')
+    .order('id')
+    .range(from, from + PAGE - 1);
+  if (error) {
+    console.error('Could not read Logins:', error.message);
+    process.exit(1);
+  }
+  data.push(...page);
+  if (page.length < PAGE) break;
 }
 
 const plaintext = [];
@@ -67,16 +78,22 @@ console.log(`Encrypted but not readable with this key: ${undecryptable.length}${
 
 if (FIX && plaintext.length) {
   for (const row of plaintext) {
-    const { error: upErr } = await sb
+    // Only overwrite the exact value we read, so an edit made in the app
+    // since then is never clobbered.
+    const { data: updated, error: upErr } = await sb
       .from('Logins')
       .update({ password: encrypt(row.password ?? '') })
-      .eq('id', row.id);
+      .eq('id', row.id)
+      .eq('password', row.password ?? '')
+      .select('id');
     if (upErr) {
       console.error(`Row ${row.id}: ${upErr.message}`);
       process.exitCode = 1;
+    } else if (!updated?.length) {
+      console.log(`Row ${row.id}: changed since it was read; skipped (run again).`);
     }
   }
-  console.log(`Encrypted ${plaintext.length} plaintext row(s).`);
+  console.log(`Processed ${plaintext.length} plaintext row(s).`);
 } else if (plaintext.length) {
   console.log('Run again with --fix to encrypt the plaintext rows.');
 }

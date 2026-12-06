@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
-import { requirePermission } from '@/lib/auth-utils';
+import {apiRequirePermission} from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
 export async function POST(request: Request) {
   try {
-    await requirePermission({ staff: ['update'] });
+    const auth = await apiRequirePermission({ staff: ['update'] });
+    if (!auth.ok) return auth.response;
 
     const body = await request.json();
 

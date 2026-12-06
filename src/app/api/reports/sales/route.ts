@@ -120,12 +120,15 @@ export async function GET(request: Request) {
     // Sales by item, from the orders behind the payments.
     let byItem: SalesReport['byItem'] = [];
     try {
-      const lines = await loadOrderLines(
-        payments.map((p) => p.orderId).filter((id): id is string => !!id),
+      // Each order once: an order paid in two payments (split tender, a
+      // deposit plus balance) must not count its items twice.
+      const orderIds = Array.from(
+        new Set(payments.map((p) => p.orderId).filter((id): id is string => !!id)),
       );
+      const lines = await loadOrderLines(orderIds);
       const items = new Map<string, { cents: number; quantity: number }>();
-      for (const p of payments) {
-        for (const li of (p.orderId && lines.get(p.orderId)) || []) {
+      for (const orderId of orderIds) {
+        for (const li of lines.get(orderId) ?? []) {
           const it = items.get(li.name) ?? { cents: 0, quantity: 0 };
           it.cents += li.cents;
           it.quantity += li.quantity;

@@ -41,6 +41,25 @@ export async function PATCH(request: Request, { params }: Params) {
       .maybeSingle();
     if (error) throw error;
     if (!data) return NextResponse.json({ error: 'Stage not found' }, { status: 404 });
+
+    // Keep cases consistent with the stage: marking it final closes the open
+    // cases in it; unmarking reopens the ones it had closed.
+    if (update.isTerminal !== undefined) {
+      const now = new Date().toISOString();
+      const { error: casesError } = update.isTerminal
+        ? await supabaseAdmin
+            .from('Cases')
+            .update({ closedAt: now, updatedAt: now, updatedBy: auth.session.user.id })
+            .eq('stageId', parsed.stageId)
+            .is('closedAt', null)
+        : await supabaseAdmin
+            .from('Cases')
+            .update({ closedAt: null, updatedAt: now, updatedBy: auth.session.user.id })
+            .eq('stageId', parsed.stageId)
+            .not('closedAt', 'is', null);
+      if (casesError) throw casesError;
+    }
+
     return NextResponse.json({ stage: data });
   } catch (error) {
     console.error('Error updating stage:', error instanceof Error ? error.message : error);

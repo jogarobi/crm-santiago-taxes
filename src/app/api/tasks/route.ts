@@ -22,6 +22,7 @@ function intParam(value: string | null): number | null | 'invalid' {
  *                                created by me). Without scope, owners see
  *                                every task and everyone else sees "mine".
  *   status=open|<status>         open = anything not done
+ *   sort=completed               most recently completed first
  *   accountId, businessId, caseId, assignedTo, search, dateFrom, dateTo,
  *   limit, offset
  */
@@ -100,8 +101,12 @@ export async function GET(request: Request) {
     if (dateFrom) query = query.gte('createdAt', dateFrom);
     if (dateTo) query = query.lte('createdAt', dateTo);
 
-    const { data, error, count } = await query
-      .order('dueAt', { ascending: true, nullsFirst: false })
+    // sort=completed: most recently completed first (for "Recently done").
+    const ordered =
+      searchParams.get('sort') === 'completed'
+        ? query.order('completedAt', { ascending: false, nullsFirst: false })
+        : query.order('dueAt', { ascending: true, nullsFirst: false });
+    const { data, error, count } = await ordered
       .order('createdAt', { ascending: false })
       .range(offset, offset + limit - 1);
     if (error) throw error;

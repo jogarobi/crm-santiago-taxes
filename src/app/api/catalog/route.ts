@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { apiRequirePermission } from '@/lib/auth-utils';
 import { square } from '@/app/api/clients';
 import { CatalogErrorResponse } from '@/lib/types/catalog';
 import type { CatalogObject } from 'square';
@@ -7,6 +8,8 @@ export type { CatalogObject };
 
 export async function GET() {
   try {
+    const auth = await apiRequirePermission({ service: ['read'] });
+    if (!auth.ok) return auth.response;
     const page = await square.catalog.list({
       types: 'ITEM',
     });

@@ -67,23 +67,26 @@ export async function GET(request: Request) {
     const { data: rows, error } = await query
       .order('dueAt', { ascending: true, nullsFirst: false })
       .order('openedAt', { ascending: false })
-      .limit(200);
+      .limit(cutoff ? 2000 : 200);
     if (error) throw error;
 
     let data = rows ?? [];
     if (cutoff && data.length) {
-      // Drop cases that had any history since the cutoff (work still happening).
-      const { data: recent, error: recentError } = await supabaseAdmin
-        .from('Activities')
-        .select('caseId')
-        .in(
-          'caseId',
-          data.map((c) => c.id),
-        )
-        .gte('occurredAt', cutoff);
-      if (recentError) throw recentError;
-      const active = new Set((recent ?? []).map((r) => r.caseId));
-      data = data.filter((c) => !active.has(c.id));
+      // Drop cases that had any history since the cutoff (work still
+      // happening). Chunked to keep the request URL short.
+      const ids = data.map((c) => c.id);
+      const active = new Set<number | null>();
+      for (let i = 0; i < ids.length; i += 300) {
+        const { data: recent, error: recentError } = await supabaseAdmin
+          .from('Activities')
+          .select('caseId')
+          .in('caseId', ids.slice(i, i + 300))
+          .gte('occurredAt', cutoff);
+        if (recentError) throw recentError;
+        for (const r of recent ?? []) active.add(r.caseId);
+      }
+      // Filter first, then cap, so quiet cases aren't cut off by busy ones.
+      data = data.filter((c) => !active.has(c.id)).slice(0, 200);
     }
 
     const counts = await openTaskCounts(data.map((r) => r.id));

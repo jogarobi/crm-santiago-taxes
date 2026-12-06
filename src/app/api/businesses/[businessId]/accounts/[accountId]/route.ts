@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requirePermission } from '@/lib/auth-utils';
+import {apiRequirePermission} from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
 export async function DELETE(
@@ -7,7 +7,8 @@ export async function DELETE(
   { params }: { params: Promise<{ businessId: string; accountId: string }> }
 ) {
   try {
-    await requirePermission({ business: ['update'] });
+    const auth = await apiRequirePermission({ business: ['update'] });
+    if (!auth.ok) return auth.response;
 
     const { businessId, accountId } = await params;
     const businessIdInt = parseInt(businessId);

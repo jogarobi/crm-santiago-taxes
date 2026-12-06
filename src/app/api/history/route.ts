@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { apiRequirePermission } from '@/lib/auth-utils';
+import { apiRequirePermission, getCurrentStaff } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import {
   HISTORY_CATEGORIES,
@@ -124,8 +124,38 @@ export async function GET(request: Request) {
       .limit(limit + 1);
     if (error) throw error;
 
-    const rows = (data ?? []).slice(0, limit);
+    const page = (data ?? []).slice(0, limit);
     const hasMore = (data ?? []).length > limit;
+
+    // Task entries follow task visibility: non-owners only see entries for
+    // tasks assigned to them or created by them (same rule as /api/tasks).
+    // Entries for deleted tasks are kept only for owners.
+    let rows = page;
+    if (auth.role !== 'owner') {
+      const taskIds = Array.from(
+        new Set(
+          page
+            .filter((r) => r.entity === 'task' && r.entityId !== null)
+            .map((r) => r.entityId as number),
+        ),
+      );
+      if (taskIds.length) {
+        const me = await getCurrentStaff(auth.session);
+        const visible = new Set<number>();
+        if (me) {
+          const { data: tasks, error: tasksError } = await supabaseAdmin
+            .from('Tasks')
+            .select('id')
+            .in('id', taskIds)
+            .or(`staffId.eq.${me.id},createdByStaffId.eq.${me.id}`);
+          if (tasksError) throw tasksError;
+          for (const t of tasks ?? []) visible.add(t.id);
+        }
+        rows = page.filter(
+          (r) => r.entity !== 'task' || (r.entityId !== null && visible.has(r.entityId)),
+        );
+      }
+    }
 
     // Activity types and services have no FK to embed; resolve them in bulk.
     const typeIds = Array.from(
@@ -188,7 +218,7 @@ export async function GET(request: Request) {
       };
     });
 
-    const last = rows[rows.length - 1];
+    const last = page[page.length - 1];
     return NextResponse.json<HistoryPage>({
       entries,
       nextCursor:

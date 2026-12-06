@@ -1,14 +1,11 @@
 import { NextResponse } from 'next/server';
-import {
-  requireAuth,
-  getRolePermissions,
-  type Role,
-} from '@/lib/auth-utils';
+import {apiRequirePermission, getRolePermissions, type Role} from '@/lib/auth-utils';
 
 // GET /api/permissions - Get all permissions for a role
 export async function GET(request: Request) {
   try {
-    await requireAuth();
+    const auth = await apiRequirePermission({});
+    if (!auth.ok) return auth.response;
 
     const { searchParams } = new URL(request.url);
     const role = searchParams.get('role') as Role | null;
@@ -44,7 +41,8 @@ export async function GET(request: Request) {
 // Role permissions are defined by the in-code matrix in auth-utils.
 export async function POST() {
   try {
-    await requireAuth();
+    const auth = await apiRequirePermission({});
+    if (!auth.ok) return auth.response;
 
     return NextResponse.json(
       {

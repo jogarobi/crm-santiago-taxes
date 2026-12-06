@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
-import { requirePermission } from '@/lib/auth-utils';
+import {apiRequirePermission} from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
 export async function GET() {
   try {
-    await requirePermission({ business: ['read'] });
+    const auth = await apiRequirePermission({ business: ['read'] });
+    if (!auth.ok) return auth.response;
 
     const { data, error } = await supabaseAdmin
       .from('Businesses')
