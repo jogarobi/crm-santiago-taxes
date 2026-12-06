@@ -158,6 +158,7 @@ export async function PATCH(request: Request, { params }: Params) {
       await logCaseHistory({
         session,
         caseRow: updated,
+        entity: 'case_stage',
         title: newStage.isTerminal
           ? `${service} completed (${newStage.name})`
           : existing.closedAt

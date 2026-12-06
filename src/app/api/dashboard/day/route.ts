@@ -1,0 +1,242 @@
+import { NextResponse } from 'next/server';
+import { apiRequirePermission, hasPermission } from '@/lib/auth-utils';
+import { supabaseAdmin } from '@/lib/supabase/admin';
+import { sumSquarePayments } from '@/lib/server/square-payments';
+import type { AgendaItem, DayStats, DayVisit } from '@/lib/types/dashboard';
+
+const MAX_RANGE_MS = 48 * 60 * 60 * 1000;
+
+type Person = { firstName: string; lastName: string } | null;
+const fullName = (p: Person) =>
+  p ? `${p.firstName} ${p.lastName}`.trim() : null;
+
+function countBy(values: (string | null)[]) {
+  const m = new Map<string, number>();
+  for (const v of values) if (v) m.set(v, (m.get(v) ?? 0) + 1);
+  return Array.from(m, ([name, count]) => ({ name, count })).sort(
+    (a, b) => b.count - a.count || a.name.localeCompare(b.name),
+  );
+}
+
+/**
+ * GET /api/dashboard/day?from=<ISO>&to=<ISO>
+ *
+ * One day on the home screen: tiles, agenda, and who was seen (one row per
+ * client, from history entries and appointments that day). The browser sends
+ * its local day's start and end.
+ */
+export async function GET(request: Request) {
+  try {
+    const auth = await apiRequirePermission({ client: ['read'] });
+    if (!auth.ok) return auth.response;
+
+    const { searchParams } = new URL(request.url);
+    const from = searchParams.get('from');
+    const to = searchParams.get('to');
+    if (!from || !to || isNaN(Date.parse(from)) || isNaN(Date.parse(to))) {
+      return NextResponse.json(
+        { error: 'from and to are required ISO dates' },
+        { status: 400 },
+      );
+    }
+    const fromIso = new Date(from).toISOString();
+    const toIso = new Date(to).toISOString();
+    const span = Date.parse(toIso) - Date.parse(fromIso);
+    if (span <= 0 || span > MAX_RANGE_MS) {
+      return NextResponse.json(
+        { error: 'Range must be one day' },
+        { status: 400 },
+      );
+    }
+
+    const [acts, appts, closed, staff] = await Promise.all([
+      supabaseAdmin
+        .from('Activities')
+        .select(
+          'clientId, occurredAt, caseId, entity, entityId, Staff(firstName, lastName), Clients(firstName, lastName, createdAt)',
+        )
+        .gte('occurredAt', fromIso)
+        .lte('occurredAt', toIso)
+        .neq('category', 'system')
+        .not('clientId', 'is', null)
+        .order('occurredAt', { ascending: true })
+        .limit(2000),
+      supabaseAdmin
+        .from('Appointments')
+        .select(
+          'id, squareId, startAt, clientId, accountName, service, staffId, status, Clients(createdAt)',
+        )
+        .gte('startAt', fromIso)
+        .lte('startAt', toIso)
+        .not('status', 'ilike', 'CANCELLED%')
+        .order('startAt', { ascending: true }),
+      supabaseAdmin
+        .from('Cases')
+        .select('id', { count: 'exact', head: true })
+        .gte('closedAt', fromIso)
+        .lte('closedAt', toIso),
+      supabaseAdmin.from('Staff').select('id, firstName, lastName'),
+    ]);
+    for (const r of [acts, appts, closed, staff]) if (r.error) throw r.error;
+
+    const staffName = new Map(
+      (staff.data ?? []).map((s) => [s.id, fullName(s)]),
+    );
+
+    // Case details (service, stage, closed) for cases touched today.
+    const caseIds = Array.from(
+      new Set(
+        (acts.data ?? [])
+          .map((a) => a.caseId)
+          .filter((id): id is number => id !== null),
+      ),
+    );
+    const cases = new Map<
+      number,
+      { service: string | null; stage: string | null; closedToday: boolean }
+    >();
+    if (caseIds.length) {
+      const { data, error } = await supabaseAdmin
+        .from('Cases')
+        .select('id, closedAt, Services(name), ServiceStages(name)')
+        .in('id', caseIds);
+      if (error) throw error;
+      for (const c of data ?? []) {
+        cases.set(c.id, {
+          service: (c.Services as { name: string | null } | null)?.name ?? null,
+          stage: (c.ServiceStages as { name: string } | null)?.name ?? null,
+          closedToday:
+            !!c.closedAt && c.closedAt >= fromIso && c.closedAt <= toIso,
+        });
+      }
+    }
+
+    // Service names for contact entries linked to a service.
+    const serviceIds = Array.from(
+      new Set(
+        (acts.data ?? [])
+          .filter((a) => a.entity === 'service' && a.entityId !== null)
+          .map((a) => a.entityId as number),
+      ),
+    );
+    const serviceName = new Map<number, string | null>();
+    if (serviceIds.length) {
+      const { data } = await supabaseAdmin
+        .from('Services')
+        .select('id, name')
+        .in('id', serviceIds);
+      for (const s of data ?? []) serviceName.set(s.id, s.name);
+    }
+
+    const isNew = (createdAt: string | undefined) =>
+      !!createdAt && createdAt >= fromIso && createdAt <= toIso;
+
+    const visits = new Map<number, DayVisit>();
+    for (const a of acts.data ?? []) {
+      const clientId = a.clientId as number;
+      const client = a.Clients as (Person & { createdAt: string }) | null;
+      const c = a.caseId !== null ? cases.get(a.caseId) : undefined;
+      const existing = visits.get(clientId);
+      const service =
+        c?.service ??
+        (a.entity === 'service' && a.entityId !== null
+          ? (serviceName.get(a.entityId) ?? null)
+          : null);
+      if (!existing) {
+        visits.set(clientId, {
+          accountId: clientId,
+          accountName: fullName(client) ?? `Client #${clientId}`,
+          time: a.occurredAt,
+          isNewClient: isNew(client?.createdAt),
+          service,
+          staffName: fullName(a.Staff as Person),
+          caseId: a.caseId,
+          statusKind: c ? (c.closedToday ? 'finished' : 'stage') : 'contact',
+          statusLabel: c && !c.closedToday ? c.stage : null,
+        });
+      } else {
+        // Later entries can fill in a case, service or staff member.
+        if (!existing.service && service) existing.service = service;
+        if (!existing.staffName)
+          existing.staffName = fullName(a.Staff as Person);
+        if (c && (existing.statusKind === 'contact' || c.closedToday)) {
+          existing.caseId = a.caseId;
+          existing.service = c.service ?? existing.service;
+          existing.statusKind = c.closedToday ? 'finished' : 'stage';
+          existing.statusLabel = c.closedToday ? null : c.stage;
+        }
+      }
+    }
+
+    const agenda: AgendaItem[] = [];
+    const seenSquare = new Set<string>();
+    for (const ap of appts.data ?? []) {
+      if (ap.squareId) {
+        if (seenSquare.has(ap.squareId)) continue;
+        seenSquare.add(ap.squareId);
+      }
+      agenda.push({
+        id: String(ap.id),
+        startAt: ap.startAt,
+        accountId: ap.clientId,
+        accountName: ap.accountName || 'Walk-in',
+        service: ap.service || null,
+        staffName: staffName.get(ap.staffId) ?? null,
+        status: ap.status,
+      });
+      if (ap.clientId !== null && !visits.has(ap.clientId)) {
+        visits.set(ap.clientId, {
+          accountId: ap.clientId,
+          accountName: ap.accountName || `Client #${ap.clientId}`,
+          time: ap.startAt,
+          isNewClient: isNew(
+            (ap.Clients as { createdAt: string } | null)?.createdAt,
+          ),
+          service: ap.service || null,
+          staffName: staffName.get(ap.staffId) ?? null,
+          caseId: null,
+          statusKind: 'appointment',
+          statusLabel: null,
+        });
+      }
+    }
+
+    const rows = Array.from(visits.values()).sort((a, b) =>
+      a.time.localeCompare(b.time),
+    );
+    const canSeePayments = await hasPermission({ payment: ['read'] });
+    const payments = canSeePayments
+      ? await sumSquarePayments(fromIso, toIso)
+      : null;
+
+    return NextResponse.json<DayStats>({
+      peopleServed: rows.filter(
+        (r) =>
+          r.statusKind !== 'appointment' || r.time <= new Date().toISOString(),
+      ).length,
+      newClients: rows.filter((r) => r.isNewClient).length,
+      servicesFinished: closed.count ?? 0,
+      collected: payments
+        ? {
+            cents: payments.collected,
+            currency: payments.currency,
+            payments: payments.payments,
+          }
+        : null,
+      canSeePayments,
+      agenda,
+      visits: rows,
+      byService: countBy(rows.map((r) => r.service)),
+      byStaff: countBy(rows.map((r) => r.staffName)),
+    });
+  } catch (error) {
+    console.error(
+      'Error fetching day stats:',
+      error instanceof Error ? error.message : 'unknown error',
+    );
+    return NextResponse.json(
+      { error: 'Failed to fetch day stats' },
+      { status: 500 },
+    );
+  }
+}

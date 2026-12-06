@@ -9,6 +9,7 @@ import {
 import { fmtDate } from '@/lib/dates';
 import { daysInStage, isOverdue, isStalled } from '@/lib/cases';
 import { cn } from '@/lib/utils';
+import { useStalledCaseDays } from '@/hooks/use-settings';
 import type { Case } from '@/lib/types/case';
 
 /** Compact case summary: service, stage, owner, next step, due date, flags. */
@@ -23,7 +24,8 @@ export function CaseCard({
   showParty?: boolean;
 }) {
   const overdue = isOverdue(c);
-  const stalled = isStalled(c);
+  const stalledDays = useStalledCaseDays();
+  const stalled = isStalled(c, stalledDays);
 
   return (
     <button

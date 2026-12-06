@@ -14,6 +14,8 @@ export interface CasesParams {
   staffId?: number;
   serviceId?: number;
   status?: CaseStatusFilter;
+  /** Open cases with no stage change and no history for the stalled setting. */
+  stalled?: boolean;
 }
 
 export const caseKeys = {

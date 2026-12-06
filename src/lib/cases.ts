@@ -1,18 +1,21 @@
 import { differenceInCalendarDays } from 'date-fns';
 import type { Case } from '@/lib/types/case';
 
-/** A case with no stage change for this many days counts as stalled. */
+/** Default for the stalledCaseDays setting (Settings → Stalled cases). */
 export const STALLED_AFTER_DAYS = 14;
 
 export function isOverdue(c: Case, now = new Date()): boolean {
   return !c.closedAt && !!c.dueAt && new Date(c.dueAt) < now;
 }
 
-export function isStalled(c: Case, now = new Date()): boolean {
+export function isStalled(
+  c: Case,
+  afterDays = STALLED_AFTER_DAYS,
+  now = new Date(),
+): boolean {
   return (
     !c.closedAt &&
-    differenceInCalendarDays(now, new Date(c.stageChangedAt)) >=
-      STALLED_AFTER_DAYS
+    differenceInCalendarDays(now, new Date(c.stageChangedAt)) >= afterDays
   );
 }
 
