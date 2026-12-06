@@ -3,13 +3,14 @@ export interface Money {
   currency: string;
 }
 
-/** Month-level cards at the top of the home screen. */
-export interface DashboardOverview {
-  clients: { total: number; newThisMonth: number };
-  appointmentsToday: { total: number; unconfirmed: number };
-  /** Open cases for tax-return services; waitingDocs = stage name mentions documents. */
+/** Month-to-date context for the day shown on the home screen. */
+export interface MonthContext {
+  clients: { total: number; newInMonth: number };
+  /** Distinct clients with a (non-system) history entry in the month. */
+  servedInMonth: number;
+  /** Live: open cases for tax-return services; waitingDocs = stage name mentions documents. */
   returns: { inProgress: number; waitingDocs: number };
-  /** Square payments this month: completed (net of refunds) and still pending. */
+  /** Square payments in the month so far: completed (net of refunds) and pending. */
   collectedMonth: { collected: Money; pending: Money } | null;
   canSeePayments: boolean;
 }

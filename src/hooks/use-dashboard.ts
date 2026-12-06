@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { endOfDay, startOfDay, startOfMonth } from 'date-fns';
-import type { DashboardOverview, DayStats } from '@/lib/types/dashboard';
+import { endOfDay, endOfMonth, min, startOfDay, startOfMonth } from 'date-fns';
+import type { DayStats, MonthContext } from '@/lib/types/dashboard';
 
 export const dashboardKeys = {
   all: ['dashboard'] as const,
@@ -28,18 +28,16 @@ export function useDayStats(day: Date) {
   });
 }
 
-/** Month-level cards for today. */
-export function useDashboardOverview() {
-  const now = new Date();
-  const dayFrom = startOfDay(now).toISOString();
-  const params = new URLSearchParams({
-    dayFrom,
-    dayTo: endOfDay(now).toISOString(),
-    monthFrom: startOfMonth(now).toISOString(),
-  });
+/** Month-to-date context for the month of `day` (up to now). */
+export function useMonthContext(day: Date) {
+  const monthFrom = startOfMonth(day).toISOString();
+  const monthTo = min([endOfMonth(day), new Date()]).toISOString();
   return useQuery({
-    queryKey: dashboardKeys.overview(dayFrom),
-    queryFn: () => get<DashboardOverview>(`/api/dashboard/overview?${params}`),
+    queryKey: dashboardKeys.overview(monthFrom),
+    queryFn: () =>
+      get<MonthContext>(
+        `/api/dashboard/overview?${new URLSearchParams({ monthFrom, monthTo })}`,
+      ),
     staleTime: 60_000,
   });
 }

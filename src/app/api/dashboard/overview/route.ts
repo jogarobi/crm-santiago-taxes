@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { apiRequirePermission, hasPermission } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { sumSquarePayments } from '@/lib/server/square-payments';
-import type { DashboardOverview } from '@/lib/types/dashboard';
+import type { MonthContext } from '@/lib/types/dashboard';
 
 /** Services whose cases count as "returns in progress". */
 const RETURN_SERVICE = /tax|itin/i;
@@ -14,8 +14,11 @@ function iso(value: string | null): string | null {
 }
 
 /**
- * GET /api/dashboard/overview?dayFrom=&dayTo=&monthFrom=
- * The browser sends its local today and start of month.
+ * GET /api/dashboard/overview?monthFrom=&monthTo=
+ *
+ * Month-to-date context for the home screen's day card. The browser sends
+ * the start of the selected day's month and the end of that month or now,
+ * whichever is earlier.
  */
 export async function GET(request: Request) {
   try {
@@ -23,12 +26,11 @@ export async function GET(request: Request) {
     if (!auth.ok) return auth.response;
 
     const { searchParams } = new URL(request.url);
-    const dayFrom = iso(searchParams.get('dayFrom'));
-    const dayTo = iso(searchParams.get('dayTo'));
     const monthFrom = iso(searchParams.get('monthFrom'));
-    if (!dayFrom || !dayTo || !monthFrom) {
+    const monthTo = iso(searchParams.get('monthTo'));
+    if (!monthFrom || !monthTo || monthTo <= monthFrom) {
       return NextResponse.json(
-        { error: 'dayFrom, dayTo and monthFrom are required ISO dates' },
+        { error: 'monthFrom and monthTo are required ISO dates' },
         { status: 400 },
       );
     }
@@ -41,20 +43,23 @@ export async function GET(request: Request) {
       .filter((s) => s.name && RETURN_SERVICE.test(s.name))
       .map((s) => s.id);
 
-    const [total, newThisMonth, appts, returns] = await Promise.all([
+    const [total, newInMonth, served, returns] = await Promise.all([
       supabaseAdmin
         .from('Clients')
         .select('id', { count: 'exact', head: true }),
       supabaseAdmin
         .from('Clients')
         .select('id', { count: 'exact', head: true })
-        .gte('createdAt', monthFrom),
+        .gte('createdAt', monthFrom)
+        .lte('createdAt', monthTo),
       supabaseAdmin
-        .from('Appointments')
-        .select('status')
-        .gte('startAt', dayFrom)
-        .lte('startAt', dayTo)
-        .not('status', 'ilike', 'CANCELLED%'),
+        .from('Activities')
+        .select('clientId')
+        .gte('occurredAt', monthFrom)
+        .lte('occurredAt', monthTo)
+        .neq('category', 'system')
+        .not('clientId', 'is', null)
+        .limit(10000),
       returnServiceIds.length
         ? supabaseAdmin
             .from('Cases')
@@ -63,7 +68,7 @@ export async function GET(request: Request) {
             .is('closedAt', null)
         : Promise.resolve({ data: [], error: null }),
     ]);
-    for (const r of [total, newThisMonth, appts, returns])
+    for (const r of [total, newInMonth, served, returns])
       if (r.error) throw r.error;
 
     const openReturns = (returns.data ?? []) as {
@@ -71,19 +76,12 @@ export async function GET(request: Request) {
     }[];
     const canSeePayments = await hasPermission({ payment: ['read'] });
     const payments = canSeePayments
-      ? await sumSquarePayments(monthFrom, new Date().toISOString())
+      ? await sumSquarePayments(monthFrom, monthTo)
       : null;
 
-    return NextResponse.json<DashboardOverview>({
-      clients: {
-        total: total.count ?? 0,
-        newThisMonth: newThisMonth.count ?? 0,
-      },
-      appointmentsToday: {
-        total: appts.data?.length ?? 0,
-        unconfirmed: (appts.data ?? []).filter((a) => a.status === 'PENDING')
-          .length,
-      },
+    return NextResponse.json<MonthContext>({
+      clients: { total: total.count ?? 0, newInMonth: newInMonth.count ?? 0 },
+      servedInMonth: new Set((served.data ?? []).map((r) => r.clientId)).size,
       returns: {
         inProgress: openReturns.length,
         waitingDocs: openReturns.filter((c) =>
@@ -103,11 +101,11 @@ export async function GET(request: Request) {
     });
   } catch (error) {
     console.error(
-      'Error fetching dashboard overview:',
+      'Error fetching month context:',
       error instanceof Error ? error.message : 'unknown error',
     );
     return NextResponse.json(
-      { error: 'Failed to fetch overview' },
+      { error: 'Failed to fetch month context' },
       { status: 500 },
     );
   }
