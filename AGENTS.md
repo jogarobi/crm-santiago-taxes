@@ -125,6 +125,14 @@ Known permission issues:
   `ServiceTaskTemplates` tasks (`src/lib/server/cases.ts`). A service with no stages can't
   have cases. Stages are managed per service under `/api/services/[id]/stages` and
   `/templates`. Tasks and history rows link to a case through `caseId`.
+- **Tasks.** `title` (required, max 200) and `details` replace the free-text `content`. The
+  API keeps `content` in sync (`contentFrom` in `src/lib/server/tasks.ts`), and the
+  `tasks_fill_title` trigger fills `title` from `content` for any writer that only sends
+  `content`. Visibility: owners see all tasks; everyone else sees tasks assigned to them
+  (`staffId`) or created by them (`createdByStaffId`). `GET /api/tasks?scope=mine|assigned|created`
+  narrows to your own. Completing a recurring task (`recurrenceFreq`/`recurrenceInterval`)
+  creates the next one. Tasks has two FKs to Staff, so embed the assignee as
+  `Staff!tasks_staffid_fkey(...)`.
 - **API contracts use legacy field names.** The Supabase schema was redesigned, but routes map
   rows back to the old shapes so the frontend and `src/lib/types` stay unchanged. Examples:
   - `Clients` ↔ "account" (`accountId`, `accountName`)

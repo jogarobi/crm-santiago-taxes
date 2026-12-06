@@ -2,9 +2,21 @@ import { NextResponse } from 'next/server';
 import { apiRequirePermission, getCurrentStaff } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { logHistory, summarize } from '@/lib/history';
+import {
+  TASK_SELECT,
+  contentFrom,
+  mapTask,
+  nextDueDate,
+  parseRecurrence,
+  splitContent,
+} from '@/lib/server/tasks';
 import type { Database } from '@/db/db.types';
+import type { RecurrenceFreq } from '@/lib/types/task';
 
+type TaskRow = Database['public']['Tables']['Tasks']['Row'];
 type TaskUpdate = Database['public']['Tables']['Tasks']['Update'];
+type Params = { params: Promise<{ id: string }> };
+type SessionLike = { user: { id: string; email: string } };
 
 const STATUS_LABELS: Record<string, string> = {
   todo: 'To do',
@@ -12,214 +24,285 @@ const STATUS_LABELS: Record<string, string> = {
   done: 'Done',
 };
 
-type TaskRow = {
-  id: number;
-  clientId: number | null;
-  businessId: number | null;
-  content: string;
-  status: string;
-  staffId: number;
-  caseId: number | null;
-  dueAt: string | null;
-  createdAt: string;
-  createdBy: string;
-  updatedAt: string | null;
-  updatedBy: string | null;
-};
-
-function mapTask(r: TaskRow) {
-  return {
-    id: r.id,
-    accountId: r.clientId,
-    businessId: r.businessId,
-    content: r.content,
-    status: r.status,
-    assignedTo: r.staffId != null ? String(r.staffId) : null,
-    caseId: r.caseId,
-    dueAt: r.dueAt,
-    createdAt: r.createdAt,
-    createdBy: r.createdBy,
-    updatedAt: r.updatedAt,
-    updatedBy: r.updatedBy,
-  };
+async function parseId(params: Params['params']): Promise<number | null> {
+  const { id } = await params;
+  const n = Number(id);
+  return Number.isInteger(n) && n > 0 ? n : null;
 }
 
-export async function GET(
-  _request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+/** Owners see every task; others only tasks assigned to them or created by them. */
+async function canAccess(
+  task: Pick<TaskRow, 'staffId' | 'createdByStaffId'>,
+  role: string,
+  session: SessionLike,
+): Promise<boolean> {
+  if (role === 'owner') return true;
+  const me = await getCurrentStaff(session);
+  return !!me && (task.staffId === me.id || task.createdByStaffId === me.id);
+}
+
+const forbidden = () =>
+  NextResponse.json(
+    {
+      error:
+        'Access denied. This task is not assigned to you or created by you.',
+    },
+    { status: 403 },
+  );
+
+export async function GET(_request: Request, { params }: Params) {
   try {
     const auth = await apiRequirePermission({ task: ['read'] });
     if (!auth.ok) return auth.response;
-    const { session, role } = auth;
 
-    const { id } = await params;
-    const taskId = parseInt(id);
-
-    if (isNaN(taskId)) {
+    const taskId = await parseId(params);
+    if (!taskId)
       return NextResponse.json({ error: 'Invalid task ID' }, { status: 400 });
-    }
 
     const { data: task, error } = await supabaseAdmin
       .from('Tasks')
-      .select('*')
+      .select(TASK_SELECT)
       .eq('id', taskId)
       .maybeSingle();
-
     if (error) throw error;
-    if (!task) {
+    if (!task)
       return NextResponse.json({ error: 'Task not found' }, { status: 404 });
-    }
+    if (!(await canAccess(task, auth.role, auth.session))) return forbidden();
 
-    if (role !== 'owner') {
-      const staff = await getCurrentStaff(session);
-      if (!staff || task.staffId !== staff.id) {
-        return NextResponse.json(
-          { error: 'Access denied. This task is not assigned to you.' },
-          { status: 403 }
-        );
-      }
-    }
-
-    return NextResponse.json({ success: true, task: mapTask(task as TaskRow) });
+    return NextResponse.json({ success: true, task: mapTask(task) });
   } catch (error) {
-    console.error('Error fetching task:', error);
-    return NextResponse.json({ error: 'Failed to fetch task' }, { status: 500 });
+    console.error(
+      'Error fetching task:',
+      error instanceof Error ? error.message : error,
+    );
+    return NextResponse.json(
+      { error: 'Failed to fetch task' },
+      { status: 500 },
+    );
   }
 }
 
-export async function PUT(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+/**
+ * PUT /api/tasks/[id] — any of: title, details, content (legacy), status,
+ * assignedTo, accountId, businessId, dueAt, waitingOn, recurrence.
+ *
+ * Marking a recurring task done creates the next one, due one interval after
+ * this one's due date (or after today when it had none).
+ */
+export async function PUT(request: Request, { params }: Params) {
   try {
     const auth = await apiRequirePermission({ task: ['update'] });
     if (!auth.ok) return auth.response;
     const { session, role } = auth;
 
-    const { id } = await params;
-    const taskId = parseInt(id);
-    const body = await request.json();
-
-    if (isNaN(taskId)) {
+    const taskId = await parseId(params);
+    if (!taskId)
       return NextResponse.json({ error: 'Invalid task ID' }, { status: 400 });
-    }
+    const body = await request.json();
 
     const { data: existing, error: fetchError } = await supabaseAdmin
       .from('Tasks')
       .select('*')
       .eq('id', taskId)
       .maybeSingle();
-
     if (fetchError) throw fetchError;
-    if (!existing) {
+    if (!existing)
       return NextResponse.json({ error: 'Task not found' }, { status: 404 });
-    }
+    if (!(await canAccess(existing, role, session))) return forbidden();
 
-    if (role !== 'owner') {
-      const staff = await getCurrentStaff(session);
-      if (!staff || existing.staffId !== staff.id) {
+    const now = new Date().toISOString();
+    const update: TaskUpdate = { updatedBy: session.user.id, updatedAt: now };
+
+    let title = existing.title;
+    let details = existing.details;
+    if (body.content !== undefined && body.title === undefined) {
+      ({ title, details } = splitContent(String(body.content)));
+    }
+    if (body.title !== undefined) {
+      title = String(body.title).trim();
+      if (!title)
         return NextResponse.json(
-          { error: 'Access denied. This task is not assigned to you.' },
-          { status: 403 }
+          { error: 'Title cannot be empty' },
+          { status: 400 },
+        );
+      if (title.length > 200) {
+        return NextResponse.json(
+          { error: 'Title is too long (200 max)' },
+          { status: 400 },
         );
       }
     }
+    if (body.details !== undefined) {
+      details =
+        typeof body.details === 'string' && body.details.trim()
+          ? body.details.trim()
+          : null;
+    }
+    if (title !== existing.title || details !== existing.details) {
+      update.title = title;
+      update.details = details;
+      update.content = contentFrom(title, details);
+    }
 
-    const updateData: TaskUpdate = {
-      updatedBy: session.user.id,
-      updatedAt: new Date().toISOString(),
-    };
-    if (body.content !== undefined) updateData.content = body.content;
-    if (body.status !== undefined) updateData.status = body.status;
-    if (body.assignedTo !== undefined)
-      updateData.staffId = parseInt(body.assignedTo);
+    if (body.status !== undefined && body.status !== existing.status) {
+      update.status = body.status;
+      update.completedAt = body.status === 'done' ? now : null;
+    }
+    if (body.assignedTo !== undefined) {
+      const staffId = Number(body.assignedTo);
+      if (!Number.isInteger(staffId) || staffId <= 0) {
+        return NextResponse.json(
+          { error: 'Invalid assignedTo' },
+          { status: 400 },
+        );
+      }
+      update.staffId = staffId;
+    }
     if (body.accountId !== undefined)
-      updateData.clientId = body.accountId == null ? null : Number(body.accountId);
+      update.clientId = body.accountId == null ? null : Number(body.accountId);
     if (body.businessId !== undefined)
-      updateData.businessId =
+      update.businessId =
         body.businessId == null ? null : Number(body.businessId);
+    if (body.dueAt !== undefined) {
+      if (body.dueAt !== null && isNaN(Date.parse(body.dueAt))) {
+        return NextResponse.json({ error: 'Invalid dueAt' }, { status: 400 });
+      }
+      update.dueAt = body.dueAt ? new Date(body.dueAt).toISOString() : null;
+    }
+    if (body.waitingOn !== undefined) {
+      update.waitingOn =
+        typeof body.waitingOn === 'string' && body.waitingOn.trim()
+          ? body.waitingOn.trim()
+          : null;
+    }
+    const recurrence = parseRecurrence(body.recurrence);
+    if (recurrence === 'invalid') {
+      return NextResponse.json(
+        { error: 'Invalid recurrence' },
+        { status: 400 },
+      );
+    }
+    if (recurrence !== undefined) {
+      update.recurrenceFreq = recurrence?.freq ?? null;
+      update.recurrenceInterval = recurrence?.interval ?? 1;
+    }
 
     const { data: updated, error } = await supabaseAdmin
       .from('Tasks')
-      .update(updateData)
+      .update(update)
       .eq('id', taskId)
-      .select()
+      .select(TASK_SELECT)
       .single();
-
     if (error) throw error;
 
-    const name = summarize(updated.content, 60);
-    let title: string | null = null;
+    const name = summarize(updated.title, 60);
+    let historyTitle: string | null = null;
     if (existing.status !== updated.status) {
-      title =
+      historyTitle =
         updated.status === 'done'
           ? `Task completed: ${name}`
           : `Task moved to ${STATUS_LABELS[updated.status] ?? updated.status}: ${name}`;
     } else if (existing.staffId !== updated.staffId) {
-      title = `Task reassigned: ${name}`;
-    } else if (existing.content !== updated.content) {
-      title = `Task edited: ${name}`;
+      historyTitle = `Task reassigned: ${name}`;
+    } else if (
+      existing.title !== updated.title ||
+      existing.details !== updated.details
+    ) {
+      historyTitle = `Task edited: ${name}`;
+    } else if (existing.waitingOn !== updated.waitingOn) {
+      historyTitle = updated.waitingOn
+        ? `Task waiting on ${updated.waitingOn}: ${name}`
+        : `Task no longer waiting: ${name}`;
     }
-    if (title) {
+    if (historyTitle) {
       await logHistory({
         session,
         clientId: updated.clientId,
         businessId: updated.businessId,
         caseId: updated.caseId,
         category: 'work',
-        title,
+        title: historyTitle,
         entity: 'task',
         entityId: updated.id,
       });
     }
 
-    return NextResponse.json({ success: true, task: mapTask(updated as TaskRow) });
+    // Recurring: completing it creates the next occurrence.
+    let next = null;
+    if (
+      existing.status !== 'done' &&
+      updated.status === 'done' &&
+      updated.recurrenceFreq
+    ) {
+      const due = nextDueDate(
+        updated.dueAt ? new Date(updated.dueAt) : new Date(),
+        {
+          freq: updated.recurrenceFreq as RecurrenceFreq,
+          interval: updated.recurrenceInterval,
+        },
+      );
+      const { data: created, error: nextError } = await supabaseAdmin
+        .from('Tasks')
+        .insert({
+          clientId: updated.clientId,
+          businessId: updated.businessId,
+          caseId: updated.caseId,
+          title: updated.title,
+          details: updated.details,
+          content: updated.content,
+          status: 'todo',
+          staffId: updated.staffId,
+          dueAt: due.toISOString(),
+          recurrenceFreq: updated.recurrenceFreq,
+          recurrenceInterval: updated.recurrenceInterval,
+          parentTaskId: updated.parentTaskId ?? updated.id,
+          createdBy: session.user.id,
+          createdByStaffId: updated.createdByStaffId,
+          createdAt: now,
+        })
+        .select(TASK_SELECT)
+        .single();
+      if (nextError) throw nextError;
+      next = mapTask(created);
+    }
+
+    return NextResponse.json({ success: true, task: mapTask(updated), next });
   } catch (error) {
-    console.error('Error updating task:', error);
-    return NextResponse.json({ error: 'Failed to update task' }, { status: 500 });
+    console.error(
+      'Error updating task:',
+      error instanceof Error ? error.message : error,
+    );
+    return NextResponse.json(
+      { error: 'Failed to update task' },
+      { status: 500 },
+    );
   }
 }
 
-export async function DELETE(
-  _request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function DELETE(_request: Request, { params }: Params) {
   try {
     const auth = await apiRequirePermission({ task: ['delete'] });
     if (!auth.ok) return auth.response;
     const { session, role } = auth;
 
-    const { id } = await params;
-    const taskId = parseInt(id);
-
-    if (isNaN(taskId)) {
+    const taskId = await parseId(params);
+    if (!taskId)
       return NextResponse.json({ error: 'Invalid task ID' }, { status: 400 });
-    }
 
     const { data: existing, error: fetchError } = await supabaseAdmin
       .from('Tasks')
       .select('*')
       .eq('id', taskId)
       .maybeSingle();
-
     if (fetchError) throw fetchError;
-    if (!existing) {
+    if (!existing)
       return NextResponse.json({ error: 'Task not found' }, { status: 404 });
-    }
+    if (!(await canAccess(existing, role, session))) return forbidden();
 
-    if (role !== 'owner') {
-      const staff = await getCurrentStaff(session);
-      if (!staff || existing.staffId !== staff.id) {
-        return NextResponse.json(
-          { error: 'Access denied. This task is not assigned to you.' },
-          { status: 403 }
-        );
-      }
-    }
-
-    const { error } = await supabaseAdmin.from('Tasks').delete().eq('id', taskId);
-
+    const { error } = await supabaseAdmin
+      .from('Tasks')
+      .delete()
+      .eq('id', taskId);
     if (error) throw error;
 
     await logHistory({
@@ -228,17 +311,23 @@ export async function DELETE(
       businessId: existing.businessId,
       caseId: existing.caseId,
       category: 'work',
-      title: `Task deleted: ${summarize(existing.content, 60)}`,
+      title: `Task deleted: ${summarize(existing.title, 60)}`,
       entity: 'task',
       entityId: existing.id,
     });
 
-    return NextResponse.json(
-      { success: true, message: 'Task deleted successfully' },
-      { status: 200 }
-    );
+    return NextResponse.json({
+      success: true,
+      message: 'Task deleted successfully',
+    });
   } catch (error) {
-    console.error('Error deleting task:', error);
-    return NextResponse.json({ error: 'Failed to delete task' }, { status: 500 });
+    console.error(
+      'Error deleting task:',
+      error instanceof Error ? error.message : error,
+    );
+    return NextResponse.json(
+      { error: 'Failed to delete task' },
+      { status: 500 },
+    );
   }
 }

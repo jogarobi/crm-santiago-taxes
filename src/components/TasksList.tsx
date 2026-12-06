@@ -1,702 +1,256 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useTasks, useUpdateTask, useDeleteTask } from '@/hooks/use-tasks';
-import { useStaff } from '@/hooks/use-staff';
-import { useAccounts } from '@/hooks/use-accounts';
-import { useAllBusinesses } from '@/hooks/use-businesses';
-import { useSessionUser } from '@/lib/use-session-user';
-import { fmtDate } from '@/lib/dates';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useMemo, useState } from 'react';
+import { format, isThisYear } from 'date-fns';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
+  BriefcaseIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
   Loader2,
-  Trash2,
-  Pencil,
-  ClockIcon,
-  UserIcon,
+  RepeatIcon,
   SearchIcon,
-  UserCircleIcon,
-  BuildingIcon,
-  Building2Icon,
 } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import Link from 'next/link';
-import type { Task, TaskStatus } from '@/lib/types/task';
-
-type LinkType = 'none' | 'client' | 'business';
+import { Checkbox } from '@/components/ui/checkbox';
+import { TaskSheet } from '@/components/tasks/TaskSheet';
+import { useTasks, useUpdateTask } from '@/hooks/use-tasks';
+import { groupTasks, taskGroup } from '@/lib/tasks';
+import { cn } from '@/lib/utils';
+import type { Task, TaskScope } from '@/lib/types/task';
 
 interface TasksListProps {
   accountId?: number;
   businessId?: number;
   caseId?: number;
-  dateFrom?: string;
-  dateTo?: string;
+  scope?: TaskScope;
+  /** Owners: show one staff member's tasks. */
+  assignedTo?: string;
+  /** Show the client / business / case chip on each row. */
+  showParty?: boolean;
 }
 
-interface EditTaskData {
+function initials(name: string | null | undefined): string {
+  if (!name) return '?';
+  const parts = name.split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase();
+}
+
+function dueLabel(iso: string): string {
+  const d = new Date(iso);
+  return format(d, isThisYear(d) ? 'MMM d' : 'MMM d, yyyy');
+}
+
+function TaskRow({
+  task,
+  showParty,
+  onOpen,
+}: {
   task: Task;
-  content: string;
-  status: TaskStatus;
-  assignedTo: string;
-  linkType: LinkType;
-  selectedAccountId: number | null;
-  selectedAccountName: string | null;
-  selectedBusinessId: number | null;
-  selectedBusinessName: string | null;
+  showParty: boolean;
+  onOpen: () => void;
+}) {
+  const update = useUpdateTask();
+  const done = task.status === 'done';
+  const overdue = !done && taskGroup(task) === 'overdue';
+  const party = task.businessName ?? task.accountName;
+
+  return (
+    <li className='group flex items-center gap-3 border-b px-2 py-2.5 last:border-b-0 hover:bg-neutral-50'>
+      <Checkbox
+        checked={done}
+        disabled={update.isPending}
+        aria-label={done ? 'Mark as not done' : 'Mark as done'}
+        onCheckedChange={(v) =>
+          update.mutate({
+            taskId: task.id,
+            data: { status: v ? 'done' : 'todo' },
+          })
+        }
+      />
+      <button
+        type='button'
+        onClick={onOpen}
+        className='flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left'
+      >
+        <span
+          className={cn(
+            'min-w-0 flex-1 truncate text-[15px]',
+            done && 'text-neutral-400 line-through',
+          )}
+        >
+          {task.title}
+          {task.recurrence && (
+            <RepeatIcon size={12} className='ml-1.5 inline text-neutral-400' />
+          )}
+        </span>
+        {task.waitingOn && !done && (
+          <span className='hidden max-w-48 truncate rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800 md:inline'>
+            Waiting: {task.waitingOn}
+          </span>
+        )}
+        {showParty && task.caseServiceName && (
+          <span className='hidden items-center gap-1 rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-700 lg:flex'>
+            <BriefcaseIcon size={11} /> {task.caseServiceName}
+          </span>
+        )}
+        {showParty && party && (
+          <span className='hidden max-w-40 truncate rounded-full border px-2 py-0.5 text-xs text-purple md:inline'>
+            {party}
+          </span>
+        )}
+        <span
+          title={task.assigneeName ?? undefined}
+          className='flex size-6 shrink-0 items-center justify-center rounded-full bg-purple/10 text-[10px] font-semibold text-purple'
+        >
+          {initials(task.assigneeName)}
+        </span>
+        <span
+          className={cn(
+            'w-20 shrink-0 text-right text-xs',
+            overdue ? 'font-medium text-red-700' : 'text-neutral-500',
+          )}
+        >
+          {task.dueAt ? dueLabel(task.dueAt) : '—'}
+        </span>
+      </button>
+    </li>
+  );
 }
 
-function getStatusColor(status: TaskStatus): string {
-  switch (status) {
-    case 'todo':
-      return 'bg-neutral-100 text-neutral-700 border-neutral-200';
-    case 'in_progress':
-      return 'bg-blue-100 text-blue-700 border-blue-200';
-    case 'done':
-      return 'bg-green-100 text-green-700 border-green-200';
-    case 'delayed':
-      return 'bg-yellow-100 text-yellow-700 border-yellow-200';
-    case 'abandoned':
-      return 'bg-red-100 text-red-700 border-red-200';
-    default:
-      return 'bg-neutral-100 text-neutral-700 border-neutral-200';
-  }
-}
+/**
+ * Compact task list grouped into Overdue, Today, This week, Later, No due
+ * date and Waiting on others, with a collapsible Done section. Clicking a
+ * task opens it in a side sheet.
+ */
+export function TasksList({
+  accountId,
+  businessId,
+  caseId,
+  scope,
+  assignedTo,
+  showParty = !accountId && !businessId && !caseId,
+}: TasksListProps) {
+  const [search, setSearch] = useState('');
+  const [showDone, setShowDone] = useState(false);
+  const [openTaskId, setOpenTaskId] = useState<number | null>(null);
 
-function getStatusLabel(status: TaskStatus): string {
-  switch (status) {
-    case 'todo':
-      return 'To Do';
-    case 'in_progress':
-      return 'In Progress';
-    case 'done':
-      return 'Done';
-    case 'delayed':
-      return 'Delayed';
-    case 'abandoned':
-      return 'Abandoned';
-    default:
-      return status;
-  }
-}
-
-export function TasksList({ accountId, businessId, caseId, dateFrom, dateTo }: TasksListProps) {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [limit, setLimit] = useState(10);
-  const [editDialogOpen, setEditDialogOpen] = useState(false);
-  const [editTaskData, setEditTaskData] = useState<EditTaskData | null>(null);
-  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
-  const [taskToDelete, setTaskToDelete] = useState<Task | null>(null);
-  const [linkSearchInput, setLinkSearchInput] = useState('');
-  const [debouncedLinkSearch, setDebouncedLinkSearch] = useState('');
-
-  const session = useSessionUser();
-
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedLinkSearch(linkSearchInput), 400);
-    return () => clearTimeout(timer);
-  }, [linkSearchInput]);
-
-  const { data: tasksResponse, isLoading } = useTasks({
+  const base = {
     accountId,
     businessId,
     caseId,
-    search: searchQuery || undefined,
-    dateFrom,
-    dateTo,
-    limit,
-    offset: 0,
+    scope,
+    assignedTo,
+    search: search || undefined,
+  };
+  const { data: open, isLoading } = useTasks({
+    ...base,
+    status: 'open',
+    limit: 500,
+  });
+  const { data: done, isLoading: doneLoading } = useTasks({
+    ...base,
+    status: 'done',
+    limit: 25,
   });
 
-  const { data: staffResponse, isLoading: isLoadingStaff } = useStaff({
-    pageSize: 100,
-  });
-
-  const { data: accountsData, isLoading: isLoadingAccounts } = useAccounts(
-    editTaskData?.linkType === 'client' && !editTaskData.selectedAccountId && debouncedLinkSearch
-      ? { search: debouncedLinkSearch, pageSize: 10 }
-      : undefined,
+  const groups = useMemo(() => groupTasks(open?.tasks ?? []), [open]);
+  const doneTasks = useMemo(
+    () =>
+      (done?.tasks ?? [])
+        .slice()
+        .sort((a, b) =>
+          (b.completedAt ?? '').localeCompare(a.completedAt ?? ''),
+        ),
+    [done],
   );
-  const { data: businessesData, isLoading: isLoadingBusinesses } = useAllBusinesses(
-    editTaskData?.linkType === 'business' && !editTaskData.selectedBusinessId && debouncedLinkSearch
-      ? { search: debouncedLinkSearch, pageSize: 10 }
-      : undefined,
-  );
-
-  const updateTask = useUpdateTask();
-  const deleteTask = useDeleteTask();
-
-  const tasks = tasksResponse?.tasks || [];
-  const staffMembers = staffResponse?.data || [];
-  const searchedAccounts = accountsData?.data || [];
-  const searchedBusinesses = businessesData?.data || [];
-  const hasMore = tasksResponse?.hasMore || false;
-
-  const handleSearchChange = (value: string) => {
-    setSearchQuery(value);
-    setLimit(10); // Reset limit when search changes
-  };
-
-  const handleShowMore = () => {
-    setLimit((prev) => prev + 10);
-  };
-
-  const handleEditTask = (task: Task) => {
-    const linkType: LinkType = task.businessId ? 'business' : task.accountId ? 'client' : 'none';
-    setEditTaskData({
-      task,
-      content: task.content,
-      status: task.status,
-      assignedTo: task.assignedTo || 'unassigned',
-      linkType,
-      selectedAccountId: task.accountId ?? null,
-      selectedAccountName: task.accountName ?? null,
-      selectedBusinessId: task.businessId ?? null,
-      selectedBusinessName: task.businessName ?? null,
-    });
-    setLinkSearchInput('');
-    setDebouncedLinkSearch('');
-    setEditDialogOpen(true);
-  };
-
-  const handleUpdateTask = () => {
-    if (!editTaskData || !session?.user?.id) return;
-
-    const assignedToValue =
-      editTaskData.assignedTo && editTaskData.assignedTo !== 'unassigned'
-        ? editTaskData.assignedTo
-        : undefined;
-
-    const accountId =
-      editTaskData.linkType === 'client' ? (editTaskData.selectedAccountId ?? null) : null;
-    const businessId =
-      editTaskData.linkType === 'business' ? (editTaskData.selectedBusinessId ?? null) : null;
-
-    updateTask.mutate(
-      {
-        taskId: editTaskData.task.id,
-        data: {
-          content: editTaskData.content,
-          status: editTaskData.status,
-          assignedTo: assignedToValue,
-          accountId,
-          businessId,
-        },
-      },
-      {
-        onSuccess: () => {
-          setEditDialogOpen(false);
-          setEditTaskData(null);
-        },
-      },
-    );
-  };
-
-  const handleDeleteTask = () => {
-    if (!taskToDelete) return;
-
-    deleteTask.mutate(taskToDelete.id, {
-      onSuccess: () => {
-        setDeleteConfirmOpen(false);
-        setTaskToDelete(null);
-      },
-    });
-  };
-
-  const handleDeleteClick = (task: Task) => {
-    setTaskToDelete(task);
-    setDeleteConfirmOpen(true);
-  };
 
   return (
-    <>
-      <div className='flex items-center gap-4 mb-6'>
-        <div className='relative flex-1'>
-          <SearchIcon
-            className='absolute left-3 top-1/2 -translate-y-1/2 text-gray-400'
-            size={18}
-          />
-          <input
-            type='text'
-            onChange={(e) => handleSearchChange(e.target.value)}
-            placeholder='Search tasks...'
-            className='pl-10 pr-3 py-3 rounded-lg border text-sm w-full'
-          />
-        </div>
+    <div className='flex flex-col gap-4'>
+      <div className='relative'>
+        <SearchIcon
+          size={16}
+          className='absolute top-1/2 left-3 -translate-y-1/2 text-neutral-400'
+        />
+        <input
+          type='text'
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder='Search tasks...'
+          className='w-full rounded-lg border py-2 pr-3 pl-9 text-sm'
+        />
       </div>
 
       {isLoading ? (
-        <div className='flex items-center justify-center py-12'>
-          <Loader2 className='w-5 h-5 animate-spin text-purple' />
-          <span className='ml-2 text-neutral-600 text-sm'>
-            Loading tasks...
-          </span>
+        <div className='flex items-center gap-2 py-8 text-sm text-neutral-500'>
+          <Loader2 className='size-4 animate-spin text-purple' /> Loading
+          tasks...
         </div>
-      ) : tasks.length === 0 ? (
-        <div className='text-center py-12 text-neutral-500'>
-          {searchQuery ? (
-            <>
-              <p>No tasks found matching &quot;{searchQuery}&quot;</p>
-            </>
-          ) : (
-            <>
-              <p>No tasks found</p>
-              <p className='text-sm mt-2'>
-                Click &quot;New Task&quot; to create one
-              </p>
-            </>
-          )}
-        </div>
+      ) : groups.length === 0 ? (
+        <p className='py-8 text-center text-sm text-neutral-500'>
+          {search ? `No open tasks match "${search}".` : 'No open tasks.'}
+        </p>
       ) : (
-        <>
-          <div className='grid grid-cols-3 gap-3'>
-            {tasks.map((task) => {
-              const assignedStaff = task.assignedTo
-                ? staffMembers.find((s) => s.id.toString() === task.assignedTo)
-                : null;
-
-              return (
-                <Card
-                  key={task.id}
-                  className='hover:shadow-md transition-shadow py-5'
-                >
-                  <CardHeader className='px-4 pb-2'>
-                    <div className='flex items-start justify-between gap-2'>
-                      <div className='flex-1'>
-                        <div className='flex items-center gap-2 mb-2'>
-                          <Badge
-                            variant='outline'
-                            className={`text-xs font-medium ${getStatusColor(
-                              task.status,
-                            )}`}
-                          >
-                            {getStatusLabel(task.status)}
-                          </Badge>
-                        </div>
-                        <CardTitle className='text-[16px] mt-4 font-medium text-neutral-900'>
-                          {task.content}
-                        </CardTitle>
-                      </div>
-                      <div className='flex items-center gap-1'>
-                        <Button
-                          variant='ghost'
-                          size='sm'
-                          className='h-6 w-6 p-0 text-neutral-400 hover:text-blue-600'
-                          onClick={() => handleEditTask(task)}
-                        >
-                          <Pencil className='h-3.5 w-3.5' />
-                        </Button>
-                        <Button
-                          variant='ghost'
-                          size='sm'
-                          className='h-6 w-6 p-0 text-neutral-400 hover:text-red-600'
-                          onClick={() => handleDeleteClick(task)}
-                        >
-                          <Trash2 className='h-3.5 w-3.5' />
-                        </Button>
-                      </div>
-                    </div>
-                  </CardHeader>
-                  <CardContent className='px-4 pt-0 space-y-2'>
-                    {task.businessName && (
-                      <div className='flex items-center gap-1'>
-                        <BuildingIcon
-                          className='w-4 h-4 text-neutral-500'
-                          strokeWidth={2}
-                        />
-                        {task.businessAccountId && task.businessId ? (
-                          <Link
-                            href={`/clients/${task.businessAccountId}/businesses/${task.businessId}`}
-                            className='text-sm text-neutral-600 font-medium hover:text-purple hover:underline'
-                          >
-                            {task.businessName}
-                          </Link>
-                        ) : (
-                          <p className='text-sm text-neutral-600 font-medium'>
-                            {task.businessName}
-                          </p>
-                        )}
-                      </div>
-                    )}
-                    {!task.businessName && task.accountName && (
-                      <div className='flex items-center gap-1'>
-                        <UserCircleIcon
-                          className='w-4 h-4 text-neutral-500'
-                          strokeWidth={2}
-                        />
-                        {task.accountId ? (
-                          <Link
-                            href={`/clients/${task.accountId}`}
-                            className='text-sm text-neutral-600 font-medium hover:text-purple hover:underline'
-                          >
-                            {task.accountName}
-                          </Link>
-                        ) : (
-                          <p className='text-sm text-neutral-600 font-medium'>
-                            {task.accountName}
-                          </p>
-                        )}
-                      </div>
-                    )}
-                    {assignedStaff && (
-                      <div className='flex items-center gap-1'>
-                        <UserIcon
-                          className='w-4.5 h-4.5 stroke-purple'
-                          strokeWidth={2.4}
-                        />
-                        <p className='text-sm text-purple font-medium'>
-                          Assigned to:{' '}
-                          <span>
-                            {assignedStaff.firstName} {assignedStaff.lastName}
-                          </span>
-                        </p>
-                      </div>
-                    )}
-                    <div className='flex items-center gap-1'>
-                      <ClockIcon
-                        className='w-4 text-neutral-500'
-                        strokeWidth={2}
-                      />
-                      <p className='text-sm text-neutral-500'>
-                        Created on {fmtDate(task.createdAt)}
-                      </p>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
-
-          {hasMore && (
-            <div className='flex justify-center mt-6'>
-              <Button
-                variant='outline'
-                onClick={handleShowMore}
-                className='cursor-pointer'
-              >
-                Show More
-              </Button>
-            </div>
-          )}
-        </>
+        groups.map((g) => (
+          <section key={g.key}>
+            <h4
+              className={cn(
+                'mb-1 px-2 text-xs font-semibold tracking-wide uppercase',
+                g.key === 'overdue' ? 'text-red-700' : 'text-neutral-500',
+              )}
+            >
+              {g.label} <span className='font-normal'>({g.tasks.length})</span>
+            </h4>
+            <ul className='rounded-lg border bg-white'>
+              {g.tasks.map((t) => (
+                <TaskRow
+                  key={t.id}
+                  task={t}
+                  showParty={showParty}
+                  onOpen={() => setOpenTaskId(t.id)}
+                />
+              ))}
+            </ul>
+          </section>
+        ))
       )}
 
-      {/* Edit Task Dialog */}
-      <Dialog open={editDialogOpen} onOpenChange={(open) => {
-        setEditDialogOpen(open);
-        if (!open) { setEditTaskData(null); setLinkSearchInput(''); }
-      }}>
-        <DialogContent className='max-w-xl'>
-          <DialogHeader>
-            <DialogTitle>Edit Task</DialogTitle>
-          </DialogHeader>
-          {editTaskData && (
-            <div className='space-y-5 py-4'>
-              <div className='space-y-3'>
-                <Label htmlFor='edit-content'>Task Description</Label>
-                <Textarea
-                  id='edit-content'
-                  placeholder='Enter task description...'
-                  value={editTaskData.content}
-                  onChange={(e) =>
-                    setEditTaskData({ ...editTaskData, content: e.target.value })
-                  }
-                  rows={3}
-                />
-              </div>
-              <div className='space-y-3'>
-                <Label htmlFor='edit-status'>Status</Label>
-                <Select
-                  value={editTaskData.status}
-                  onValueChange={(value: TaskStatus) =>
-                    setEditTaskData({ ...editTaskData, status: value })
-                  }
-                >
-                  <SelectTrigger id='edit-status' className='w-full'>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value='todo'>To Do</SelectItem>
-                    <SelectItem value='in_progress'>In Progress</SelectItem>
-                    <SelectItem value='done'>Done</SelectItem>
-                    <SelectItem value='delayed'>Delayed</SelectItem>
-                    <SelectItem value='abandoned'>Abandoned</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className='space-y-3'>
-                <Label>Link to (Optional)</Label>
-                <Select
-                  value={editTaskData.linkType}
-                  onValueChange={(value: LinkType) => {
-                    setEditTaskData({
-                      ...editTaskData,
-                      linkType: value,
-                      selectedAccountId: null,
-                      selectedAccountName: null,
-                      selectedBusinessId: null,
-                      selectedBusinessName: null,
-                    });
-                    setLinkSearchInput('');
-                  }}
-                >
-                  <SelectTrigger className='w-full'>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value='none'>None (General Task)</SelectItem>
-                    <SelectItem value='client'>Client Account</SelectItem>
-                    <SelectItem value='business'>Business</SelectItem>
-                  </SelectContent>
-                </Select>
-
-                {editTaskData.linkType === 'client' && editTaskData.selectedAccountId && (
-                  <div className='flex items-center justify-between p-3 bg-neutral-50 border rounded-lg'>
-                    <div className='flex items-center gap-2'>
-                      <UserCircleIcon className='w-5 h-5 text-neutral-500' />
-                      <span className='text-sm font-medium text-neutral-900'>
-                        {editTaskData.selectedAccountName}
-                      </span>
-                    </div>
-                    <Button
-                      type='button'
-                      variant='ghost'
-                      size='sm'
-                      className='h-7 text-neutral-500'
-                      onClick={() => {
-                        setEditTaskData({ ...editTaskData, selectedAccountId: null, selectedAccountName: null });
-                        setLinkSearchInput('');
-                      }}
-                    >
-                      Change
-                    </Button>
-                  </div>
-                )}
-
-                {editTaskData.linkType === 'client' && !editTaskData.selectedAccountId && (
-                  <div className='space-y-2'>
-                    <div className='relative'>
-                      <SearchIcon className='absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400' />
-                      <Input
-                        placeholder='Search client by name...'
-                        value={linkSearchInput}
-                        onChange={(e) => setLinkSearchInput(e.target.value)}
-                        className='pl-9'
-                      />
-                    </div>
-                    <div className='flex flex-col gap-1 max-h-40 overflow-y-auto border rounded-lg'>
-                      {isLoadingAccounts ? (
-                        <div className='flex items-center justify-center py-6'>
-                          <Loader2 className='w-4 h-4 animate-spin text-neutral-400' />
-                        </div>
-                      ) : searchedAccounts.length === 0 ? (
-                        <p className='text-center py-6 text-sm text-neutral-400'>
-                          {linkSearchInput ? 'No clients found' : 'Start typing to search'}
-                        </p>
-                      ) : (
-                        searchedAccounts.map((account) => (
-                          <div
-                            key={account.id}
-                            className='flex items-center gap-3 px-3 py-2 hover:bg-neutral-50 cursor-pointer'
-                            onClick={() => {
-                              setEditTaskData({
-                                ...editTaskData,
-                                selectedAccountId: account.id,
-                                selectedAccountName: `${account.firstName} ${account.lastName}`,
-                              });
-                              setLinkSearchInput('');
-                            }}
-                          >
-                            <div className='w-7 h-7 rounded-full bg-purple/10 flex items-center justify-center text-purple text-xs font-semibold'>
-                              {account.firstName[0]}{account.lastName[0]}
-                            </div>
-                            <span className='text-sm font-medium text-neutral-900'>
-                              {account.firstName} {account.lastName}
-                            </span>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {editTaskData.linkType === 'business' && editTaskData.selectedBusinessId && (
-                  <div className='flex items-center justify-between p-3 bg-neutral-50 border rounded-lg'>
-                    <div className='flex items-center gap-2'>
-                      <Building2Icon className='w-5 h-5 text-neutral-500' />
-                      <span className='text-sm font-medium text-neutral-900'>
-                        {editTaskData.selectedBusinessName}
-                      </span>
-                    </div>
-                    <Button
-                      type='button'
-                      variant='ghost'
-                      size='sm'
-                      className='h-7 text-neutral-500'
-                      onClick={() => {
-                        setEditTaskData({ ...editTaskData, selectedBusinessId: null, selectedBusinessName: null });
-                        setLinkSearchInput('');
-                      }}
-                    >
-                      Change
-                    </Button>
-                  </div>
-                )}
-
-                {editTaskData.linkType === 'business' && !editTaskData.selectedBusinessId && (
-                  <div className='space-y-2'>
-                    <div className='relative'>
-                      <SearchIcon className='absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400' />
-                      <Input
-                        placeholder='Search business by name...'
-                        value={linkSearchInput}
-                        onChange={(e) => setLinkSearchInput(e.target.value)}
-                        className='pl-9'
-                      />
-                    </div>
-                    <div className='flex flex-col gap-1 max-h-40 overflow-y-auto border rounded-lg'>
-                      {isLoadingBusinesses ? (
-                        <div className='flex items-center justify-center py-6'>
-                          <Loader2 className='w-4 h-4 animate-spin text-neutral-400' />
-                        </div>
-                      ) : searchedBusinesses.length === 0 ? (
-                        <p className='text-center py-6 text-sm text-neutral-400'>
-                          {linkSearchInput ? 'No businesses found' : 'Start typing to search'}
-                        </p>
-                      ) : (
-                        searchedBusinesses.map((biz) => (
-                          <div
-                            key={biz.id}
-                            className='flex items-center gap-3 px-3 py-2 hover:bg-neutral-50 cursor-pointer'
-                            onClick={() => {
-                              setEditTaskData({
-                                ...editTaskData,
-                                selectedBusinessId: biz.id,
-                                selectedBusinessName: biz.registeredName,
-                              });
-                              setLinkSearchInput('');
-                            }}
-                          >
-                            <div className='w-7 h-7 rounded-full bg-blue-100 flex items-center justify-center text-blue-700'>
-                              <Building2Icon size={14} />
-                            </div>
-                            <span className='text-sm font-medium text-neutral-900'>
-                              {biz.registeredName}
-                            </span>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-              <div className='space-y-3'>
-                <Label htmlFor='edit-assignedTo'>Assign To (Optional)</Label>
-                <Select
-                  value={editTaskData.assignedTo}
-                  onValueChange={(value) =>
-                    setEditTaskData({ ...editTaskData, assignedTo: value })
-                  }
-                >
-                  <SelectTrigger id='edit-assignedTo' className='w-full'>
-                    <SelectValue placeholder='Select a staff member...' />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value='unassigned'>Unassigned</SelectItem>
-                    {isLoadingStaff ? (
-                      <div className='flex items-center justify-center py-4'>
-                        <Loader2 className='h-4 w-4 animate-spin text-neutral-400' />
-                      </div>
-                    ) : staffMembers.length === 0 ? (
-                      <div className='text-center py-4 text-sm text-neutral-500'>
-                        No staff members found
-                      </div>
-                    ) : (
-                      staffMembers.map((staff) => (
-                        <SelectItem key={staff.id} value={staff.id.toString()}>
-                          {staff.firstName} {staff.lastName}
-                        </SelectItem>
-                      ))
-                    )}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
+      <section>
+        <button
+          type='button'
+          onClick={() => setShowDone((v) => !v)}
+          className='flex cursor-pointer items-center gap-1 px-2 text-xs font-semibold tracking-wide text-neutral-500 uppercase'
+        >
+          {showDone ? (
+            <ChevronDownIcon size={14} />
+          ) : (
+            <ChevronRightIcon size={14} />
           )}
-          <DialogFooter>
-            <Button
-              variant='outline'
-              onClick={() => {
-                setEditDialogOpen(false);
-                setEditTaskData(null);
-              }}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={handleUpdateTask}
-              disabled={!editTaskData?.content.trim() || updateTask.isPending}
-            >
-              {updateTask.isPending && (
-                <Loader2 className='h-4 w-4 animate-spin' />
-              )}
-              Update Task
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          Recently done {done ? `(${done.total})` : ''}
+        </button>
+        {showDone &&
+          (doneLoading ? (
+            <Loader2 className='m-2 size-4 animate-spin text-purple' />
+          ) : doneTasks.length === 0 ? (
+            <p className='px-2 py-3 text-sm text-neutral-500'>
+              Nothing done yet.
+            </p>
+          ) : (
+            <ul className='mt-1 rounded-lg border bg-white'>
+              {doneTasks.map((t) => (
+                <TaskRow
+                  key={t.id}
+                  task={t}
+                  showParty={showParty}
+                  onOpen={() => setOpenTaskId(t.id)}
+                />
+              ))}
+            </ul>
+          ))}
+      </section>
 
-      {/* Delete Confirmation Dialog */}
-      <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete Task</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to delete this task? This action cannot be
-              undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant='outline'
-              onClick={() => {
-                setDeleteConfirmOpen(false);
-                setTaskToDelete(null);
-              }}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant='destructive'
-              onClick={handleDeleteTask}
-              disabled={deleteTask.isPending}
-            >
-              {deleteTask.isPending && (
-                <Loader2 className='h-4 w-4 animate-spin' />
-              )}
-              Delete
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+      <TaskSheet
+        taskId={openTaskId}
+        onOpenChange={(o) => !o && setOpenTaskId(null)}
+      />
+    </div>
   );
 }

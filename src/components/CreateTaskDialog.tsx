@@ -21,12 +21,15 @@ import { useAllBusinesses } from '@/hooks/use-businesses';
 import { useSessionUser } from '@/lib/use-session-user';
 import type { Account } from '@/lib/types/account';
 import type { Business } from '@/lib/types/business';
+import type { RecurrenceFreq } from '@/lib/types/task';
 
 interface CreateTaskDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   accountId?: number;
   businessId?: number;
+  /** Links the task to a case (its client or business should be passed too). */
+  caseId?: number;
 }
 
 type LinkType = 'none' | 'client' | 'business';
@@ -36,6 +39,7 @@ export function CreateTaskDialog({
   onOpenChange,
   accountId: propAccountId,
   businessId: propBusinessId,
+  caseId,
 }: CreateTaskDialogProps) {
   const createTask = useCreateTask();
   const session = useSessionUser();
@@ -44,6 +48,9 @@ export function CreateTaskDialog({
   });
 
   const [content, setContent] = useState('');
+  const [details, setDetails] = useState('');
+  const [dueDate, setDueDate] = useState('');
+  const [repeat, setRepeat] = useState<'none' | RecurrenceFreq>('none');
   const [assignedTo, setAssignedTo] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -120,7 +127,7 @@ export function CreateTaskDialog({
     setError(null);
 
     if (!content.trim()) {
-      setError('Please enter task description');
+      setError('Please enter a title');
       return;
     }
 
@@ -154,7 +161,11 @@ export function CreateTaskDialog({
 
     try {
       await createTask.mutateAsync({
-        content: content.trim(),
+        title: content.trim(),
+        details: details.trim() || null,
+        dueAt: dueDate ? new Date(`${dueDate}T12:00:00`).toISOString() : null,
+        recurrence: repeat === 'none' ? null : { freq: repeat, interval: 1 },
+        caseId,
         status: 'todo',
         assignedTo: assignedTo.trim() || undefined,
         accountId: finalAccountId,
@@ -163,6 +174,9 @@ export function CreateTaskDialog({
 
       onOpenChange(false);
       setContent('');
+      setDetails('');
+      setDueDate('');
+      setRepeat('none');
       setAssignedTo('');
       setLinkType('none');
       setSelectedAccount(null);
@@ -462,20 +476,63 @@ export function CreateTaskDialog({
               )}
 
               <div className='flex flex-col gap-3'>
-                <Label htmlFor='content'>Task Description</Label>
-                <Textarea
+                <Label htmlFor='content'>Title</Label>
+                <Input
                   id='content'
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
                   required
-                  placeholder='Enter task description...'
-                  className='min-h-32'
+                  maxLength={200}
+                  placeholder='e.g. Request W-2s from client'
                   autoFocus={isContextMode}
                 />
               </div>
 
               <div className='flex flex-col gap-3'>
-                <Label htmlFor='assignedTo'>Assign To (Optional)</Label>
+                <Label htmlFor='details'>Details (optional)</Label>
+                <Textarea
+                  id='details'
+                  value={details}
+                  onChange={(e) => setDetails(e.target.value)}
+                  placeholder='Anything the assignee should know...'
+                  className='min-h-20'
+                />
+              </div>
+
+              <div className='grid grid-cols-2 gap-3'>
+                <div className='flex flex-col gap-3'>
+                  <Label htmlFor='dueDate'>Due date (optional)</Label>
+                  <Input
+                    id='dueDate'
+                    type='date'
+                    value={dueDate}
+                    onChange={(e) => setDueDate(e.target.value)}
+                  />
+                </div>
+                <div className='flex flex-col gap-3'>
+                  <Label htmlFor='repeat'>Repeat</Label>
+                  <Select
+                    value={repeat}
+                    onValueChange={(v) =>
+                      setRepeat(v as 'none' | RecurrenceFreq)
+                    }
+                  >
+                    <SelectTrigger id='repeat' className='w-full'>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value='none'>Does not repeat</SelectItem>
+                      <SelectItem value='daily'>Every day</SelectItem>
+                      <SelectItem value='weekly'>Every week</SelectItem>
+                      <SelectItem value='monthly'>Every month</SelectItem>
+                      <SelectItem value='yearly'>Every year</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className='flex flex-col gap-3'>
+                <Label htmlFor='assignedTo'>Assign to (default: you)</Label>
                 <Select value={assignedTo} onValueChange={setAssignedTo}>
                   <SelectTrigger id='assignedTo' className='w-full'>
                     <SelectValue placeholder='Select a staff member...' />

@@ -956,44 +956,68 @@ export type Database = {
           businessId: number | null;
           caseId: number | null;
           clientId: number | null;
+          completedAt: string | null;
           content: string;
           createdAt: string;
           createdBy: string;
+          createdByStaffId: number | null;
+          details: string | null;
           dueAt: string | null;
           id: number;
+          parentTaskId: number | null;
+          recurrenceFreq: string | null;
+          recurrenceInterval: number;
           staffId: number;
           status: string;
+          title: string;
           updatedAt: string | null;
           updatedBy: string | null;
+          waitingOn: string | null;
         };
         ComputedFields: never;
         Insert: {
           businessId?: number | null;
           caseId?: number | null;
           clientId?: number | null;
+          completedAt?: string | null;
           content: string;
           createdAt: string;
           createdBy: string;
+          createdByStaffId?: number | null;
+          details?: string | null;
           dueAt?: string | null;
           id?: number;
+          parentTaskId?: number | null;
+          recurrenceFreq?: string | null;
+          recurrenceInterval?: number;
           staffId: number;
           status: string;
+          title: string;
           updatedAt?: string | null;
           updatedBy?: string | null;
+          waitingOn?: string | null;
         };
         Update: {
           businessId?: number | null;
           caseId?: number | null;
           clientId?: number | null;
+          completedAt?: string | null;
           content?: string;
           createdAt?: string;
           createdBy?: string;
+          createdByStaffId?: number | null;
+          details?: string | null;
           dueAt?: string | null;
           id?: number;
+          parentTaskId?: number | null;
+          recurrenceFreq?: string | null;
+          recurrenceInterval?: number;
           staffId?: number;
           status?: string;
+          title?: string;
           updatedAt?: string | null;
           updatedBy?: string | null;
+          waitingOn?: string | null;
         };
         Relationships: [
           {
@@ -1015,6 +1039,20 @@ export type Database = {
             columns: ['clientId'];
             isOneToOne: false;
             referencedRelation: 'Clients';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'Tasks_createdByStaffId_fkey';
+            columns: ['createdByStaffId'];
+            isOneToOne: false;
+            referencedRelation: 'Staff';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'Tasks_parentTaskId_fkey';
+            columns: ['parentTaskId'];
+            isOneToOne: false;
+            referencedRelation: 'Tasks';
             referencedColumns: ['id'];
           },
           {

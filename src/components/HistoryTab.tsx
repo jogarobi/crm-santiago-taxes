@@ -99,11 +99,15 @@ function HistoryItem({
           'flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
           entry.staffName
             ? 'bg-purple/10 text-purple'
-            : 'bg-neutral-100 text-neutral-500'
+            : 'bg-neutral-100 text-neutral-500',
         )}
         title={entry.staffName ?? 'System'}
       >
-        {entry.staffName ? initials(entry.staffName) : <SettingsIcon size={14} />}
+        {entry.staffName ? (
+          initials(entry.staffName)
+        ) : (
+          <SettingsIcon size={14} />
+        )}
       </div>
 
       <div className='min-w-0 flex-1 border-b pb-4'>
@@ -131,7 +135,7 @@ function HistoryItem({
             <p
               className={cn(
                 'whitespace-pre-wrap text-[15px] text-neutral-800',
-                !expanded && 'line-clamp-2'
+                !expanded && 'line-clamp-2',
               )}
             >
               {entry.body || entry.title}
@@ -166,6 +170,8 @@ export function HistoryTab({
   accountId,
   businessId,
   caseId,
+  taskId,
+  hideFilters,
   onLogContact,
   onAddNote,
   onNoteClick,
@@ -173,13 +179,22 @@ export function HistoryTab({
   accountId?: number;
   businessId?: number;
   caseId?: number;
+  taskId?: number;
+  /** Hide the category chips (for short, single-record timelines). */
+  hideFilters?: boolean;
   onLogContact?: () => void;
   onAddNote?: () => void;
   onNoteClick?: (note: Note) => void;
 }) {
   const [category, setCategory] = useState<HistoryCategory | undefined>();
-  const { data, isLoading, isError, fetchNextPage, hasNextPage, isFetchingNextPage } =
-    useHistory({ accountId, businessId, caseId, category });
+  const {
+    data,
+    isLoading,
+    isError,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useHistory({ accountId, businessId, caseId, taskId, category });
 
   const groups = useMemo(() => {
     const entries = data?.pages.flatMap((p) => p.entries) ?? [];
@@ -197,26 +212,32 @@ export function HistoryTab({
   return (
     <div className='rounded-xl border bg-white p-6'>
       <div className='mb-6 flex flex-wrap items-center gap-3'>
-        <div className='flex flex-wrap gap-2'>
-          {FILTERS.map((f) => (
-            <button
-              key={f.label}
-              type='button'
-              onClick={() => setCategory(f.value)}
-              className={cn(
-                'cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors',
-                category === f.value
-                  ? 'border-purple bg-purple text-white'
-                  : 'bg-white text-neutral-700 hover:bg-neutral-50'
-              )}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
+        {!hideFilters && (
+          <div className='flex flex-wrap gap-2'>
+            {FILTERS.map((f) => (
+              <button
+                key={f.label}
+                type='button'
+                onClick={() => setCategory(f.value)}
+                className={cn(
+                  'cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors',
+                  category === f.value
+                    ? 'border-purple bg-purple text-white'
+                    : 'bg-white text-neutral-700 hover:bg-neutral-50',
+                )}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        )}
         <div className='ml-auto flex gap-2'>
           {onLogContact && (
-            <Button variant='outline' className='cursor-pointer' onClick={onLogContact}>
+            <Button
+              variant='outline'
+              className='cursor-pointer'
+              onClick={onLogContact}
+            >
               <span>Log contact</span>
               <PlusIcon />
             </Button>
@@ -250,7 +271,11 @@ export function HistoryTab({
               </h4>
               <ul className='flex flex-col gap-4'>
                 {g.entries.map((entry) => (
-                  <HistoryItem key={entry.id} entry={entry} onNoteClick={onNoteClick} />
+                  <HistoryItem
+                    key={entry.id}
+                    entry={entry}
+                    onNoteClick={onNoteClick}
+                  />
                 ))}
               </ul>
             </section>

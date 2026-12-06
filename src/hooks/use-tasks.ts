@@ -1,5 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Task, CreateTaskInput, UpdateTaskInput, TaskStatus } from '@/lib/types/task';
+import type {
+  Task,
+  CreateTaskInput,
+  UpdateTaskInput,
+  TaskStatus,
+  TaskScope,
+} from '@/lib/types/task';
 
 // Query Keys
 export const taskKeys = {
@@ -16,7 +22,9 @@ export interface FetchTasksParams {
   accountId?: number;
   businessId?: number;
   caseId?: number;
-  status?: TaskStatus;
+  /** 'open' = anything not done. */
+  status?: TaskStatus | 'open';
+  scope?: TaskScope;
   assignedTo?: string;
   search?: string;
   dateFrom?: string;
@@ -36,6 +44,8 @@ export interface TasksResponse {
 export interface TaskResponse {
   success: boolean;
   task: Task;
+  /** Set when completing a recurring task created its next occurrence. */
+  next?: Task | null;
 }
 
 // API Functions
@@ -52,6 +62,9 @@ async function fetchTasks(
   }
   if (params?.caseId !== undefined) {
     urlParams.append('caseId', params.caseId.toString());
+  }
+  if (params?.scope) {
+    urlParams.append('scope', params.scope);
   }
   if (params?.status) {
     urlParams.append('status', params.status);
@@ -85,7 +98,8 @@ async function fetchTasks(
 async function fetchTask(taskId: number): Promise<TaskResponse> {
   const response = await fetch(`/api/tasks/${taskId}`);
   if (!response.ok) {
-    throw new Error('Failed to fetch task');
+    const body = await response.json().catch(() => ({}));
+    throw new Error(body.error || 'Failed to fetch task');
   }
   return response.json();
 }
@@ -99,7 +113,8 @@ async function createTask(data: CreateTaskInput): Promise<TaskResponse> {
     body: JSON.stringify(data),
   });
   if (!response.ok) {
-    throw new Error('Failed to create task');
+    const body = await response.json().catch(() => ({}));
+    throw new Error(body.error || 'Failed to create task');
   }
   return response.json();
 }
@@ -116,7 +131,8 @@ async function updateTask(
     body: JSON.stringify(data),
   });
   if (!response.ok) {
-    throw new Error('Failed to update task');
+    const body = await response.json().catch(() => ({}));
+    throw new Error(body.error || 'Failed to update task');
   }
   return response.json();
 }
@@ -126,7 +142,8 @@ async function deleteTask(taskId: number): Promise<{ success: boolean; message: 
     method: 'DELETE',
   });
   if (!response.ok) {
-    throw new Error('Failed to delete task');
+    const body = await response.json().catch(() => ({}));
+    throw new Error(body.error || 'Failed to delete task');
   }
   return response.json();
 }
