@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { apiRequirePermission } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { insertHistory } from '@/lib/history';
 
 export async function GET(request: Request) {
   try {
@@ -24,7 +25,8 @@ export async function GET(request: Request) {
 
     let query = supabaseAdmin
       .from('Activities')
-      .select('id, clientId, businessId, typeId, title, entity, entityId, createdAt, createdBy');
+      .select('id, clientId, businessId, typeId, title, entity, entityId, createdAt, createdBy')
+      .in('category', ['contact', 'appointment']);
 
     if (accountId) {
       const accountIdInt = parseInt(accountId);
@@ -54,7 +56,9 @@ export async function GET(request: Request) {
     const rows = data ?? [];
 
     // Resolve activity type names/icons (no FK relationship to embed).
-    const typeIds = Array.from(new Set(rows.map((r) => r.typeId)));
+    const typeIds = Array.from(
+      new Set(rows.map((r) => r.typeId).filter((id): id is number => id !== null))
+    );
     const typeMap = new Map<number, { name: string; icon: string }>();
     if (typeIds.length > 0) {
       const { data: types } = await supabaseAdmin
@@ -86,8 +90,8 @@ export async function GET(request: Request) {
       accountId: r.clientId,
       businessId: r.businessId,
       typeId: r.typeId,
-      typeName: typeMap.get(r.typeId)?.name ?? null,
-      typeIcon: typeMap.get(r.typeId)?.icon ?? null,
+      typeName: r.typeId !== null ? (typeMap.get(r.typeId)?.name ?? null) : null,
+      typeIcon: r.typeId !== null ? (typeMap.get(r.typeId)?.icon ?? null) : null,
       title: r.title,
       serviceId: r.entityId,
       serviceName:
@@ -144,22 +148,16 @@ export async function POST(request: Request) {
       );
     }
 
-    const { data, error } = await supabaseAdmin
-      .from('Activities')
-      .insert({
-        clientId: body.accountId ? parseInt(body.accountId) : null,
-        businessId: body.businessId ? parseInt(body.businessId) : null,
-        typeId: typeRow.id,
-        title: body.note,
-        entity: body.serviceId ? 'service' : null,
-        entityId: body.serviceId ? parseInt(body.serviceId) : null,
-        createdBy: session.user.id,
-        createdAt: new Date().toISOString(),
-      })
-      .select()
-      .single();
-
-    if (error) throw error;
+    const data = await insertHistory({
+      session,
+      clientId: body.accountId ? parseInt(body.accountId) : null,
+      businessId: body.businessId ? parseInt(body.businessId) : null,
+      category: 'contact',
+      typeId: typeRow.id,
+      title: body.note,
+      entity: body.serviceId ? 'service' : null,
+      entityId: body.serviceId ? parseInt(body.serviceId) : null,
+    });
 
     return NextResponse.json(
       {

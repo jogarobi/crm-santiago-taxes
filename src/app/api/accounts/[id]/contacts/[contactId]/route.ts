@@ -1,16 +1,23 @@
 import { NextResponse } from 'next/server';
-import { requirePermission } from '@/lib/auth-utils';
+import { apiRequirePermission } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { logHistory } from '@/lib/history';
 import type { Database } from '@/db/db.types';
 
 type ContactUpdate = Database['public']['Tables']['Contacts']['Update'];
+
+function contactLabel(type: string): string {
+  return type.toLowerCase().includes('email') ? 'Email' : 'Phone number';
+}
 
 export async function PUT(
   request: Request,
   { params }: { params: Promise<{ id: string; contactId: string }> }
 ) {
   try {
-    const { session } = await requirePermission({ client: ['update'] });
+    const auth = await apiRequirePermission({ client: ['update'] });
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
 
     const { id, contactId } = await params;
     const accountId = parseInt(id);
@@ -44,6 +51,15 @@ export async function PUT(
       return NextResponse.json({ error: 'Contact not found' }, { status: 404 });
     }
 
+    await logHistory({
+      session,
+      clientId: accountId,
+      category: 'system',
+      title: `${contactLabel(data.contactType)} updated`,
+      entity: 'contact',
+      entityId: data.id,
+    });
+
     return NextResponse.json(data);
   } catch (error) {
     console.error('Error updating contact:', error);
@@ -59,7 +75,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string; contactId: string }> }
 ) {
   try {
-    await requirePermission({ client: ['delete'] });
+    const auth = await apiRequirePermission({ client: ['delete'] });
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
 
     const { id, contactId } = await params;
     const accountId = parseInt(id);
@@ -71,7 +89,7 @@ export async function DELETE(
 
     const { data: existing, error: fetchError } = await supabaseAdmin
       .from('Contacts')
-      .select('id')
+      .select('id, contactType')
       .eq('id', contactIdInt)
       .eq('clientId', accountId)
       .maybeSingle();
@@ -88,6 +106,15 @@ export async function DELETE(
       .eq('clientId', accountId);
 
     if (error) throw error;
+
+    await logHistory({
+      session,
+      clientId: accountId,
+      category: 'system',
+      title: `${contactLabel(existing.contactType)} removed`,
+      entity: 'contact',
+      entityId: existing.id,
+    });
 
     return NextResponse.json({ message: 'Contact deleted successfully' });
   } catch (error) {

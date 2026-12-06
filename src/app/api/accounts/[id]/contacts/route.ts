@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { apiRequirePermission } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { logHistory } from '@/lib/history';
 
 export async function GET(
   _request: Request,
@@ -102,6 +103,15 @@ export async function POST(
       .single();
 
     if (error) throw error;
+
+    await logHistory({
+      session,
+      clientId: accountId,
+      category: 'system',
+      title: `${body.contactType === 'email' ? 'Email' : 'Phone number'} added`,
+      entity: 'contact',
+      entityId: data.id,
+    });
 
     return NextResponse.json(data, { status: 201 });
   } catch (error) {

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { apiRequirePermission } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
 /**
@@ -10,6 +11,9 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
  */
 export async function GET(request: Request) {
   try {
+    const auth = await apiRequirePermission({ client: ['read'] });
+    if (!auth.ok) return auth.response;
+
     const { searchParams } = new URL(request.url);
     const limit = Math.min(parseInt(searchParams.get('limit') || '20'), 100);
     const since = searchParams.get('since');
@@ -20,6 +24,7 @@ export async function GET(request: Request) {
       .select(
         'id, title, createdAt, createdBy, entity, entityId, typeId, clientId, Clients(firstName, lastName)'
       )
+      .in('category', ['contact', 'appointment'])
       .order('createdAt', { ascending: false })
       .limit(limit);
 
@@ -31,7 +36,9 @@ export async function GET(request: Request) {
     if (error) throw error;
 
     const rows = data ?? [];
-    const typeIds = Array.from(new Set(rows.map((r) => r.typeId)));
+    const typeIds = Array.from(
+      new Set(rows.map((r) => r.typeId).filter((id): id is number => id !== null))
+    );
     const typeMap = new Map<number, { name: string; icon: string }>();
     if (typeIds.length > 0) {
       const { data: types } = await supabaseAdmin
@@ -57,8 +64,8 @@ export async function GET(request: Request) {
         entityId: r.entityId,
         clientId: r.clientId,
         accountName: c ? `${c.firstName} ${c.lastName}`.trim() : null,
-        typeName: typeMap.get(r.typeId)?.name ?? null,
-        typeIcon: typeMap.get(r.typeId)?.icon ?? null,
+        typeName: r.typeId !== null ? (typeMap.get(r.typeId)?.name ?? null) : null,
+        typeIcon: r.typeId !== null ? (typeMap.get(r.typeId)?.icon ?? null) : null,
       };
     });
 

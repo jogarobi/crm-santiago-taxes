@@ -47,38 +47,56 @@ export type Database = {
       };
       Activities: {
         Row: {
+          body: string | null;
           businessId: number | null;
+          category: string;
           clientId: number | null;
           createdAt: string;
           createdBy: string;
           entity: string | null;
           entityId: number | null;
           id: number;
+          occurredAt: string;
+          staffId: number | null;
           title: string;
-          typeId: number;
+          typeId: number | null;
+          updatedAt: string | null;
+          updatedBy: string | null;
         };
         ComputedFields: never;
         Insert: {
+          body?: string | null;
           businessId?: number | null;
+          category?: string;
           clientId?: number | null;
           createdAt: string;
           createdBy: string;
           entity?: string | null;
           entityId?: number | null;
           id?: number;
+          occurredAt?: string;
+          staffId?: number | null;
           title: string;
-          typeId: number;
+          typeId?: number | null;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
         };
         Update: {
+          body?: string | null;
           businessId?: number | null;
+          category?: string;
           clientId?: number | null;
           createdAt?: string;
           createdBy?: string;
           entity?: string | null;
           entityId?: number | null;
           id?: number;
+          occurredAt?: string;
+          staffId?: number | null;
           title?: string;
-          typeId?: number;
+          typeId?: number | null;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
         };
         Relationships: [
           {
@@ -93,6 +111,13 @@ export type Database = {
             columns: ['clientId'];
             isOneToOne: false;
             referencedRelation: 'Clients';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'Activities_staffId_fkey';
+            columns: ['staffId'];
+            isOneToOne: false;
+            referencedRelation: 'Staff';
             referencedColumns: ['id'];
           },
         ];

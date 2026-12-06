@@ -1,37 +1,16 @@
 import { NextResponse } from 'next/server';
-import { requirePermission } from '@/lib/auth-utils';
+import { apiRequirePermission } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
-
-type NoteRow = {
-  id: number;
-  clientId: number | null;
-  businessId: number | null;
-  content: string;
-  createdAt: string;
-  createdBy: string;
-  updatedAt: string | null;
-  updatedBy: string | null;
-};
-
-function mapNote(r: NoteRow) {
-  return {
-    id: r.id,
-    accountId: r.clientId,
-    businessId: r.businessId,
-    content: r.content,
-    createdAt: r.createdAt,
-    createdBy: r.createdBy,
-    updatedAt: r.updatedAt,
-    updatedBy: r.updatedBy,
-  };
-}
+import { summarize } from '@/lib/history';
+import { mapNote } from '@/lib/server/notes';
 
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await requirePermission({ note: ['read'] });
+    const auth = await apiRequirePermission({ note: ['read'] });
+    if (!auth.ok) return auth.response;
 
     const { id } = await params;
     const noteId = parseInt(id);
@@ -41,9 +20,10 @@ export async function GET(
     }
 
     const { data, error } = await supabaseAdmin
-      .from('Notes')
+      .from('Activities')
       .select('*')
       .eq('id', noteId)
+      .eq('category', 'note')
       .maybeSingle();
 
     if (error) throw error;
@@ -51,7 +31,7 @@ export async function GET(
       return NextResponse.json({ error: 'Note not found' }, { status: 404 });
     }
 
-    return NextResponse.json(mapNote(data as NoteRow));
+    return NextResponse.json(mapNote(data));
   } catch (error) {
     console.error('Error fetching note:', error);
     return NextResponse.json({ error: 'Failed to fetch note' }, { status: 500 });
@@ -63,7 +43,9 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { session } = await requirePermission({ note: ['update'] });
+    const auth = await apiRequirePermission({ note: ['update'] });
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
 
     const { id } = await params;
     const noteId = parseInt(id);
@@ -74,13 +56,15 @@ export async function PUT(
     }
 
     const { data, error } = await supabaseAdmin
-      .from('Notes')
+      .from('Activities')
       .update({
-        content: body.content,
+        body: body.content,
+        title: summarize(String(body.content ?? '')),
         updatedBy: session.user.id,
         updatedAt: new Date().toISOString(),
       })
       .eq('id', noteId)
+      .eq('category', 'note')
       .select()
       .maybeSingle();
 
@@ -89,7 +73,7 @@ export async function PUT(
       return NextResponse.json({ error: 'Note not found' }, { status: 404 });
     }
 
-    return NextResponse.json(mapNote(data as NoteRow));
+    return NextResponse.json(mapNote(data));
   } catch (error) {
     console.error('Error updating note:', error);
     return NextResponse.json({ error: 'Failed to update note' }, { status: 500 });
@@ -101,7 +85,8 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await requirePermission({ note: ['delete'] });
+    const auth = await apiRequirePermission({ note: ['delete'] });
+    if (!auth.ok) return auth.response;
 
     const { id } = await params;
     const noteId = parseInt(id);
@@ -111,9 +96,10 @@ export async function DELETE(
     }
 
     const { data: existing, error: fetchError } = await supabaseAdmin
-      .from('Notes')
+      .from('Activities')
       .select('id')
       .eq('id', noteId)
+      .eq('category', 'note')
       .maybeSingle();
 
     if (fetchError) throw fetchError;
@@ -121,7 +107,11 @@ export async function DELETE(
       return NextResponse.json({ error: 'Note not found' }, { status: 404 });
     }
 
-    const { error } = await supabaseAdmin.from('Notes').delete().eq('id', noteId);
+    const { error } = await supabaseAdmin
+      .from('Activities')
+      .delete()
+      .eq('id', noteId)
+      .eq('category', 'note');
 
     if (error) throw error;
 

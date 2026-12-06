@@ -80,12 +80,14 @@ export async function GET(request: Request) {
     // Touchpoints grouped by activity type.
     let activityQuery = supabaseAdmin
       .from('Activities')
-      .select('typeId, createdAt');
+      .select('typeId, createdAt')
+      .not('typeId', 'is', null);
     if (startDate) activityQuery = activityQuery.gte('createdAt', startDate);
     const { data: activityRows } = await activityQuery;
 
     const typeCounts = new Map<number, number>();
     for (const row of activityRows ?? []) {
+      if (row.typeId === null) continue;
       typeCounts.set(row.typeId, (typeCounts.get(row.typeId) ?? 0) + 1);
     }
 

@@ -67,7 +67,6 @@ function getTimeUntilAnniversary(establishedDate: string): string {
 import { useAccount, useUpdateAccount } from '@/hooks/use-accounts';
 import { useAccountContacts } from '@/hooks/use-account-contact';
 import { useAccountRelationships } from '@/hooks/use-account-relationships';
-import { useNotes } from '@/hooks/use-notes';
 import { useBusinesses } from '@/hooks/use-businesses';
 import { useAppointments } from '@/hooks/use-appointments';
 import { useTouchpoints } from '@/hooks/use-touchpoints';
@@ -83,9 +82,7 @@ import {
   MailIcon,
   PhoneIcon,
   PlusIcon,
-  SearchIcon,
   TrashIcon,
-  UserIcon,
   XIcon,
   BriefcaseIcon,
   ChevronDownIcon,
@@ -97,7 +94,7 @@ import { fmtDate, fmtDateTime } from '@/lib/dates';
 import { StaffName } from '@/components/StaffName';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { NotesGrid } from '@/components/NotesGrid';
+import { HistoryTab } from '@/components/HistoryTab';
 import { CreateNoteDialog } from '@/components/CreateNoteDialog';
 import { NoteDetailDialog } from '@/components/NoteDetailDialog';
 import { CreateBusinessDialog } from '@/components/CreateBusinessDialog';
@@ -275,8 +272,6 @@ export default function AccountDetailPage({ params }: Props) {
   );
   const [selectedNote, setSelectedNote] = useState<Note | null>(null);
   const [noteDetailDialogOpen, setNoteDetailDialogOpen] = useState(false);
-  const [notesSearchQuery, setNotesSearchQuery] = useState('');
-  const [notesLimit, setNotesLimit] = useState(4);
   const [editClientDialogOpen, setEditClientDialogOpen] = useState(false);
   const [deleteClientDialogOpen, setDeleteClientDialogOpen] = useState(false);
   const [flagDialogOpen, setFlagDialogOpen] = useState(false);
@@ -305,39 +300,18 @@ export default function AccountDetailPage({ params }: Props) {
   const [createTaskDialogOpen, setCreateTaskDialogOpen] = useState(false);
 
   // Date filters per tab
-  const [tpPreset, setTpPreset] = useState<DatePreset>('all');
-  const [tpCustomFrom, setTpCustomFrom] = useState('');
-  const [tpCustomTo, setTpCustomTo] = useState('');
-
-  const [notesPreset, setNotesPreset] = useState<DatePreset>('all');
-  const [notesCustomFrom, setNotesCustomFrom] = useState('');
-  const [notesCustomTo, setNotesCustomTo] = useState('');
-
   const [tasksPreset, setTasksPreset] = useState<DatePreset>('all');
   const [tasksCustomFrom, setTasksCustomFrom] = useState('');
   const [tasksCustomTo, setTasksCustomTo] = useState('');
-
-  const notesDateRange = getDateRange(
-    notesPreset,
-    notesCustomFrom,
-    notesCustomTo,
-  );
-  const { data: notesData, isLoading: notesLoading } = useNotes(accountId, {
-    search: notesSearchQuery || undefined,
-    limit: notesLimit,
-    offset: 0,
-    ...(notesPreset !== 'all' ? notesDateRange : {}),
-  });
 
   const { data: appointments, isLoading: appointmentsLoading } =
     useAppointments({
       accountId: accountId,
     });
 
-  const tpDateRange = getDateRange(tpPreset, tpCustomFrom, tpCustomTo);
+  // Latest contact entry, for the "Last touchpoint" line in the header.
   const { data: touchpoints, isLoading: touchpointsLoading } = useTouchpoints({
     accountId,
-    ...(tpPreset !== 'all' ? tpDateRange : {}),
   });
 
   const tasksDateRange = getDateRange(
@@ -356,15 +330,6 @@ export default function AccountDetailPage({ params }: Props) {
     if (!open) {
       setSelectedNote(null);
     }
-  };
-
-  const handleShowMore = () => {
-    setNotesLimit((prev) => prev + 4);
-  };
-
-  const handleSearchChange = (value: string) => {
-    setNotesSearchQuery(value);
-    setNotesLimit(4);
   };
 
   // Get the most recent phone and email from contacts
@@ -635,11 +600,8 @@ export default function AccountDetailPage({ params }: Props) {
           >
             Overview
           </TabsTrigger>
-          <TabsTrigger className='py-5 cursor-pointer' value='touchpoints'>
-            Touchpoints
-          </TabsTrigger>
-          <TabsTrigger className='py-5 cursor-pointer' value='notes'>
-            Notes
+          <TabsTrigger className='py-5 cursor-pointer' value='history'>
+            History
           </TabsTrigger>
           <TabsTrigger className='py-5 cursor-pointer' value='logins'>
             Logins
@@ -659,78 +621,13 @@ export default function AccountDetailPage({ params }: Props) {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value='notes'>
-          <div className='bg-white border rounded-xl p-6.5'>
-            <div className='flex items-center gap-3 justify-between mb-7'>
-              <div className='relative flex-1'>
-                <SearchIcon
-                  className='absolute left-3 top-1/2 -translate-y-1/2 text-gray-400'
-                  size={18}
-                />
-                <input
-                  type='text'
-                  onChange={(e) => handleSearchChange(e.target.value)}
-                  placeholder='Search notes...'
-                  className='pl-10 pr-3 py-3 rounded-lg border text-sm w-full'
-                />
-              </div>
-              <DateFilterBar
-                preset={notesPreset}
-                setPreset={(p) => {
-                  setNotesPreset(p);
-                  setNotesLimit(4);
-                }}
-                customFrom={notesCustomFrom}
-                setCustomFrom={setNotesCustomFrom}
-                customTo={notesCustomTo}
-                setCustomTo={setNotesCustomTo}
-              />
-              <Button
-                className='bg-purple cursor-pointer'
-                onClick={() => setCreateNoteDialogOpen(true)}
-              >
-                <span>Add Note</span>
-                <PlusIcon />
-              </Button>
-            </div>
-
-            {notesLoading ? (
-              <div className='flex items-center justify-center py-12'>
-                <Loader2 className='w-5 h-5 animate-spin text-purple' />
-                <span className='ml-2 text-neutral-600 text-sm'>
-                  Loading notes...
-                </span>
-              </div>
-            ) : (
-              <>
-                {notesData?.notes.length === 0 && notesSearchQuery ? (
-                  <div className='text-center py-12 text-neutral-500'>
-                    <p>
-                      No notes found matching &quot;{notesSearchQuery}&quot;
-                    </p>
-                  </div>
-                ) : (
-                  <>
-                    <NotesGrid
-                      notes={notesData?.notes || []}
-                      onNoteClick={handleNoteClick}
-                    />
-                    {notesData?.hasMore && (
-                      <div className='flex justify-center mt-6'>
-                        <Button
-                          variant='outline'
-                          onClick={handleShowMore}
-                          className='cursor-pointer'
-                        >
-                          Show More
-                        </Button>
-                      </div>
-                    )}
-                  </>
-                )}
-              </>
-            )}
-          </div>
+        <TabsContent value='history'>
+          <HistoryTab
+            accountId={accountId}
+            onLogContact={() => setLogTouchpointDialogOpen(true)}
+            onAddNote={() => setCreateNoteDialogOpen(true)}
+            onNoteClick={handleNoteClick}
+          />
         </TabsContent>
 
         <TabsContent value='activity-overview'>
@@ -1167,93 +1064,6 @@ export default function AccountDetailPage({ params }: Props) {
           </div>
         </TabsContent>
 
-        <TabsContent value='touchpoints'>
-          <div className='bg-white border rounded-xl p-6'>
-            <div className='flex items-center justify-between mb-6'>
-              <h3 className='text-lg font-semibold'>Touchpoints</h3>
-              <div className='flex items-center gap-2'>
-                <DateFilterBar
-                  preset={tpPreset}
-                  setPreset={setTpPreset}
-                  customFrom={tpCustomFrom}
-                  setCustomFrom={setTpCustomFrom}
-                  customTo={tpCustomTo}
-                  setCustomTo={setTpCustomTo}
-                />
-                <Button
-                  className='bg-purple cursor-pointer'
-                  onClick={() => setLogTouchpointDialogOpen(true)}
-                >
-                  <span>Log Touchpoint</span>
-                  <PlusIcon />
-                </Button>
-              </div>
-            </div>
-
-            {touchpointsLoading ? (
-              <div className='flex items-center justify-center py-12'>
-                <Loader2 className='w-5 h-5 animate-spin text-purple' />
-                <span className='ml-2 text-neutral-600 text-sm'>
-                  Loading touchpoints...
-                </span>
-              </div>
-            ) : touchpoints && touchpoints.touchpoints.length > 0 ? (
-              <div className='flex flex-col gap-6 mt-7'>
-                {touchpoints.touchpoints.map((touchpoint) => (
-                  <div
-                    key={touchpoint.id}
-                    className='flex flex-col gap-3 border-b pb-5'
-                  >
-                    <div className='flex items-start justify-between'>
-                      <div className='flex items-center gap-2'>
-                        <div className='rounded-full flex items-center justify-center text-purple'>
-                          {touchpoint.typeIcon === 'Phone' && (
-                            <PhoneIcon size={18} strokeWidth={2.5} />
-                          )}
-                          {touchpoint.typeIcon === 'User' && (
-                            <UserIcon size={18} strokeWidth={2.5} />
-                          )}
-                          {touchpoint.typeIcon === 'Calendar' && (
-                            <CalendarIcon size={18} strokeWidth={2.5} />
-                          )}
-                          {touchpoint.typeIcon === 'Mail' && (
-                            <MailIcon size={18} strokeWidth={2.5} />
-                          )}
-                        </div>
-                        <div>
-                          <h4 className='font-semibold text-purple text-[16px]'>
-                            {touchpoint.typeName}
-                          </h4>
-                        </div>
-                        {touchpoint.serviceName && (
-                          <p className='text-sm text-neutral-500'>
-                            Service: {touchpoint.serviceName}
-                          </p>
-                        )}
-                      </div>
-                      <span className='text-sm text-neutral-500'>
-                        {fmtDateTime(touchpoint.createdAt)}
-                      </span>
-                    </div>
-                    <p className='text-[15px] text-neutral-700'>
-                      {touchpoint.title}
-                    </p>
-                    <div className='flex items-center gap-2 text-sm text-neutral-500'>
-                      <span>Created by <StaffName id={touchpoint.createdBy} /></span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className='text-center py-12 text-neutral-500'>
-                <p>No touchpoints recorded</p>
-                <p className='text-sm mt-2'>
-                  Click &quot;Log Touchpoint&quot; to add the first interaction
-                </p>
-              </div>
-            )}
-          </div>
-        </TabsContent>
 
         <TabsContent value='tasks'>
           <div className='bg-white border rounded-xl p-6'>

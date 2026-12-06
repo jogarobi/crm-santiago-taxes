@@ -3,20 +3,14 @@
 import { use, useState } from 'react';
 import { useBusiness, useBusinessAccounts, useAddBusinessAccount, useRemoveBusinessAccount } from '@/hooks/use-businesses';
 import { useAccounts } from '@/hooks/use-accounts';
-import { useNotes } from '@/hooks/use-notes';
-import { useTouchpoints } from '@/hooks/use-touchpoints';
 import {
   Building2Icon,
   ClockIcon,
   Edit2Icon,
   Loader2,
   PlusIcon,
-  SearchIcon,
   TrashIcon,
-  PhoneIcon,
   UserIcon,
-  CalendarIcon,
-  MailIcon,
   XIcon,
   LinkIcon,
 } from 'lucide-react';
@@ -29,7 +23,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog';
-import { NotesGrid } from '@/components/NotesGrid';
+import { HistoryTab } from '@/components/HistoryTab';
 import { CreateNoteDialog } from '@/components/CreateNoteDialog';
 import { NoteDetailDialog } from '@/components/NoteDetailDialog';
 import { EditBusinessDialog } from '@/components/EditBusinessDialog';
@@ -38,7 +32,7 @@ import { LogTouchpointDialog } from '@/components/LogTouchpointDialog';
 import { CreateTaskDialog } from '@/components/CreateTaskDialog';
 import { TasksList } from '@/components/TasksList';
 import type { Note } from '@/lib/types/note';
-import { fmtDate, fmtDateTime } from '@/lib/dates';
+import { fmtDate } from '@/lib/dates';
 import { StaffName } from '@/components/StaffName';
 
 type DatePreset = 'all' | 'today' | 'this_week' | 'this_month' | 'custom';
@@ -221,43 +215,15 @@ export default function BusinessDetailPage({ params }: Props) {
   const [deleteBusinessDialogOpen, setDeleteBusinessDialogOpen] = useState(false);
   const [selectedNote, setSelectedNote] = useState<Note | null>(null);
   const [noteDetailDialogOpen, setNoteDetailDialogOpen] = useState(false);
-  const [notesSearchQuery, setNotesSearchQuery] = useState('');
-  const [notesLimit, setNotesLimit] = useState(4);
   const [logTouchpointDialogOpen, setLogTouchpointDialogOpen] = useState(false);
   const [createTaskDialogOpen, setCreateTaskDialogOpen] = useState(false);
-
-  // Notes date filter
-  const [notesPreset, setNotesPreset] = useState<DatePreset>('all');
-  const [notesCustomFrom, setNotesCustomFrom] = useState('');
-  const [notesCustomTo, setNotesCustomTo] = useState('');
 
   // Tasks date filter
   const [tasksPreset, setTasksPreset] = useState<DatePreset>('all');
   const [tasksCustomFrom, setTasksCustomFrom] = useState('');
   const [tasksCustomTo, setTasksCustomTo] = useState('');
 
-  // Touchpoints date filter
-  const [touchpointsPreset, setTouchpointsPreset] = useState<DatePreset>('all');
-  const [touchpointsCustomFrom, setTouchpointsCustomFrom] = useState('');
-  const [touchpointsCustomTo, setTouchpointsCustomTo] = useState('');
-
-  const notesDateRange = notesPreset !== 'all' ? getDateRange(notesPreset, notesCustomFrom, notesCustomTo) : {};
   const tasksDateRange = tasksPreset !== 'all' ? getDateRange(tasksPreset, tasksCustomFrom, tasksCustomTo) : {};
-  const touchpointsDateRange = touchpointsPreset !== 'all' ? getDateRange(touchpointsPreset, touchpointsCustomFrom, touchpointsCustomTo) : {};
-
-  const { data: notesData, isLoading: notesLoading } = useNotes(null, {
-    search: notesSearchQuery || undefined,
-    limit: notesLimit,
-    offset: 0,
-    businessId: businessIdInt,
-    ...notesDateRange,
-  });
-
-  const { data: touchpoints, isLoading: touchpointsLoading } = useTouchpoints({
-    accountId,
-    businessId: businessIdInt,
-    ...touchpointsDateRange,
-  });
 
   const handleNoteClick = (note: Note) => {
     setSelectedNote(note);
@@ -269,20 +235,6 @@ export default function BusinessDetailPage({ params }: Props) {
     if (!open) {
       setSelectedNote(null);
     }
-  };
-
-  const handleShowMore = () => {
-    setNotesLimit((prev) => prev + 4);
-  };
-
-  const handleSearchChange = (value: string) => {
-    setNotesSearchQuery(value);
-    setNotesLimit(4);
-  };
-
-  const handleNotesPresetChange = (preset: DatePreset) => {
-    setNotesPreset(preset);
-    setNotesLimit(4);
   };
 
   if (isLoading) {
@@ -544,100 +496,26 @@ export default function BusinessDetailPage({ params }: Props) {
         businessId={businessIdInt}
       />
 
-      <Tabs defaultValue='notes' className='w-full'>
+      <Tabs defaultValue='history' className='w-full'>
         <TabsList className='mb-5 py-7 px-2 gap-2 w-full'>
-          <TabsTrigger className='py-5 cursor-pointer' value='notes'>
-            Notes
+          <TabsTrigger className='py-5 cursor-pointer' value='history'>
+            History
           </TabsTrigger>
           <TabsTrigger className='py-5 cursor-pointer' value='tasks'>
             Tasks
-          </TabsTrigger>
-          <TabsTrigger className='py-5 cursor-pointer' value='touchpoints'>
-            Touchpoints
           </TabsTrigger>
           <TabsTrigger className='py-5 cursor-pointer' value='overview'>
             Overview
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value='notes'>
-          <div className='bg-white border rounded-xl p-6.5'>
-            <div className='flex items-center gap-6 justify-between mb-4'>
-              <div className='flex items-center gap-4 w-full'>
-                <div className='relative w-full'>
-                  <SearchIcon
-                    className='absolute left-3 top-1/2 -translate-y-1/2 text-gray-400'
-                    size={18}
-                  />
-                  <input
-                    type='text'
-                    onChange={(e) => handleSearchChange(e.target.value)}
-                    placeholder='Search notes...'
-                    className='pl-10 pr-3 py-3 rounded-lg border text-sm w-full'
-                  />
-                </div>
-              </div>
-              <Button
-                className='bg-purple cursor-pointer'
-                onClick={() => setCreateNoteDialogOpen(true)}
-              >
-                <span>Add Note</span>
-                <PlusIcon />
-              </Button>
-            </div>
-
-            <div className='mb-6'>
-              <DatePresetPills
-                preset={notesPreset}
-                onChange={handleNotesPresetChange}
-                customFrom={notesCustomFrom}
-                customTo={notesCustomTo}
-                onCustomFromChange={setNotesCustomFrom}
-                onCustomToChange={setNotesCustomTo}
-              />
-            </div>
-
-            {notesLoading ? (
-              <div className='flex items-center justify-center py-12'>
-                <Loader2 className='w-5 h-5 animate-spin text-purple' />
-                <span className='ml-2 text-neutral-600 text-sm'>
-                  Loading notes...
-                </span>
-              </div>
-            ) : (
-              <>
-                {notesData?.notes.length === 0 && notesSearchQuery ? (
-                  <div className='text-center py-12 text-neutral-500'>
-                    <p>
-                      No notes found matching &quot;{notesSearchQuery}&quot;
-                    </p>
-                  </div>
-                ) : notesData?.notes.length === 0 ? (
-                  <div className='text-center py-12 text-neutral-500'>
-                    <p>No notes found{notesPreset !== 'all' ? ' for this period' : ''}</p>
-                  </div>
-                ) : (
-                  <>
-                    <NotesGrid
-                      notes={notesData?.notes || []}
-                      onNoteClick={handleNoteClick}
-                    />
-                    {notesData?.hasMore && (
-                      <div className='flex justify-center mt-6'>
-                        <Button
-                          variant='outline'
-                          onClick={handleShowMore}
-                          className='cursor-pointer'
-                        >
-                          Show More
-                        </Button>
-                      </div>
-                    )}
-                  </>
-                )}
-              </>
-            )}
-          </div>
+        <TabsContent value='history'>
+          <HistoryTab
+            businessId={businessIdInt}
+            onLogContact={() => setLogTouchpointDialogOpen(true)}
+            onAddNote={() => setCreateNoteDialogOpen(true)}
+            onNoteClick={handleNoteClick}
+          />
         </TabsContent>
 
         <TabsContent value='tasks'>
@@ -671,85 +549,6 @@ export default function BusinessDetailPage({ params }: Props) {
           </div>
         </TabsContent>
 
-        <TabsContent value='touchpoints'>
-          <div className='bg-white border rounded-xl p-6'>
-            <div className='flex items-center justify-between mb-4'>
-              <h3 className='text-lg font-semibold'>Touchpoints</h3>
-              <Button
-                className='bg-purple cursor-pointer'
-                onClick={() => setLogTouchpointDialogOpen(true)}
-              >
-                <span>Log Touchpoint</span>
-                <PlusIcon />
-              </Button>
-            </div>
-
-            <div className='mb-6'>
-              <DatePresetPills
-                preset={touchpointsPreset}
-                onChange={setTouchpointsPreset}
-                customFrom={touchpointsCustomFrom}
-                customTo={touchpointsCustomTo}
-                onCustomFromChange={setTouchpointsCustomFrom}
-                onCustomToChange={setTouchpointsCustomTo}
-              />
-            </div>
-
-            {touchpointsLoading ? (
-              <div className='flex items-center justify-center py-12'>
-                <Loader2 className='w-5 h-5 animate-spin text-purple' />
-                <span className='ml-2 text-neutral-600 text-sm'>
-                  Loading touchpoints...
-                </span>
-              </div>
-            ) : touchpoints && touchpoints.touchpoints.length > 0 ? (
-              <div className='flex flex-col gap-4'>
-                {touchpoints.touchpoints.map((touchpoint) => (
-                  <div
-                    key={touchpoint.id}
-                    className='border rounded-lg p-5 flex flex-col gap-3 hover:border-purple/50 transition-colors'
-                  >
-                    <div className='flex items-start justify-between'>
-                      <div className='flex items-center gap-3'>
-                        <div className='w-10 h-10 rounded-full bg-purple/10 flex items-center justify-center text-purple'>
-                          {touchpoint.typeIcon === 'Phone' && <PhoneIcon size={18} />}
-                          {touchpoint.typeIcon === 'User' && <UserIcon size={18} />}
-                          {touchpoint.typeIcon === 'Calendar' && <CalendarIcon size={18} />}
-                          {touchpoint.typeIcon === 'Mail' && <MailIcon size={18} />}
-                        </div>
-                        <div>
-                          <h4 className='font-semibold text-[16px]'>{touchpoint.typeName}</h4>
-                          {touchpoint.serviceName && (
-                            <p className='text-sm text-neutral-500'>
-                              Service: {touchpoint.serviceName}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                      <span className='text-sm text-neutral-500'>
-                        {fmtDateTime(touchpoint.createdAt)}
-                      </span>
-                    </div>
-                    <p className='text-[15px] text-neutral-700'>{touchpoint.title}</p>
-                    <div className='flex items-center gap-2 text-xs text-neutral-500'>
-                      <UserIcon size={12} />
-                      <span>Logged by <StaffName id={touchpoint.createdBy} /></span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className='text-center py-12 text-neutral-500'>
-                <p>No touchpoints{touchpointsPreset !== 'all' ? ' for this period' : ' recorded'}</p>
-                {touchpointsPreset === 'all' && (
-                  <p className='text-sm mt-2'>
-                    Click &quot;Log Touchpoint&quot; to add the first interaction
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
-        </TabsContent>
 
         <TabsContent value='overview'>
           <div className='bg-white border rounded-xl p-6 flex flex-col gap-6'>

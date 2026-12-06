@@ -110,6 +110,13 @@ Known permission issues:
   components. Authorization lives entirely in app code.
 - All table primary keys are identity columns. Do not pass `id` on insert. New tables must
   use identity primary keys too.
+- **History.** `Activities` is the single history table for clients and businesses
+  (`category`: work, contact, note, appointment, payment, system). Write to it through
+  `insertHistory()` (when the entry is the record, such as a note) or `logHistory()` (side
+  effects; never throws) in `src/lib/history.ts`. Never put passwords, usernames or SSNs in
+  `title` or `body`. Notes are history rows with `category = 'note'`. The legacy `Notes`
+  table is read-only and kept until the copy is signed off; do not write to it.
+  `GET /api/history` serves the History tab with keyset pagination on `(occurredAt, id)`.
 - **API contracts use legacy field names.** The Supabase schema was redesigned, but routes map
   rows back to the old shapes so the frontend and `src/lib/types` stay unchanged. Examples:
   - `Clients` ↔ "account" (`accountId`, `accountName`)

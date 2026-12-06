@@ -1,30 +1,8 @@
 import { NextResponse } from 'next/server';
 import { apiRequirePermission } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
-
-type NoteRow = {
-  id: number;
-  clientId: number | null;
-  businessId: number | null;
-  content: string;
-  createdAt: string;
-  createdBy: string;
-  updatedAt: string | null;
-  updatedBy: string | null;
-};
-
-function mapNote(r: NoteRow) {
-  return {
-    id: r.id,
-    accountId: r.clientId,
-    businessId: r.businessId,
-    content: r.content,
-    createdAt: r.createdAt,
-    createdBy: r.createdBy,
-    updatedAt: r.updatedAt,
-    updatedBy: r.updatedBy,
-  };
-}
+import { insertHistory, summarize } from '@/lib/history';
+import { mapNote } from '@/lib/server/notes';
 
 export async function GET(request: Request) {
   try {
@@ -46,7 +24,10 @@ export async function GET(request: Request) {
       );
     }
 
-    let query = supabaseAdmin.from('Notes').select('*', { count: 'exact' });
+    let query = supabaseAdmin
+      .from('Activities')
+      .select('*', { count: 'exact' })
+      .eq('category', 'note');
 
     if (accountId) {
       const accountIdInt = parseInt(accountId);
@@ -63,17 +44,20 @@ export async function GET(request: Request) {
     }
 
     if (search && search.trim())
-      query = query.ilike('content', `%${search.trim()}%`);
-    if (dateFrom) query = query.gte('createdAt', dateFrom);
-    if (dateTo) query = query.lte('createdAt', dateTo);
+      query = query.ilike(
+        'body',
+        `%${search.trim().replace(/[\\%_]/g, '\\$&')}%`
+      );
+    if (dateFrom) query = query.gte('occurredAt', dateFrom);
+    if (dateTo) query = query.lte('occurredAt', dateTo);
 
     const { data, error, count } = await query
-      .order('createdAt', { ascending: false })
+      .order('occurredAt', { ascending: false })
       .range(offset, offset + limit - 1);
 
     if (error) throw error;
 
-    const notes = (data ?? []).map((r) => mapNote(r as NoteRow));
+    const notes = (data ?? []).map(mapNote);
     const total = count ?? 0;
 
     return NextResponse.json({
@@ -116,21 +100,16 @@ export async function POST(request: Request) {
     if (body.businessId && isNaN(Number(body.businessId)))
       return NextResponse.json({ error: 'Invalid business ID' }, { status: 400 });
 
-    const { data, error } = await supabaseAdmin
-      .from('Notes')
-      .insert({
-        clientId: body.accountId ? parseInt(body.accountId) : null,
-        businessId: body.businessId ? parseInt(body.businessId) : null,
-        content: body.content,
-        createdBy: session.user.id,
-        createdAt: new Date().toISOString(),
-      })
-      .select()
-      .single();
+    const data = await insertHistory({
+      session,
+      clientId: body.accountId ? parseInt(body.accountId) : null,
+      businessId: body.businessId ? parseInt(body.businessId) : null,
+      category: 'note',
+      title: summarize(String(body.content)),
+      body: String(body.content),
+    });
 
-    if (error) throw error;
-
-    return NextResponse.json(mapNote(data as NoteRow), { status: 201 });
+    return NextResponse.json(mapNote(data), { status: 201 });
   } catch (error) {
     console.error('Error creating note:', error);
     return NextResponse.json({ error: 'Failed to create note' }, { status: 500 });
