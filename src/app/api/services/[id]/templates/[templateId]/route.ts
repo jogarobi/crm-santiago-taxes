@@ -48,10 +48,10 @@ export async function PATCH(request: Request, { params }: Params) {
       if (stageId !== null) {
         const { data: stage } = await supabaseAdmin
           .from('ServiceStages')
-          .select('serviceId, caseId')
+          .select('serviceId')
           .eq('id', stageId)
           .maybeSingle();
-        if (!stage || stage.serviceId !== parsed.serviceId || stage.caseId !== null) {
+        if (!stage || stage.serviceId !== parsed.serviceId) {
           return NextResponse.json(
             { error: 'Stage does not belong to this service' },
             { status: 400 }
@@ -66,7 +66,6 @@ export async function PATCH(request: Request, { params }: Params) {
       .update(update)
       .eq('id', parsed.templateId)
       .eq('serviceId', parsed.serviceId)
-      .is('caseId', null)
       .select(TEMPLATE_COLUMNS)
       .maybeSingle();
     if (error) throw error;
@@ -90,7 +89,6 @@ export async function DELETE(_request: Request, { params }: Params) {
       .delete()
       .eq('id', parsed.templateId)
       .eq('serviceId', parsed.serviceId)
-      .is('caseId', null)
       .select('id');
     if (error) throw error;
     if (!data || data.length === 0) {

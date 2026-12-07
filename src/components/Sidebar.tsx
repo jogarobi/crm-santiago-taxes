@@ -72,7 +72,7 @@ const items = [
     icon: DollarSignIcon,
   },
   {
-    title: 'Tasks',
+    title: 'Work',
     url: '/tasks',
     icon: CheckCheckIcon,
   },

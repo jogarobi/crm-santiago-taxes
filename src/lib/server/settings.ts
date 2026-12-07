@@ -1,6 +1,6 @@
 import 'server-only';
 import { supabaseAdmin } from '@/lib/supabase/admin';
-import { STALLED_AFTER_DAYS } from '@/lib/cases';
+import { STALLED_AFTER_DAYS } from '@/lib/work';
 import type { AppSettings } from '@/lib/types/settings';
 
 export const SETTING_DEFAULTS: AppSettings = {

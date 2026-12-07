@@ -5,6 +5,8 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import { logHistory } from '@/lib/history';
 import {
   addSquareContacts,
+  squareOwner,
+  unlinkBusinessFromSquare,
   unlinkClientFromSquare,
 } from '@/lib/server/square-customers';
 
@@ -356,21 +358,21 @@ async function handleCustomerEvent(event: SquareWebhookEvent) {
     return;
   }
 
-  const { data: client, error } = await supabaseAdmin
-    .from('Clients')
-    .select('id')
-    .eq('squareId', customerId)
-    .maybeSingle();
-  if (error) throw error;
-  if (!client) return;
+  const owner = await squareOwner(customerId);
+  if (!owner) return;
 
   if (event.type === 'customer.deleted') {
-    await unlinkClientFromSquare({
-      clientId: client.id,
-      reason: 'Square customer deleted or merged; unlinked',
-    });
+    const reason = 'Square customer deleted or merged; unlinked';
+    if (owner.kind === 'business') {
+      await unlinkBusinessFromSquare({ businessId: owner.id, reason });
+    } else {
+      await unlinkClientFromSquare({ clientId: owner.id, reason });
+    }
     return;
   }
+  // Businesses have no contacts to update.
+  if (owner.kind === 'business') return;
+  const client = { id: owner.id };
 
   // The payload carries the customer in snake_case; fall back to the API.
   const fromEvent = (event.data.object?.customer ?? null) as {

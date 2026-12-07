@@ -19,5 +19,7 @@ export function methodColor(method: string, allMethods: string[]): string {
 }
 
 export function statusPill(status: string, refundCents = 0) {
-  return <StatusBadge kind='payment' status={status} refunded={refundCents > 0} />;
+  return (
+    <StatusBadge kind='payment' status={status} refunded={refundCents > 0} />
+  );
 }

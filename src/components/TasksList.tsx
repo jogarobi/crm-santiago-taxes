@@ -31,6 +31,8 @@ import {
 } from '@/components/ui/select';
 import { TaskSheet } from '@/components/tasks/TaskSheet';
 import { ServiceBadge } from '@/components/ServiceBadge';
+import { StatusBadge } from '@/components/StatusBadge';
+import { useServiceStages } from '@/hooks/use-service-stages';
 import { useTasks, useUpdateTask } from '@/hooks/use-tasks';
 import { groupTasks, taskGroup } from '@/lib/tasks';
 import { cn } from '@/lib/utils';
@@ -40,11 +42,10 @@ import type { Task, TaskScope } from '@/lib/types/task';
 interface TasksListProps {
   accountId?: number;
   businessId?: number;
-  caseId?: number;
   scope?: TaskScope;
   /** Owners: show one staff member's tasks. */
   assignedTo?: string;
-  /** Show the client / business / case chip on each row. */
+  /** Show the client / business chip on each row. */
   showParty?: boolean;
 }
 
@@ -113,7 +114,7 @@ function matchesDue(task: Task, f: Filters, now: Date): boolean {
 
 function matchesFilters(task: Task, f: Filters, now: Date): boolean {
   if (!matchesDue(task, f, now)) return false;
-  if (f.service !== ANY_SERVICE && task.caseServiceName !== f.service) {
+  if (f.service !== ANY_SERVICE && task.serviceName !== f.service) {
     return false;
   }
   if (f.party === 'businesses' && !task.businessName) return false;
@@ -126,6 +127,101 @@ function matchesFilters(task: Task, f: Filters, now: Date): boolean {
 function dueLabel(iso: string): string {
   const d = new Date(iso);
   return format(d, isThisYear(d) ? 'MMM d' : 'MMM d, yyyy');
+}
+
+const GENERAL_STATUSES = [
+  { value: 'todo', label: 'To do' },
+  { value: 'in_progress', label: 'In progress' },
+  { value: 'waiting', label: 'Waiting' },
+  { value: 'done', label: 'Done' },
+] as const;
+
+/**
+ * The item's status as a badge you can click to change: To do / In progress
+ * / Waiting / Done for general items, the service's stages for service items.
+ */
+function RowStatus({ task }: { task: Task }) {
+  const update = useUpdateTask();
+  const { data: stages = [] } = useServiceStages(task.serviceId ?? null);
+  const done = task.status === 'done';
+
+  if (task.serviceId) {
+    return (
+      <Select
+        value={task.stageId ? String(task.stageId) : ''}
+        onValueChange={(v) => {
+          const stage = stages.find((s) => String(s.id) === v);
+          if (!stage) return;
+          if (
+            stage.isTerminal &&
+            !confirm(`Move to "${stage.name}"? This finishes the item.`)
+          )
+            return;
+          update.mutate({ taskId: task.id, data: { stageId: stage.id } });
+        }}
+      >
+        <SelectTrigger
+          size='sm'
+          className='h-auto w-auto border-0 bg-transparent p-0 shadow-none'
+          aria-label={`Stage of "${task.title}"`}
+        >
+          <StatusBadge
+            kind='case'
+            stage={task.stageName ?? null}
+            closed={done}
+          />
+        </SelectTrigger>
+        <SelectContent>
+          {stages.map((s) => (
+            <SelectItem key={s.id} value={String(s.id)}>
+              {s.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    );
+  }
+
+  const current = !done && task.waitingOn ? 'waiting' : task.status;
+  return (
+    <Select
+      value={current}
+      onValueChange={(v) => {
+        if (v === current) return;
+        if (v === 'waiting') {
+          const who = window.prompt('Waiting on whom?', task.waitingOn ?? '');
+          if (!who?.trim()) return;
+          update.mutate({
+            taskId: task.id,
+            data: {
+              waitingOn: who.trim(),
+              status: done ? 'in_progress' : task.status,
+            },
+          });
+          return;
+        }
+        update.mutate({
+          taskId: task.id,
+          data: { status: v as Task['status'], waitingOn: null },
+        });
+      }}
+    >
+      <SelectTrigger
+        size='sm'
+        className='h-auto w-auto border-0 bg-transparent p-0 shadow-none'
+        aria-label={`Status of "${task.title}"`}
+      >
+        <StatusBadge kind='task' status={current} />
+      </SelectTrigger>
+      <SelectContent>
+        {GENERAL_STATUSES.map((s) => (
+          <SelectItem key={s.value} value={s.value}>
+            {s.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
 }
 
 function TaskRow({
@@ -145,9 +241,9 @@ function TaskRow({
   return (
     <li className='group flex items-start gap-4 border-b border-neutral-100 px-5 py-4 last:border-b-0 hover:bg-neutral-50/80'>
       <Checkbox
-        className='mt-0.5'
+        className={cn('mt-0.5', task.serviceId && 'invisible')}
         checked={done}
-        disabled={update.isPending}
+        disabled={update.isPending || !!task.serviceId}
         aria-label={done ? 'Mark as not done' : 'Mark as done'}
         onCheckedChange={(v) =>
           update.mutate({
@@ -177,7 +273,8 @@ function TaskRow({
               />
             )}
           </span>
-          {((showParty && (party || task.caseServiceName)) ||
+          {((showParty && party) ||
+            task.serviceName ||
             (task.waitingOn && !done)) && (
             <span className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-500'>
               {showParty && party && (
@@ -192,17 +289,29 @@ function TaskRow({
                   </span>
                 </span>
               )}
-              {showParty && task.caseServiceName && (
-                <ServiceBadge name={task.caseServiceName} />
+              {task.serviceName && <ServiceBadge name={task.serviceName} />}
+              {task.subitems && (
+                <span>
+                  {task.subitems.done}/{task.subitems.total} sub-items
+                </span>
               )}
               {task.waitingOn && !done && (
-                <span className='max-w-56 truncate rounded-full bg-amber-50 px-2 py-0.5 text-amber-800'>
-                  Waiting on {task.waitingOn}
+                <span className='max-w-56 truncate text-amber-800'>
+                  on {task.waitingOn}
                 </span>
               )}
             </span>
           )}
         </span>
+      </button>
+      <span className='shrink-0 pt-0.5'>
+        <RowStatus task={task} />
+      </span>
+      <button
+        type='button'
+        onClick={onOpen}
+        className='flex shrink-0 cursor-pointer items-start gap-4 text-left'
+      >
         <span className='flex w-40 shrink-0 items-center gap-2 max-sm:w-auto'>
           <span
             aria-hidden='true'
@@ -235,10 +344,9 @@ function TaskRow({
 export function TasksList({
   accountId,
   businessId,
-  caseId,
   scope,
   assignedTo,
-  showParty = !accountId && !businessId && !caseId,
+  showParty = !accountId && !businessId,
 }: TasksListProps) {
   const [search, setSearch] = useState('');
   const [showDone, setShowDone] = useState(false);
@@ -254,9 +362,9 @@ export function TasksList({
   const base = {
     accountId,
     businessId,
-    caseId,
     scope,
     assignedTo,
+    topLevel: true,
     search: search || undefined,
   };
   const { data: open, isLoading } = useTasks({
@@ -275,7 +383,7 @@ export function TasksList({
   const services = useMemo(() => {
     const names = new Set<string>();
     for (const t of [...(open?.tasks ?? []), ...(done?.tasks ?? [])]) {
-      if (t.caseServiceName) names.add(t.caseServiceName);
+      if (t.serviceName) names.add(t.serviceName);
     }
     return [...names].sort((a, b) => a.localeCompare(b));
   }, [open, done]);

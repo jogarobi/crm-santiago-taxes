@@ -5,20 +5,22 @@ import {
   AlertTriangleIcon,
   ArrowRightIcon,
   CalendarIcon,
-  ListTodoIcon,
+  ListChecksIcon,
 } from 'lucide-react';
 import { fmtDate } from '@/lib/dates';
-import { daysInStage, isOverdue, isStalled } from '@/lib/cases';
+import { daysInStage, isOverdue, isStalled } from '@/lib/work';
 import { cn } from '@/lib/utils';
 import { useStalledCaseDays } from '@/hooks/use-settings';
 import { useServiceColor } from '@/hooks/use-service-colors';
+import { useServiceStages } from '@/hooks/use-service-stages';
 import { StatusBadge } from '@/components/StatusBadge';
-import type { Case } from '@/lib/types/case';
+import type { Task } from '@/lib/types/task';
 
-function StageBar({ c, color }: { c: Case; color: string }) {
-  const stages = c.stages ?? [];
+/** Progress bar across the service's stages, with stage names under it. */
+function StageBar({ item, color }: { item: Task; color: string }) {
+  const { data: stages = [] } = useServiceStages(item.serviceId ?? null);
   if (stages.length < 2) return null;
-  const current = stages.findIndex((s) => s.id === c.stageId);
+  const current = stages.findIndex((s) => s.id === item.stageId);
   return (
     <div className='flex flex-col gap-1.5'>
       <div className='flex gap-1'>
@@ -51,24 +53,26 @@ function StageBar({ c, color }: { c: Case; color: string }) {
 }
 
 /**
- * Case summary: service, stage, owner, age, stage progress and next step,
- * with Overdue / Stalled flags.
+ * A service work item: service, stage, assignee, age, stage progress and
+ * details, with Overdue / Stalled flags and sub-item progress.
  */
-export function CaseCard({
-  c,
+export function WorkCard({
+  item,
   onClick,
   showParty,
 }: {
-  c: Case;
+  item: Task;
   onClick?: () => void;
   /** Show the client or business name (for lists across clients). */
   showParty?: boolean;
 }) {
   const stalledDays = useStalledCaseDays();
-  const overdue = isOverdue(c);
-  const stalled = isStalled(c, stalledDays);
+  const done = item.status === 'done';
+  const overdue = isOverdue(item);
+  const stalled = isStalled(item, stalledDays);
   const colorFor = useServiceColor();
-  const color = colorFor(c.serviceName);
+  const color = colorFor(item.serviceName ?? null);
+  const party = item.businessName ?? item.accountName;
 
   return (
     <button
@@ -77,7 +81,7 @@ export function CaseCard({
       className={cn(
         'flex w-full cursor-pointer flex-col gap-3 rounded-2xl border border-neutral-200/80 bg-white p-5 text-left shadow-xs transition-all hover:-translate-y-px hover:shadow-sm',
         (overdue || stalled) && 'border-rose-200',
-        c.closedAt && 'opacity-75',
+        done && 'opacity-75',
       )}
     >
       <div className='flex items-start justify-between gap-3'>
@@ -87,40 +91,35 @@ export function CaseCard({
               className='size-2.5 shrink-0 rounded-full'
               style={{ backgroundColor: color }}
             />
-            <span className='truncate'>{c.serviceName ?? 'Service'}</span>
+            <span className='truncate'>{item.title}</span>
           </p>
           <p className='mt-0.5 truncate text-sm text-neutral-500'>
-            {showParty && (c.businessName ?? c.accountName) && (
-              <span className='text-neutral-700'>
-                {c.businessName ?? c.accountName} ·{' '}
-              </span>
+            {showParty && party && (
+              <span className='text-neutral-700'>{party} · </span>
             )}
-            Owner: {c.staffName?.split(' ')[0] ?? 'unassigned'}
+            {item.assigneeName?.split(' ')[0] ?? 'Unassigned'}
             {' · '}
-            {c.closedAt
-              ? `closed ${fmtDate(c.closedAt)}`
-              : `opened ${formatDistanceToNowStrict(new Date(c.openedAt), { addSuffix: true })}`}
+            {done && item.completedAt
+              ? `finished ${fmtDate(item.completedAt)}`
+              : `started ${formatDistanceToNowStrict(new Date(item.createdAt), { addSuffix: true })}`}
           </p>
         </div>
-        <StatusBadge kind='case' stage={c.stageName} closed={!!c.closedAt} />
+        <StatusBadge kind='case' stage={item.stageName ?? null} closed={done} />
       </div>
 
-      <StageBar c={c} color={color} />
+      <StageBar item={item} color={color} />
 
-      {c.nextStep && !c.closedAt && (
+      {item.details && !done && (
         <p className='flex items-start gap-2 rounded-xl bg-neutral-50 px-3.5 py-2.5 text-sm text-neutral-800'>
           <ArrowRightIcon
             size={15}
             className='mt-0.5 shrink-0 text-neutral-500'
           />
-          <span>
-            <span className='text-neutral-500'>Next step: </span>
-            {c.nextStep}
-          </span>
+          <span className='line-clamp-2'>{item.details}</span>
         </p>
       )}
 
-      {(overdue || stalled || c.dueAt || c.openTasks > 0) && !c.closedAt && (
+      {!done && (overdue || stalled || item.dueAt || item.subitems) && (
         <div className='flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-neutral-500'>
           {overdue && (
             <span className='flex items-center gap-1 font-medium text-rose-600'>
@@ -130,25 +129,25 @@ export function CaseCard({
           {!overdue && stalled && (
             <span
               className='flex items-center gap-1 font-medium text-rose-600'
-              title={`No stage change in ${daysInStage(c)} days`}
+              title={`No stage change in ${daysInStage(item)} days`}
             >
-              <AlertTriangleIcon size={12} /> Stalled {daysInStage(c)}d
+              <AlertTriangleIcon size={12} /> Stalled {daysInStage(item)}d
             </span>
           )}
-          {c.dueAt && (
+          {item.dueAt && (
             <span
               className={cn(
                 'flex items-center gap-1',
                 overdue && 'text-rose-600',
               )}
             >
-              <CalendarIcon size={12} /> Due {fmtDate(c.dueAt)}
+              <CalendarIcon size={12} /> Due {fmtDate(item.dueAt)}
             </span>
           )}
-          {c.openTasks > 0 && (
+          {item.subitems && (
             <span className='flex items-center gap-1'>
-              <ListTodoIcon size={12} /> {c.openTasks} open task
-              {c.openTasks === 1 ? '' : 's'}
+              <ListChecksIcon size={12} /> {item.subitems.done}/
+              {item.subitems.total} sub-items
             </span>
           )}
         </div>

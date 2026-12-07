@@ -10,8 +10,10 @@ export type MatchRow = {
   squareEmail: string | null;
   status: 'linked' | 'ambiguous';
   clientId: number | null;
+  /** Set instead of clientId when a business name matched. */
+  businessId?: number | null;
   candidateClientIds: number[];
-  matchedOn: 'phone' | 'email' | 'both';
+  matchedOn: 'phone' | 'email' | 'both' | 'name';
 };
 
 export type MatchSummary = {
@@ -22,8 +24,20 @@ export type MatchSummary = {
   toReview: number;
   /** Older duplicate Square customers of a client that gets (or has) a link. */
   duplicates: number;
+  /** Customers whose company (or full) name matches exactly one business. */
+  businesses: number;
   noMatch: number;
 };
+
+/** Lowercase, no punctuation, no LLC / Inc / Corp / Co / Ltd. */
+export function normalizeBusinessName(name: string | null | undefined): string {
+  return (name ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]/g, ' ')
+    .replace(/\b(llc|inc|corp|corporation|co|company|ltd)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 const PAGE = 1000;
 
@@ -60,7 +74,7 @@ export async function computeSquareMatches(): Promise<{
   rows: MatchRow[];
   summary: MatchSummary;
 }> {
-  const [contacts, linkedClients, decided] = await Promise.all([
+  const [contacts, linkedClients, decided, businesses] = await Promise.all([
     pageAll((from, to) =>
       supabaseAdmin
         .from('Contacts')
@@ -85,6 +99,13 @@ export async function computeSquareMatches(): Promise<{
         .order('id')
         .range(from, to),
     ),
+    pageAll((from, to) =>
+      supabaseAdmin
+        .from('Businesses')
+        .select('id, name, squareId')
+        .order('id')
+        .range(from, to),
+    ),
   ]);
 
   const byPhone = new Map<string, Set<number>>();
@@ -101,7 +122,21 @@ export async function computeSquareMatches(): Promise<{
     }
   }
 
-  const linkedSquareIds = new Set(linkedClients.map((c) => c.squareId));
+  const linkedSquareIds = new Set([
+    ...linkedClients.map((c) => c.squareId),
+    ...businesses.map((b) => b.squareId).filter(Boolean),
+  ]);
+  const businessesByName = new Map<string, Set<number>>();
+  for (const b of businesses) {
+    if (b.squareId) continue;
+    const key = normalizeBusinessName(b.name);
+    if (key) addTo(businessesByName, key, b.id);
+  }
+  // Business-name hits, kept only when unique on both sides.
+  const nameHits: {
+    customer: Omit<MatchRow, 'status' | 'clientId'>;
+    businessId: number;
+  }[] = [];
   const linkedClientIds = new Set(linkedClients.map((c) => c.id));
   const decidedIds = new Set(decided.map((d) => d.squareCustomerId));
 
@@ -116,6 +151,7 @@ export async function computeSquareMatches(): Promise<{
     toLink: 0,
     toReview: 0,
     duplicates: 0,
+    businesses: 0,
     noMatch: 0,
   };
 
@@ -138,7 +174,25 @@ export async function computeSquareMatches(): Promise<{
     const viaEmail = email ? byEmail.get(email) : undefined;
     const ids = new Set([...(viaPhone ?? []), ...(viaEmail ?? [])]);
     if (ids.size === 0) {
-      summary.noMatch++;
+      const name =
+        customer.companyName ||
+        [customer.givenName, customer.familyName].filter(Boolean).join(' ');
+      const hits = businessesByName.get(normalizeBusinessName(name));
+      if (hits?.size === 1) {
+        nameHits.push({
+          customer: {
+            squareCustomerId: customer.id,
+            squareName: name,
+            squarePhone: customer.phoneNumber ?? null,
+            squareEmail: customer.emailAddress ?? null,
+            candidateClientIds: [],
+            matchedOn: 'name',
+          },
+          businessId: [...hits][0],
+        });
+      } else {
+        summary.noMatch++;
+      }
       continue;
     }
 
@@ -190,6 +244,26 @@ export async function computeSquareMatches(): Promise<{
     if (handled.has(c.squareCustomerId)) continue;
     summary.toReview++;
     rows.push(toRow(c, 'ambiguous', null));
+  }
+
+  // A business named by two Square customers is left alone.
+  const claimsByBusiness = new Map<number, number>();
+  for (const h of nameHits) {
+    claimsByBusiness.set(
+      h.businessId,
+      (claimsByBusiness.get(h.businessId) ?? 0) + 1,
+    );
+  }
+  for (const h of nameHits) {
+    if (claimsByBusiness.get(h.businessId) === 1) {
+      summary.businesses++;
+      rows.push({
+        ...toRow(h.customer, 'linked', null),
+        businessId: h.businessId,
+      });
+    } else {
+      summary.noMatch++;
+    }
   }
 
   return { rows, summary };

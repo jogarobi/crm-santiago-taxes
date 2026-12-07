@@ -11,6 +11,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { TasksList } from '@/components/TasksList';
+import { OPEN_WHATS_NEW_EVENT } from '@/components/WhatsNewWorkItems';
 import { CreateTaskDialog } from '@/components/CreateTaskDialog';
 import { useStaff } from '@/hooks/use-staff';
 import { cn } from '@/lib/utils';
@@ -18,7 +19,7 @@ import { Segmented } from '@/components/ui/segmented';
 import type { TaskScope } from '@/lib/types/task';
 
 const SCOPES: { value: TaskScope; label: string }[] = [
-  { value: 'mine', label: 'All my tasks' },
+  { value: 'mine', label: 'Mine' },
   { value: 'assigned', label: 'Assigned to me' },
   { value: 'created', label: 'Created by me' },
 ];
@@ -33,7 +34,7 @@ export default function TasksPage() {
   const [createOpen, setCreateOpen] = useState(false);
 
   useEffect(() => {
-    document.title = 'Tasks | Santiago Taxes CRM';
+    document.title = 'Work | Santiago Taxes CRM';
   }, []);
 
   // Team view: no scope, optionally one staff member's tasks.
@@ -45,7 +46,7 @@ export default function TasksPage() {
     <div className='flex flex-col gap-6'>
       <div className='flex flex-wrap items-center justify-between gap-4'>
         <div className='flex flex-wrap items-center gap-2'>
-          <h1 className='mr-3 text-2xl font-semibold tracking-tight'>Tasks</h1>
+          <h1 className='mr-3 text-2xl font-semibold tracking-tight'>Work</h1>
           <Segmented
             label='Whose tasks'
             value={teamView ? null : scope}
@@ -55,10 +56,7 @@ export default function TasksPage() {
             }}
             options={SCOPES}
           />
-          <Select
-            value={teamView ?? ''}
-            onValueChange={(v) => setTeamView(v)}
-          >
+          <Select value={teamView ?? ''} onValueChange={(v) => setTeamView(v)}>
             <SelectTrigger
               className={cn(
                 'h-9 w-48 bg-white',
@@ -79,9 +77,23 @@ export default function TasksPage() {
           </Select>
         </div>
 
-        <Button className='cursor-pointer' onClick={() => setCreateOpen(true)}>
-          <PlusIcon /> New Task
-        </Button>
+        <div className='flex items-center gap-3'>
+          <button
+            type='button'
+            className='cursor-pointer text-sm text-purple hover:underline'
+            onClick={() =>
+              window.dispatchEvent(new Event(OPEN_WHATS_NEW_EVENT))
+            }
+          >
+            What&apos;s new
+          </button>
+          <Button
+            className='cursor-pointer'
+            onClick={() => setCreateOpen(true)}
+          >
+            <PlusIcon /> New work item
+          </Button>
+        </div>
       </div>
 
       <div className='flex flex-col gap-4 rounded-2xl border border-neutral-200/80 bg-white p-6 shadow-xs'>
@@ -92,11 +104,11 @@ export default function TasksPage() {
               {teamView === EVERYONE ? (
                 <span>
                   Showing <strong className='font-semibold'>everyone’s</strong>{' '}
-                  open tasks
+                  open work
                 </span>
               ) : (
                 <span>
-                  Showing tasks assigned to{' '}
+                  Showing work assigned to{' '}
                   <strong className='font-semibold'>
                     {(() => {
                       const m = staffData?.data?.find(
@@ -114,7 +126,7 @@ export default function TasksPage() {
               className='cursor-pointer bg-white'
               onClick={() => setTeamView(null)}
             >
-              <XIcon /> Back to my tasks
+              <XIcon /> Back to mine
             </Button>
           </div>
         )}

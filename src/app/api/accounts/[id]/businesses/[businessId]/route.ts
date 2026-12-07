@@ -20,6 +20,7 @@ type BusinessRow = {
   updatedAt: string | null;
   updatedBy: string | null;
   BusinessTypes?: { id: number; name: string } | null;
+  squareId?: string | null;
 };
 
 function mapBusiness(b: BusinessRow, accountId: number) {
@@ -38,6 +39,7 @@ function mapBusiness(b: BusinessRow, accountId: number) {
     createdBy: b.createdBy,
     updatedAt: b.updatedAt,
     updatedBy: b.updatedBy,
+    squareId: b.squareId ?? null,
     entity: b.BusinessTypes
       ? { id: b.BusinessTypes.id, name: b.BusinessTypes.name }
       : undefined,

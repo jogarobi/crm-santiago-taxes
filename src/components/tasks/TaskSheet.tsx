@@ -25,6 +25,13 @@ import { HistoryTab } from '@/components/HistoryTab';
 import { ServiceBadge } from '@/components/ServiceBadge';
 import { useDeleteTask, useTask, useUpdateTask } from '@/hooks/use-tasks';
 import { useStaff } from '@/hooks/use-staff';
+import { useServiceStages } from '@/hooks/use-service-stages';
+import { StageStepper } from '@/components/tasks/StageStepper';
+import {
+  LinkToService,
+  StatusLog,
+  SubItems,
+} from '@/components/tasks/WorkItemParts';
 import { fmtDate } from '@/lib/dates';
 import { recurrenceLabel } from '@/lib/tasks';
 import type {
@@ -84,6 +91,8 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
   };
 
   const party = partyLink(task);
+  const isService = !!task.serviceId;
+  const { data: stages = [] } = useServiceStages(task.serviceId ?? null);
 
   return (
     <div className='flex flex-col gap-5 px-4 pb-8'>
@@ -110,9 +119,7 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
             {party.label}
           </Link>
         )}
-        {task.caseServiceName && (
-          <ServiceBadge name={`${task.caseServiceName} case`} />
-        )}
+        {task.serviceName && <ServiceBadge name={task.serviceName} />}
         {task.recurrence && (
           <span className='flex items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-0.5 text-neutral-700'>
             <RepeatIcon size={12} /> {recurrenceLabel(task.recurrence)}
@@ -120,8 +127,31 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
         )}
       </div>
 
+      {isService && task.stageId ? (
+        <section className='flex flex-col gap-2'>
+          <Label>Stage</Label>
+          <StageStepper
+            stages={stages}
+            currentStageId={task.stageId}
+            disabled={update.isPending}
+            onMove={(stage) => {
+              if (
+                stage.isTerminal &&
+                !confirm(`Move to "${stage.name}"? This finishes the item.`)
+              )
+                return;
+              save({ stageId: stage.id });
+            }}
+          />
+        </section>
+      ) : (
+        !task.parentTaskId && (
+          <LinkToService onSave={save} saving={update.isPending} />
+        )
+      )}
+
       <div className='grid grid-cols-2 gap-4'>
-        <div className='flex flex-col gap-1.5'>
+        <div className={isService ? 'hidden' : 'flex flex-col gap-1.5'}>
           <Label>Status</Label>
           <Select
             value={task.status}
@@ -172,7 +202,7 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
             }}
           />
         </div>
-        <div className='flex flex-col gap-1.5'>
+        <div className={isService ? 'hidden' : 'flex flex-col gap-1.5'}>
           <Label>Repeat</Label>
           <Select
             value={task.recurrence?.freq ?? NO_REPEAT}
@@ -234,6 +264,18 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
       {notice && <p className='text-sm text-green-700'>{notice}</p>}
       {error && <p className='text-sm text-red-600'>{error}</p>}
 
+      {!task.parentTaskId && (
+        <section className='flex flex-col gap-2'>
+          <h3 className='font-semibold'>Sub-items</h3>
+          <SubItems item={task} />
+        </section>
+      )}
+
+      <section className='flex flex-col gap-2'>
+        <h3 className='font-semibold'>Status log</h3>
+        <StatusLog taskId={task.id} />
+      </section>
+
       <section className='flex flex-col gap-2'>
         <h3 className='font-semibold'>History</h3>
         <HistoryTab taskId={task.id} hideFilters />
@@ -250,7 +292,7 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
           className='cursor-pointer text-red-700'
           disabled={remove.isPending}
           onClick={async () => {
-            if (!confirm('Delete this task?')) return;
+            if (!confirm('Delete this work item?')) return;
             try {
               await remove.mutateAsync(task.id);
               onClose();
@@ -281,14 +323,16 @@ export function TaskSheet({
     <Sheet open={taskId !== null} onOpenChange={onOpenChange}>
       <SheetContent className='w-full overflow-y-auto sm:max-w-xl'>
         <SheetHeader>
-          <SheetTitle>Task</SheetTitle>
+          <SheetTitle>
+            {task?.parentTaskId ? 'Sub-item' : 'Work item'}
+          </SheetTitle>
           <SheetDescription>
             {task?.assigneeName ? `Assigned to ${task.assigneeName}` : ''}
           </SheetDescription>
         </SheetHeader>
         {isLoading || !task ? (
           <div className='flex items-center gap-2 p-4 text-sm text-neutral-500'>
-            <Loader2 className='size-4 animate-spin' /> Loading task...
+            <Loader2 className='size-4 animate-spin' /> Loading…
           </div>
         ) : (
           <TaskBody

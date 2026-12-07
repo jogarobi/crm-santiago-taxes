@@ -75,9 +75,10 @@ export async function GET(request: Request) {
     const { data: openCaseRows, error: casesError } =
       clientIds.length || businessIds.length
         ? await supabaseAdmin
-            .from('Cases')
-            .select('clientId, businessId, Services(name)')
-            .is('closedAt', null)
+            .from('Tasks')
+            .select('clientId, businessId, Services!Tasks_serviceId_fkey(name)')
+            .not('serviceId', 'is', null)
+            .is('completedAt', null)
             .or(
               [
                 clientIds.length && `clientId.in.(${clientIds.join(',')})`,

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { apiRequirePermission } from '@/lib/auth-utils';
+import { apiRequirePermission, getCurrentStaff } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { logHistory, summarize } from '@/lib/history';
 import {
@@ -9,18 +9,15 @@ import {
   nextDueDate,
   parseRecurrence,
   splitContent,
+  STAGE_ERRORS,
+  STATUS_LABELS,
+  statusLabel,
 } from '@/lib/server/tasks';
 import type { Database } from '@/db/db.types';
 import type { RecurrenceFreq } from '@/lib/types/task';
 
 type TaskUpdate = Database['public']['Tables']['Tasks']['Update'];
 type Params = { params: Promise<{ id: string }> };
-
-const STATUS_LABELS: Record<string, string> = {
-  todo: 'To do',
-  in_progress: 'In progress',
-  done: 'Done',
-};
 
 async function parseId(params: Params['params']): Promise<number | null> {
   const { id } = await params;
@@ -120,6 +117,24 @@ export async function PUT(request: Request, { params }: Params) {
       update.content = contentFrom(title, details);
     }
 
+    // Service items take their status from their stage.
+    const stageId =
+      body.stageId === undefined || body.stageId === null
+        ? null
+        : Number(body.stageId);
+    if (stageId !== null && (!Number.isInteger(stageId) || stageId <= 0)) {
+      return NextResponse.json({ error: 'Invalid stageId' }, { status: 400 });
+    }
+    if (
+      existing.serviceId &&
+      body.status !== undefined &&
+      body.status !== existing.status
+    ) {
+      return NextResponse.json(
+        { error: 'Move a service item by changing its stage.' },
+        { status: 400 },
+      );
+    }
     if (body.status !== undefined && body.status !== existing.status) {
       update.status = body.status;
       update.completedAt = body.status === 'done' ? now : null;
@@ -166,7 +181,52 @@ export async function PUT(request: Request, { params }: Params) {
     const after = { ...existing, ...update };
     let next = null;
     let saved;
-    if (existing.status !== 'done' && after.status === 'done' && after.recurrenceFreq) {
+    let stageMove: { from: string | null; to: string; moved: boolean } | null =
+      null;
+    if (stageId !== null) {
+      // Move first: if the stage is refused, nothing has been saved yet.
+      const me = await getCurrentStaff(session);
+      const { data: move, error: moveError } = await supabaseAdmin.rpc(
+        'move_task_stage',
+        {
+          p_task: taskId,
+          p_stage: stageId,
+          p_actor_uid: session.user.id,
+          p_actor_staff: me?.id ?? null,
+          p_update: {},
+        },
+      );
+      if (moveError) {
+        const known = STAGE_ERRORS[moveError.message];
+        if (known) {
+          return NextResponse.json(
+            { error: known.message },
+            { status: known.status },
+          );
+        }
+        throw moveError;
+      }
+      const row = move?.[0];
+      stageMove = row
+        ? { from: row.from_stage, to: row.to_stage, moved: row.moved }
+        : null;
+
+      // Then the other edits, minus what the stage decides.
+      const edits: TaskUpdate = { ...update };
+      delete edits.status;
+      delete edits.completedAt;
+      if (row?.is_terminal) delete edits.waitingOn;
+      const { error: editError } = await supabaseAdmin
+        .from('Tasks')
+        .update(edits)
+        .eq('id', taskId);
+      if (editError) throw editError;
+      saved = await supabaseAdmin
+        .from('Tasks')
+        .select(TASK_SELECT)
+        .eq('id', taskId)
+        .single();
+    } else if (existing.status !== 'done' && after.status === 'done' && after.recurrenceFreq) {
       const due = nextDueDate(after.dueAt ? new Date(after.dueAt) : new Date(now), {
         freq: after.recurrenceFreq as RecurrenceFreq,
         interval: after.recurrenceInterval,
@@ -215,7 +275,23 @@ export async function PUT(request: Request, { params }: Params) {
       changes.push('details');
     }
     let historyTitle: string | null = null;
-    if (existing.status !== updated.status) {
+    let fromStatus: string | null = null;
+    let toStatus: string | null = null;
+    const fromLabel = statusLabel(existing.status, existing.waitingOn);
+    const toLabel = statusLabel(updated.status, updated.waitingOn);
+    if (stageMove?.moved) {
+      fromStatus = stageMove.from;
+      toStatus = stageMove.to;
+      historyTitle = stageMove.from
+        ? `${name}: ${stageMove.from} → ${stageMove.to}`
+        : `${name} linked to ${updated.Services?.name ?? 'a service'} at ${stageMove.to}`;
+    } else if (!updated.serviceId && fromLabel !== toLabel) {
+      fromStatus = fromLabel;
+      toStatus = toLabel;
+    }
+    if (historyTitle) {
+      // Stage move already described.
+    } else if (existing.status !== updated.status) {
       historyTitle =
         updated.status === 'done'
           ? `Task completed: ${name}`
@@ -234,11 +310,12 @@ export async function PUT(request: Request, { params }: Params) {
         session,
         clientId: updated.clientId,
         businessId: updated.businessId,
-        caseId: updated.caseId,
         category: 'work',
         title: historyTitle,
         entity: 'task',
         entityId: updated.id,
+        fromStatus,
+        toStatus,
       });
     }
 
@@ -284,7 +361,6 @@ export async function DELETE(_request: Request, { params }: Params) {
       session,
       clientId: existing.clientId,
       businessId: existing.businessId,
-      caseId: existing.caseId,
       category: 'work',
       title: `Task deleted: ${summarize(existing.title, 60)}`,
       entity: 'task',

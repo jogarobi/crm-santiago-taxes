@@ -5,6 +5,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import {
   linkClientToSquare,
   SquareLinkError,
+  unlinkBusinessFromSquare,
   unlinkClientFromSquare,
 } from '@/lib/server/square-customers';
 
@@ -76,6 +77,14 @@ export async function PATCH(request: Request, { params }: Params) {
         .update({ status: 'dismissed', ...decided })
         .eq('id', id);
     } else {
+      if (match.status === 'linked' && match.businessId) {
+        await unlinkBusinessFromSquare({
+          businessId: match.businessId,
+          session: auth.session,
+          reason: 'Square match undone',
+        });
+        return NextResponse.json({ success: true });
+      }
       if (match.status !== 'linked' || !match.clientId) {
         return NextResponse.json(
           { error: 'This match is not linked' },

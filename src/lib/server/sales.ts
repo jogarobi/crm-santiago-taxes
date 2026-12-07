@@ -97,11 +97,18 @@ export function listPayments(from: string, to: string): Promise<SalePayment[]> {
   });
 }
 
-export type CustomerRef = { accountId: number | null; name: string };
+export type CustomerRef = {
+  accountId: number | null;
+  name: string;
+  /** Set when the Square customer is linked to a business. */
+  businessId?: number | null;
+  /** Profile URL of the linked business. */
+  businessPath?: string | null;
+};
 
 /**
- * Names for Square customer ids: CRM clients first (linked by
- * Clients.squareId), then Square's own customer record.
+ * Names for Square customer ids: CRM clients first (Clients.squareId), then
+ * businesses (Businesses.squareId), then Square's own customer record.
  */
 export async function resolveCustomers(
   ids: string[],
@@ -123,6 +130,27 @@ export async function resolveCustomers(
           name: `${c.firstName} ${c.lastName}`.trim(),
         });
       }
+    }
+  }
+
+  const notClients = unique.filter((id) => !out.has(id));
+  for (let i = 0; i < notClients.length; i += 200) {
+    const { data, error } = await supabaseAdmin
+      .from('Businesses')
+      .select('id, name, squareId, ClientBusiness(clientId)')
+      .in('squareId', notClients.slice(i, i + 200));
+    if (error) throw error;
+    for (const b of data ?? []) {
+      if (!b.squareId) continue;
+      const ownerId = b.ClientBusiness?.[0]?.clientId;
+      out.set(b.squareId, {
+        accountId: null,
+        name: b.name,
+        businessId: b.id,
+        businessPath: ownerId
+          ? `/clients/${ownerId}/businesses/${b.id}`
+          : '/businesses',
+      });
     }
   }
 

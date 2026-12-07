@@ -126,12 +126,18 @@ Known permission issues:
   `title` or `body`. Notes are history rows with `category = 'note'`. The legacy `Notes`
   table is read-only and kept until the copy is signed off; do not write to it.
   `GET /api/history` serves the History tab with keyset pagination on `(occurredAt, id)`.
-- **Cases.** A case (`Cases`) is a service being delivered to a client or business. It sits in
-  one of the service's ordered `ServiceStages`. A final stage (`isTerminal`) closes it. Moving
-  stages goes through `PATCH /api/cases/[id]`, which logs history and creates that stage's
-  `ServiceTaskTemplates` tasks (`src/lib/server/cases.ts`). A service with no stages can't
-  have cases. Stages are managed per service under `/api/services/[id]/stages` and
-  `/templates`. Tasks and history rows link to a case through `caseId`.
+- **Work items.** Tasks and cases are one thing: a row in `Tasks`, shown as "Work". An item
+  with `serviceId` is a *service item*: it sits in one of that service's ordered
+  `ServiceStages` (`stageId`, `stageChangedAt`), and its `status` comes from the stage (a final
+  `isTerminal` stage sets `done` and `completedAt`). Start one with `POST /api/tasks` +
+  `serviceId` (`start_service_item`); move it with `PUT /api/tasks/[id]` + `stageId`
+  (`move_task_stage`, which also links a general item to a service). Entering a stage creates
+  that stage's `ServiceTaskTemplates` as **sub-items** (`parentTaskId`). Items without a service
+  use To do / In progress / Waiting (`waitingOn`) / Done. Every status or stage change is
+  logged to `Activities` with `fromStatus`/`toStatus` (the status log). A service with no
+  stages can't start work. Embed the stage as `ServiceStages!Tasks_stageId_fkey(...)`.
+  The `Cases` table is **read-only legacy**, copied into Tasks by `work_items_cutover`; don't
+  write to it. `case` in the permission matrix now means service work.
 - **Tasks.** `title` (required, max 200) and `details` replace the free-text `content`. The
   API keeps `content` in sync (`contentFrom` in `src/lib/server/tasks.ts`), and the
   `tasks_fill_title` trigger fills `title` from `content` for any writer that only sends
@@ -182,8 +188,11 @@ Known permission issues:
   (`/api/square-customers/match`, `src/lib/server/square-match.ts`). Unique matches link in
   one call to the `apply_square_matches` function; others wait in `SquareCustomerMatches`
   for review. Rows a person linked, dismissed or undid are never changed by later runs.
+- Businesses link to Square too (`Businesses.squareId`, unique; `linkBusinessToSquare`). A
+  Square customer belongs to a client **or** a business, never both. Payments link business
+  customers to the business; the match job also links unique exact business-name matches.
 - The webhook adds new phones/emails from `customer.updated` to the linked client's contacts
-  and unlinks on `customer.deleted` (also sent for merges).
+  and unlinks the client or business on `customer.deleted` (also sent for merges).
 
 ### Sensitive data
 

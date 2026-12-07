@@ -15,6 +15,7 @@ import {
 } from './ui/select';
 import { Loader2, SearchIcon, UserIcon, Building2Icon } from 'lucide-react';
 import { useCreateTask } from '@/hooks/use-tasks';
+import { useServices } from '@/hooks/use-services';
 import { useStaff } from '@/hooks/use-staff';
 import { useAccounts } from '@/hooks/use-accounts';
 import { useAllBusinesses } from '@/hooks/use-businesses';
@@ -28,9 +29,13 @@ interface CreateTaskDialogProps {
   onOpenChange: (open: boolean) => void;
   accountId?: number;
   businessId?: number;
-  /** Links the task to a case (its client or business should be passed too). */
-  caseId?: number;
+  /** Preselects a service: the item starts at that service's first stage. */
+  defaultServiceId?: number;
+  /** Creates a sub-item of this work item. */
+  parentTaskId?: number;
 }
+
+const NO_SERVICE = 'none';
 
 type LinkType = 'none' | 'client' | 'business';
 
@@ -39,7 +44,8 @@ export function CreateTaskDialog({
   onOpenChange,
   accountId: propAccountId,
   businessId: propBusinessId,
-  caseId,
+  defaultServiceId,
+  parentTaskId,
 }: CreateTaskDialogProps) {
   const createTask = useCreateTask();
   const session = useSessionUser();
@@ -52,6 +58,12 @@ export function CreateTaskDialog({
   const [dueDate, setDueDate] = useState('');
   const [repeat, setRepeat] = useState<'none' | RecurrenceFreq>('none');
   const [assignedTo, setAssignedTo] = useState('');
+  // null until the person picks: falls back to the preselected service.
+  const [pickedService, setServiceId] = useState<string | null>(null);
+  const serviceId =
+    pickedService ?? (defaultServiceId ? String(defaultServiceId) : NO_SERVICE);
+  const { data: servicesData } = useServices({ isActive: true, limit: 100 });
+  const services = servicesData?.services ?? [];
   const [error, setError] = useState<string | null>(null);
 
   // Link type selection
@@ -126,7 +138,8 @@ export function CreateTaskDialog({
     e.preventDefault();
     setError(null);
 
-    if (!content.trim()) {
+    const startService = serviceId !== NO_SERVICE && !parentTaskId;
+    if (!content.trim() && !startService) {
       setError('Please enter a title');
       return;
     }
@@ -164,8 +177,12 @@ export function CreateTaskDialog({
         title: content.trim(),
         details: details.trim() || null,
         dueAt: dueDate ? new Date(`${dueDate}T12:00:00`).toISOString() : null,
-        recurrence: repeat === 'none' ? null : { freq: repeat, interval: 1 },
-        caseId,
+        recurrence:
+          repeat === 'none' || startService
+            ? null
+            : { freq: repeat, interval: 1 },
+        serviceId: startService ? Number(serviceId) : undefined,
+        parentTaskId,
         status: 'todo',
         assignedTo: assignedTo.trim() || undefined,
         accountId: finalAccountId,
@@ -178,6 +195,7 @@ export function CreateTaskDialog({
       setDueDate('');
       setRepeat('none');
       setAssignedTo('');
+      setServiceId(null);
       setLinkType('none');
       setSelectedAccount(null);
       setSelectedBusiness(null);
@@ -191,6 +209,7 @@ export function CreateTaskDialog({
     if (!newOpen) {
       setContent('');
       setAssignedTo('');
+      setServiceId(null);
       setError(null);
       setLinkType('none');
       setSelectedAccount(null);
@@ -348,7 +367,9 @@ export function CreateTaskDialog({
               ? linkType === 'client'
                 ? 'Select Client for Task'
                 : 'Select Business for Task'
-              : 'Create New Task'}
+              : parentTaskId
+                ? 'Add sub-item'
+                : 'New work item'}
           </DialogTitle>
         </DialogHeader>
 
@@ -475,13 +496,43 @@ export function CreateTaskDialog({
                 </>
               )}
 
+              {!parentTaskId && (
+                <div className='flex flex-col gap-3'>
+                  <Label htmlFor='service'>Service (optional)</Label>
+                  <Select value={serviceId} onValueChange={setServiceId}>
+                    <SelectTrigger id='service' className='w-full'>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NO_SERVICE}>
+                        None: a general to-do
+                      </SelectItem>
+                      {services.map((s) => (
+                        <SelectItem key={s.id} value={String(s.id)}>
+                          {s.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {serviceId !== NO_SERVICE && (
+                    <p className='text-xs text-neutral-500'>
+                      Starts at the service&apos;s first stage and adds its
+                      sub-items.
+                    </p>
+                  )}
+                </div>
+              )}
+
               <div className='flex flex-col gap-3'>
-                <Label htmlFor='content'>Title</Label>
+                <Label htmlFor='content'>
+                  Title
+                  {serviceId !== NO_SERVICE && !parentTaskId && ' (optional)'}
+                </Label>
                 <Input
                   id='content'
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
-                  required
+                  required={serviceId === NO_SERVICE || !!parentTaskId}
                   maxLength={200}
                   placeholder='e.g. Request W-2s from client'
                   autoFocus={isContextMode}

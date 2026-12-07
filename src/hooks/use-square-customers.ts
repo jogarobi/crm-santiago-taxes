@@ -8,6 +8,7 @@ import { accountSummaryKeys } from '@/hooks/use-account-summary';
 import { appointmentKeys } from '@/hooks/use-appointments';
 import { historyKeys } from '@/hooks/use-history';
 import { paymentKeys } from '@/hooks/use-payments';
+import { businessKeys } from '@/hooks/use-businesses';
 
 async function send<T>(url: string, init: RequestInit): Promise<T> {
   const res = await fetch(url, init);
@@ -73,5 +74,45 @@ export function useUnlinkSquareCustomer() {
         method: 'DELETE',
       }),
     onSuccess: (_, accountId) => invalidateSquareViews(queryClient, accountId),
+  });
+}
+
+/** Links a business to a Square customer. */
+export function useLinkBusinessSquare() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      businessId,
+      squareCustomerId,
+    }: {
+      businessId: number;
+      squareCustomerId: string;
+    }) =>
+      send<{ success: true }>(`/api/businesses/${businessId}/square/link`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ squareCustomerId }),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: paymentKeys.all });
+      queryClient.invalidateQueries({ queryKey: businessKeys.all });
+      queryClient.invalidateQueries({ queryKey: historyKeys.all });
+    },
+  });
+}
+
+/** Removes a business's Square link. */
+export function useUnlinkBusinessSquare() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (businessId: number) =>
+      send<{ success: true }>(`/api/businesses/${businessId}/square/link`, {
+        method: 'DELETE',
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: paymentKeys.all });
+      queryClient.invalidateQueries({ queryKey: businessKeys.all });
+      queryClient.invalidateQueries({ queryKey: historyKeys.all });
+    },
   });
 }

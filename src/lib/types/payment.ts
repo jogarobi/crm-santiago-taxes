@@ -12,7 +12,14 @@ export interface PaymentRow {
   receiptUrl: string | null;
   receiptNumber: string | null;
   orderId: string | null;
-  customer: { squareId: string; accountId: number | null; name: string } | null;
+  customer: {
+    squareId: string;
+    accountId: number | null;
+    name: string;
+    /** Set when the Square customer is linked to a business. */
+    businessId?: number | null;
+    businessPath?: string | null;
+  } | null;
 }
 
 export interface PaymentsSummary {

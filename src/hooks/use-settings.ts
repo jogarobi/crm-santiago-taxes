@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { STALLED_AFTER_DAYS } from '@/lib/cases';
+import { STALLED_AFTER_DAYS } from '@/lib/work';
 import type { AppSettings } from '@/lib/types/settings';
 
 export const settingsKeys = { all: ['app-settings'] as const };

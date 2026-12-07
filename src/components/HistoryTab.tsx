@@ -162,13 +162,10 @@ function HistoryItem({
           <span>{entry.staffName?.split(' ')[0] ?? 'System'}</span>
           <span className='text-neutral-300'>·</span>
           <span>{when(entry.occurredAt)}</span>
-          {(entry.caseName || entry.serviceName) && (
+          {entry.serviceName && (
             <>
               <span className='text-neutral-300'>·</span>
-              <ServiceBadge
-                name={entry.caseName ?? entry.serviceName}
-                variant='dot'
-              />
+              <ServiceBadge name={entry.serviceName} variant='dot' />
             </>
           )}
           {long && (
@@ -196,13 +193,12 @@ function HistoryItem({
 }
 
 /**
- * Unified timeline for a client, business, case or task: work, contacts,
+ * Unified timeline for a client, business or work item: work, contacts,
  * notes, appointments, payments and changes, newest first.
  */
 export function HistoryTab({
   accountId,
   businessId,
-  caseId,
   taskId,
   hideFilters,
   onLogContact,
@@ -211,7 +207,6 @@ export function HistoryTab({
 }: {
   accountId?: number;
   businessId?: number;
-  caseId?: number;
   taskId?: number;
   /** Hide the category filters (for short, single-record timelines). */
   hideFilters?: boolean;
@@ -227,7 +222,7 @@ export function HistoryTab({
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = useHistory({ accountId, businessId, caseId, taskId, category });
+  } = useHistory({ accountId, businessId, taskId, category });
   const entries = data?.pages.flatMap((p) => p.entries) ?? [];
   const standalone = !!(onLogContact || onAddNote);
 

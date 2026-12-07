@@ -30,12 +30,12 @@ function StalledDaysForm({ initial }: { initial: number }) {
   return (
     <div className='flex flex-col gap-2'>
       <label className='text-sm font-medium' htmlFor='stalledDays'>
-        Stalled cases
+        Stalled work
       </label>
       <p className='text-sm text-neutral-600'>
-        An open case counts as stalled after this many days with no stage change
-        and no history entry. It shows on the home screen and is flagged on case
-        cards.
+        An open service work item counts as stalled after this many days with
+        no stage change and no history entry. It shows on the home screen and is
+        flagged on work cards.
       </p>
       <div className='flex items-center gap-2'>
         <Input

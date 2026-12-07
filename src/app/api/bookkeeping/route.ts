@@ -25,12 +25,13 @@ export async function GET() {
     if (serviceIds.length === 0) return NextResponse.json({ rows: [] });
 
     const { data: cases, error } = await supabaseAdmin
-      .from('Cases')
+      .from('Tasks')
       .select(
-        'id, businessId, Businesses(name, reconciledThrough, ClientBusiness(clientId)), Staff(firstName, lastName), ServiceStages!Cases_stageId_fkey(name)',
+        'id, businessId, Businesses(name, reconciledThrough, ClientBusiness(clientId)), Staff!tasks_staffid_fkey(firstName, lastName), ServiceStages!Tasks_stageId_fkey(name)',
       )
       .in('serviceId', serviceIds)
-      .is('closedAt', null)
+      .is('completedAt', null)
+      .is('parentTaskId', null)
       .not('businessId', 'is', null);
     if (error) throw error;
 
@@ -65,7 +66,7 @@ export async function GET() {
       const staff = c.Staff as { firstName: string; lastName: string } | null;
       const businessId = c.businessId as number;
       return {
-        caseId: c.id,
+        taskId: c.id,
         businessId,
         businessName: b?.name ?? `Business #${businessId}`,
         accountId: b?.ClientBusiness?.[0]?.clientId ?? null,

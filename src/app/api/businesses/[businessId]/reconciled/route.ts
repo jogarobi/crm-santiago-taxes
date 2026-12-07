@@ -63,29 +63,9 @@ export async function PATCH(
         { status: 404 },
       );
 
-    // Attach the entry to the open bookkeeping case, if there is one.
-    const { data: services } = await supabaseAdmin
-      .from('Services')
-      .select('id')
-      .ilike('name', '%bookkeeping%');
-    const { data: openCase } = services?.length
-      ? await supabaseAdmin
-          .from('Cases')
-          .select('id')
-          .eq('businessId', id)
-          .in(
-            'serviceId',
-            services.map((s) => s.id),
-          )
-          .is('closedAt', null)
-          .limit(1)
-          .maybeSingle()
-      : { data: null };
-
     await logHistory({
       session: auth.session,
       businessId: id,
-      caseId: openCase?.id ?? null,
       category: 'work',
       title: value
         ? `Books reconciled through ${format(parseMonth(value), 'MMMM yyyy')}`

@@ -25,6 +25,45 @@ function isUniqueViolation(error: unknown): boolean {
   return (error as { code?: string } | null)?.code === '23505';
 }
 
+/** Who a Square customer is linked to: a client, a business, or nobody. */
+export async function squareOwner(
+  squareCustomerId: string,
+): Promise<{ kind: 'client' | 'business'; id: number } | null> {
+  const [client, business] = await Promise.all([
+    supabaseAdmin
+      .from('Clients')
+      .select('id')
+      .eq('squareId', squareCustomerId)
+      .maybeSingle(),
+    supabaseAdmin
+      .from('Businesses')
+      .select('id')
+      .eq('squareId', squareCustomerId)
+      .maybeSingle(),
+  ]);
+  if (client.error) throw client.error;
+  if (business.error) throw business.error;
+  if (client.data) return { kind: 'client', id: client.data.id };
+  if (business.data) return { kind: 'business', id: business.data.id };
+  return null;
+}
+
+/** Square customer ids (of `ids`) already linked to any client or business. */
+async function linkedSquareIds(ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const [clients, businesses] = await Promise.all([
+    supabaseAdmin.from('Clients').select('squareId').in('squareId', ids),
+    supabaseAdmin.from('Businesses').select('squareId').in('squareId', ids),
+  ]);
+  if (clients.error) throw clients.error;
+  if (businesses.error) throw businesses.error;
+  return new Set(
+    [...(clients.data ?? []), ...(businesses.data ?? [])]
+      .map((r) => r.squareId)
+      .filter((id): id is string => !!id),
+  );
+}
+
 /**
  * Links a CRM client to a Square customer. This is the only place that sets
  * Clients.squareId: it also attaches that customer's unlinked appointments
@@ -42,15 +81,12 @@ export async function linkClientToSquare({
   /** Shown in the history entry, e.g. "match job" or "payments". */
   source?: string;
 }): Promise<{ appointmentsLinked: number }> {
-  const { data: owner, error: ownerError } = await supabaseAdmin
-    .from('Clients')
-    .select('id')
-    .eq('squareId', squareCustomerId)
-    .maybeSingle();
-  if (ownerError) throw ownerError;
-  if (owner && owner.id !== clientId) {
+  const owner = await squareOwner(squareCustomerId);
+  if (owner && !(owner.kind === 'client' && owner.id === clientId)) {
     throw new SquareLinkError(
-      'This Square customer is already linked to another client.',
+      owner.kind === 'business'
+        ? 'This Square customer is already linked to a business.'
+        : 'This Square customer is already linked to another client.',
     );
   }
 
@@ -225,12 +261,7 @@ export async function ensureSquareCustomer(
   // email that no other client has, rather than adding another duplicate.
   const found = await findSquareCustomers({ phone, email });
   if (found.length > 0) {
-    const { data: taken, error: takenError } = await supabaseAdmin
-      .from('Clients')
-      .select('squareId')
-      .in('squareId', found);
-    if (takenError) throw takenError;
-    const used = new Set((taken ?? []).map((c) => c.squareId));
+    const used = await linkedSquareIds(found);
     const existing = found.find((id) => !used.has(id));
     if (existing) {
       await linkClientToSquare({
@@ -341,4 +372,109 @@ export async function addSquareContacts(
     createdBy: 'square',
   });
   return added.length;
+}
+
+/**
+ * Links a business to a Square customer, so its Square payments show under
+ * the business. Refused when the customer belongs to a client or another
+ * business. Logs history on the business.
+ */
+export async function linkBusinessToSquare({
+  businessId,
+  squareCustomerId,
+  session,
+  source,
+}: {
+  businessId: number;
+  squareCustomerId: string;
+  session?: SessionLike | null;
+  source?: string;
+}): Promise<void> {
+  const owner = await squareOwner(squareCustomerId);
+  if (owner && !(owner.kind === 'business' && owner.id === businessId)) {
+    throw new SquareLinkError(
+      owner.kind === 'client'
+        ? 'This Square customer is already linked to a client.'
+        : 'This Square customer is already linked to another business.',
+    );
+  }
+
+  const { data: business, error } = await supabaseAdmin
+    .from('Businesses')
+    .select('id, squareId')
+    .eq('id', businessId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!business) throw new SquareLinkError('Business not found.', 404);
+  if (business.squareId === squareCustomerId) return;
+  if (business.squareId) {
+    throw new SquareLinkError(
+      'This business is already linked to a different Square customer. Unlink it first.',
+    );
+  }
+
+  const { error: updateError } = await supabaseAdmin
+    .from('Businesses')
+    .update({
+      squareId: squareCustomerId,
+      updatedAt: new Date().toISOString(),
+      updatedBy: session?.user.id ?? 'system',
+    })
+    .eq('id', businessId);
+  if (updateError) {
+    if (isUniqueViolation(updateError)) {
+      throw new SquareLinkError(
+        'This Square customer is already linked to another business.',
+      );
+    }
+    throw updateError;
+  }
+
+  await logHistory({
+    session,
+    businessId,
+    category: 'system',
+    title: `Linked to Square customer${source ? ` (${source})` : ''}`,
+  });
+}
+
+/** Removes a business's Square link and retires its match-job row. */
+export async function unlinkBusinessFromSquare({
+  businessId,
+  session,
+  reason,
+}: {
+  businessId: number;
+  session?: SessionLike | null;
+  reason?: string;
+}): Promise<void> {
+  const { data: business, error } = await supabaseAdmin
+    .from('Businesses')
+    .select('squareId')
+    .eq('id', businessId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!business) throw new SquareLinkError('Business not found.', 404);
+  if (!business.squareId) return;
+
+  const now = new Date().toISOString();
+  const actor = session?.user.id ?? 'system';
+  const { error: updateError } = await supabaseAdmin
+    .from('Businesses')
+    .update({ squareId: null, updatedAt: now, updatedBy: actor })
+    .eq('id', businessId);
+  if (updateError) throw updateError;
+
+  await supabaseAdmin
+    .from('SquareCustomerMatches')
+    .update({ status: 'unlinked', decidedBy: actor, decidedAt: now })
+    .eq('squareCustomerId', business.squareId)
+    .eq('status', 'linked');
+
+  await logHistory({
+    session,
+    businessId,
+    category: 'system',
+    title: reason ?? 'Unlinked from Square customer',
+  });
 }

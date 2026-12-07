@@ -15,9 +15,9 @@ export interface HistoryEntry {
   businessId: number | null;
   /** Business name, or the client's full name, when the entry has one. */
   partyName: string | null;
-  caseId: number | null;
-  /** Service name of the linked case, shown in the entry's details line. */
-  caseName: string | null;
+  /** Status log: previous and new stage name or status label. */
+  fromStatus: string | null;
+  toStatus: string | null;
   category: HistoryCategory;
   title: string;
   body: string | null;

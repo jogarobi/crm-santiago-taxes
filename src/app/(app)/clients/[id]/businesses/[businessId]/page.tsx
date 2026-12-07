@@ -49,8 +49,8 @@ import { NoteDetailDialog } from '@/components/NoteDetailDialog';
 import { EditBusinessDialog } from '@/components/EditBusinessDialog';
 import { DeleteBusinessDialog } from '@/components/DeleteBusinessDialog';
 import { LogTouchpointDialog } from '@/components/LogTouchpointDialog';
-import { CasesPanel } from '@/components/cases/CasesPanel';
-import { OpenCaseDialog } from '@/components/cases/OpenCaseDialog';
+import { WorkPanel } from '@/components/tasks/WorkPanel';
+import { BusinessSquareLink } from '@/components/BusinessSquareLink';
 import { CreateTaskDialog } from '@/components/CreateTaskDialog';
 import { TasksList } from '@/components/TasksList';
 import type { Note } from '@/lib/types/note';
@@ -144,7 +144,6 @@ export default function BusinessDetailPage({ params }: Props) {
   const [noteDetailDialogOpen, setNoteDetailDialogOpen] = useState(false);
   const [logTouchpointDialogOpen, setLogTouchpointDialogOpen] = useState(false);
   const [createTaskDialogOpen, setCreateTaskDialogOpen] = useState(false);
-  const [openCaseDialogOpen, setOpenCaseDialogOpen] = useState(false);
 
   const handleNoteClick = (note: Note) => {
     setSelectedNote(note);
@@ -219,6 +218,10 @@ export default function BusinessDetailPage({ params }: Props) {
                 EIN {formatEIN(business.ein)}
               </span>
             )}
+            <BusinessSquareLink
+              businessId={business.id}
+              squareId={business.squareId ?? null}
+            />
           </div>
           <div className='mt-1 flex flex-wrap gap-2'>
             {linkedAccounts && linkedAccounts.length > 0
@@ -280,9 +283,9 @@ export default function BusinessDetailPage({ params }: Props) {
           </Button>
           <Button
             className='cursor-pointer'
-            onClick={() => setOpenCaseDialogOpen(true)}
+            onClick={() => setCreateTaskDialogOpen(true)}
           >
-            <PlusIcon /> Open case
+            <PlusIcon /> Start service
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -423,16 +426,10 @@ export default function BusinessDetailPage({ params }: Props) {
         businessId={businessIdInt}
       />
 
-      <OpenCaseDialog
-        open={openCaseDialogOpen}
-        onOpenChange={setOpenCaseDialogOpen}
+      <WorkPanel
         businessId={businessIdInt}
-      />
-
-      <CasesPanel
-        businessId={businessIdInt}
-        variant='panel'
-        onOpenCase={() => setOpenCaseDialogOpen(true)}
+        variant='strip'
+        onStart={() => setCreateTaskDialogOpen(true)}
       />
 
       <Tabs defaultValue='overview' className='w-full'>
@@ -443,16 +440,13 @@ export default function BusinessDetailPage({ params }: Props) {
           <TabsTrigger className='h-10 cursor-pointer' value='history'>
             History
           </TabsTrigger>
-          <TabsTrigger className='h-10 cursor-pointer' value='cases'>
-            Cases
-          </TabsTrigger>
           {can('login', 'read') && (
             <TabsTrigger className='h-10 cursor-pointer' value='logins'>
               Logins
             </TabsTrigger>
           )}
           <TabsTrigger className='h-10 cursor-pointer' value='tasks'>
-            Tasks
+            Work
           </TabsTrigger>
         </TabsList>
 
@@ -462,14 +456,6 @@ export default function BusinessDetailPage({ params }: Props) {
             onLogContact={() => setLogTouchpointDialogOpen(true)}
             onAddNote={() => setCreateNoteDialogOpen(true)}
             onNoteClick={handleNoteClick}
-          />
-        </TabsContent>
-
-        <TabsContent value='cases'>
-          <CasesPanel
-            businessId={businessIdInt}
-            variant='full'
-            onOpenCase={() => setOpenCaseDialogOpen(true)}
           />
         </TabsContent>
 

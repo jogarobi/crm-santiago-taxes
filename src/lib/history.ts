@@ -32,6 +32,9 @@ export type HistoryInput = {
   /** Overrides createdBy for events without a session. Defaults to 'system'. */
   createdBy?: string;
   occurredAt?: string;
+  /** Status log: previous and new stage name or status label. */
+  fromStatus?: string | null;
+  toStatus?: string | null;
 };
 
 /**
@@ -61,6 +64,8 @@ export async function insertHistory(input: HistoryInput): Promise<ActivityRow> {
       entityId: input.entityId ?? null,
       caseId: input.caseId ?? null,
       typeId: input.typeId ?? null,
+      fromStatus: input.fromStatus ?? null,
+      toStatus: input.toStatus ?? null,
       staffId,
       createdBy: input.session?.user.id ?? input.createdBy ?? 'system',
       createdAt: now,

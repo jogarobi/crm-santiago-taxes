@@ -31,7 +31,7 @@ function decodeCursor(raw: string): Cursor | null {
 }
 
 /**
- * GET /api/history?accountId=|businessId=|caseId=|taskId=&from=&to=&category=&cursor=&limit=
+ * GET /api/history?accountId=|businessId=|taskId=&from=&to=&category=&cursor=&limit=
  *
  * Unified history for a client or a business, newest first, with keyset
  * pagination on (occurredAt, id). With `from` and `to` (ISO timestamps) and
@@ -49,7 +49,6 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const accountId = searchParams.get('accountId');
     const businessId = searchParams.get('businessId');
-    const caseId = searchParams.get('caseId');
     const taskId = searchParams.get('taskId');
     const from = searchParams.get('from');
     const to = searchParams.get('to');
@@ -61,11 +60,11 @@ export async function GET(request: Request) {
     );
 
     const hasWindow = !!from && !!to;
-    if (!accountId && !businessId && !caseId && !taskId && !hasWindow) {
+    if (!accountId && !businessId && !taskId && !hasWindow) {
       return NextResponse.json(
         {
           error:
-            'One of accountId, businessId, caseId, taskId or from and to is required',
+            'One of accountId, businessId, taskId or from and to is required',
         },
         { status: 400 },
       );
@@ -80,7 +79,7 @@ export async function GET(request: Request) {
     let query = supabaseAdmin
       .from('Activities')
       .select(
-        'id, clientId, businessId, caseId, category, title, body, entity, entityId, typeId, staffId, occurredAt, createdAt, Staff(firstName, lastName), Cases(Services(name)), Clients(firstName, lastName), Businesses(name)',
+        'id, clientId, businessId, category, title, body, entity, entityId, typeId, staffId, occurredAt, createdAt, fromStatus, toStatus, Staff(firstName, lastName), Clients(firstName, lastName), Businesses(name)',
       );
 
     if (accountId) {
@@ -102,13 +101,6 @@ export async function GET(request: Request) {
         );
       }
       query = query.eq('businessId', id);
-    }
-    if (caseId) {
-      const id = parseInt(caseId);
-      if (isNaN(id)) {
-        return NextResponse.json({ error: 'Invalid case ID' }, { status: 400 });
-      }
-      query = query.eq('caseId', id);
     }
     if (taskId) {
       const id = parseInt(taskId);
@@ -189,10 +181,8 @@ export async function GET(request: Request) {
         partyName:
           business?.name ??
           (client ? `${client.firstName} ${client.lastName}`.trim() : null),
-        caseId: r.caseId,
-        caseName:
-          (r.Cases as { Services: { name: string | null } | null } | null)
-            ?.Services?.name ?? null,
+        fromStatus: r.fromStatus,
+        toStatus: r.toStatus,
         category: r.category as HistoryCategory,
         title: r.title,
         body: r.body,

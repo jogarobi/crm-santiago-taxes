@@ -27,7 +27,7 @@ const ROLES: { id: Role; label: string }[] = [
 const RESOURCE_LABELS: Record<Resource, string> = {
   client: 'Clients',
   business: 'Businesses',
-  case: 'Cases',
+  case: 'Service work',
   login: 'Client portal logins',
   task: 'Tasks',
   note: 'Notes',

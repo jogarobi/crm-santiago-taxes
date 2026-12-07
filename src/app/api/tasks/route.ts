@@ -2,12 +2,15 @@ import { NextResponse } from 'next/server';
 import { apiRequirePermission, getCurrentStaff } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { logHistory, summarize } from '@/lib/history';
+import { getAppSettings } from '@/lib/server/settings';
 import {
   TASK_SELECT,
   contentFrom,
   mapTask,
   parseRecurrence,
   splitContent,
+  STAGE_ERRORS,
+  withSubitemCounts,
 } from '@/lib/server/tasks';
 
 function intParam(value: string | null): number | null | 'invalid' {
@@ -23,8 +26,12 @@ function intParam(value: string | null): number | null | 'invalid' {
  *                                every task and everyone else sees "mine".
  *   status=open|<status>         open = anything not done
  *   sort=completed               most recently completed first
- *   accountId, businessId, caseId, assignedTo, search, dateFrom, dateTo,
- *   limit, offset
+ *   kind=service|general         service work items, or items with no service
+ *   topLevel=true                hide sub-items
+ *   stalled=true                 open service items with no stage change and
+ *                                no history for the stalledCaseDays setting
+ *   accountId, businessId, serviceId, stageId, parentTaskId, assignedTo,
+ *   search, dateFrom, dateTo, limit, offset
  */
 export async function GET(request: Request) {
   try {
@@ -74,7 +81,9 @@ export async function GET(request: Request) {
     }
 
     for (const [param, column] of [
-      ['caseId', 'caseId'],
+      ['serviceId', 'serviceId'],
+      ['stageId', 'stageId'],
+      ['parentTaskId', 'parentTaskId'],
       ['accountId', 'clientId'],
       ['businessId', 'businessId'],
       ['assignedTo', 'staffId'],
@@ -87,6 +96,24 @@ export async function GET(request: Request) {
         );
       }
       if (id !== null) query = query.eq(column, id);
+    }
+
+    const kind = searchParams.get('kind');
+    if (kind === 'service') query = query.not('serviceId', 'is', null);
+    else if (kind === 'general') query = query.is('serviceId', null);
+    if (searchParams.get('topLevel') === 'true') {
+      query = query.is('parentTaskId', null);
+    }
+    let stalledCutoff: string | null = null;
+    if (searchParams.get('stalled') === 'true') {
+      const { stalledCaseDays } = await getAppSettings();
+      stalledCutoff = new Date(
+        Date.now() - stalledCaseDays * 86_400_000,
+      ).toISOString();
+      query = query
+        .not('serviceId', 'is', null)
+        .is('completedAt', null)
+        .lt('stageChangedAt', stalledCutoff);
     }
 
     if (status === 'open') query = query.neq('status', 'done');
@@ -111,7 +138,23 @@ export async function GET(request: Request) {
       .range(offset, offset + limit - 1);
     if (error) throw error;
 
-    const tasks = (data ?? []).map(mapTask);
+    let rows = data ?? [];
+    if (stalledCutoff && rows.length) {
+      // Drop items with any history since the cutoff (work still happening).
+      const { data: recent, error: recentError } = await supabaseAdmin
+        .from('Activities')
+        .select('entityId')
+        .eq('entity', 'task')
+        .in(
+          'entityId',
+          rows.map((r) => r.id),
+        )
+        .gte('occurredAt', stalledCutoff);
+      if (recentError) throw recentError;
+      const active = new Set((recent ?? []).map((r) => r.entityId));
+      rows = rows.filter((r) => !active.has(r.id));
+    }
+    const tasks = await withSubitemCounts(rows.map(mapTask));
     const total = count ?? 0;
 
     return NextResponse.json({
@@ -135,7 +178,9 @@ export async function GET(request: Request) {
 
 /**
  * POST /api/tasks — { title, details?, assignedTo? (default: you), accountId?, businessId?,
- * caseId?, dueAt?, waitingOn?, recurrence?: { freq, interval } }.
+ * serviceId?, parentTaskId?, dueAt?, waitingOn?, recurrence?: { freq, interval } }.
+ * With serviceId the item starts at the service's first stage (plus its
+ * template sub-items); the title defaults to the service name.
  * Legacy `content` is still accepted: first line → title, rest → details.
  */
 export async function POST(request: Request) {
@@ -153,6 +198,20 @@ export async function POST(request: Request) {
         : null;
     if (!title && typeof body.content === 'string' && body.content.trim()) {
       ({ title, details } = splitContent(body.content));
+    }
+    const serviceId = intParam(
+      body.serviceId == null ? null : String(body.serviceId),
+    );
+    if (serviceId === 'invalid') {
+      return NextResponse.json({ error: 'Invalid serviceId' }, { status: 400 });
+    }
+    if (!title && serviceId) {
+      const { data: service } = await supabaseAdmin
+        .from('Services')
+        .select('name')
+        .eq('id', serviceId)
+        .maybeSingle();
+      title = service?.name?.trim() ?? '';
     }
     if (!title) {
       return NextResponse.json(
@@ -173,7 +232,9 @@ export async function POST(request: Request) {
     const businessId = intParam(
       body.businessId == null ? null : String(body.businessId),
     );
-    const caseId = intParam(body.caseId == null ? null : String(body.caseId));
+    const parentTaskId = intParam(
+      body.parentTaskId == null ? null : String(body.parentTaskId),
+    );
     const staffId = intParam(
       body.assignedTo != null
         ? String(body.assignedTo)
@@ -181,7 +242,7 @@ export async function POST(request: Request) {
           ? String(body.staffId)
           : null,
     );
-    if ([clientId, businessId, caseId, staffId].includes('invalid')) {
+    if ([clientId, businessId, parentTaskId, staffId].includes('invalid')) {
       return NextResponse.json({ error: 'Invalid ID' }, { status: 400 });
     }
 
@@ -205,12 +266,60 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
+    if (serviceId) {
+      const { data: started, error: startError } = await supabaseAdmin.rpc(
+        'start_service_item',
+        {
+          p_service: serviceId,
+          p_client: clientId as number | null,
+          p_business: businessId as number | null,
+          p_staff: assignee,
+          p_title: title,
+          p_details: details,
+          p_due: body.dueAt ? new Date(body.dueAt).toISOString() : null,
+          p_actor_uid: session.user.id,
+          p_actor_staff: me?.id ?? null,
+        },
+      );
+      if (startError) {
+        const known = STAGE_ERRORS[startError.message];
+        if (known) {
+          return NextResponse.json(
+            { error: known.message },
+            { status: known.status },
+          );
+        }
+        throw startError;
+      }
+      const row = started?.[0];
+      const { data: item, error: loadError } = await supabaseAdmin
+        .from('Tasks')
+        .select(TASK_SELECT)
+        .eq('id', row!.task_id)
+        .single();
+      if (loadError) throw loadError;
+      await logHistory({
+        session,
+        clientId: item.clientId,
+        businessId: item.businessId,
+        category: 'work',
+        title: `Started ${summarize(item.title, 60)} at ${row!.stage_name}`,
+        entity: 'task',
+        entityId: item.id,
+        toStatus: row!.stage_name,
+      });
+      return NextResponse.json(
+        { success: true, task: mapTask(item) },
+        { status: 201 },
+      );
+    }
+
     const { data, error } = await supabaseAdmin
       .from('Tasks')
       .insert({
         clientId: clientId as number | null,
         businessId: businessId as number | null,
-        caseId: caseId as number | null,
+        parentTaskId: parentTaskId as number | null,
         title,
         details,
         content: contentFrom(title, details),
@@ -235,7 +344,6 @@ export async function POST(request: Request) {
       session,
       clientId: data.clientId,
       businessId: data.businessId,
-      caseId: data.caseId,
       category: 'work',
       title: `Task created: ${summarize(data.title, 60)}`,
       entity: 'task',
