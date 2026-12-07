@@ -109,6 +109,18 @@ Point a Square webhook subscription at `/api/webhooks/square` and set
 signature is computed over that URL plus the body, and requests that fail
 verification get a 401.
 
+## Linking Square customers
+
+Owners link Square customers to CRM clients from **Settings → Square customers**. "Check
+matches" previews a run; "Link" links every Square customer whose phone or email matches
+exactly one client (and no other customer claims that client). The rest wait under "Needs
+review", where the owner picks the right client or dismisses the row. Any link can be undone,
+and undone or dismissed rows are never relinked.
+
+New clients are created in Square too (a checkbox in the create dialog, on by default), and
+the booking dialog creates the Square customer when a client isn't in Square yet. Unlinked
+payments have a "Link client" menu.
+
 ## Contributing
 
 See [AGENTS.md](./AGENTS.md) for architecture notes and coding conventions.

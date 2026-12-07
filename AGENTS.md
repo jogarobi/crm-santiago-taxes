@@ -173,6 +173,17 @@ Known permission issues:
   Ranges are capped at 366 days. CSV exports need `report:export`.
 - Appointments are synced from Square (`/api/appointments/sync`, `/api/appointments/[id]/sync`)
   and via the webhook at `/api/webhooks/square`, which logs activities.
+- **Square customers.** A client links to at most one Square customer (`Clients.squareId`,
+  unique index). Link, unlink and create only through `src/lib/server/square-customers.ts`
+  (`linkClientToSquare`, `unlinkClientFromSquare`, `ensureSquareCustomer`): linking also
+  attaches that customer's unlinked `Appointments` and logs history. `ensureSquareCustomer`
+  reuses a single Square customer with the same phone or email before creating one.
+- **Match job.** Owners link Square customers to clients by phone/email from Settings
+  (`/api/square-customers/match`, `src/lib/server/square-match.ts`). Unique matches link in
+  one call to the `apply_square_matches` function; others wait in `SquareCustomerMatches`
+  for review. Rows a person linked, dismissed or undid are never changed by later runs.
+- The webhook adds new phones/emails from `customer.updated` to the linked client's contacts
+  and unlinks on `customer.deleted` (also sent for merges).
 
 ### Sensitive data
 
