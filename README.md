@@ -76,7 +76,7 @@ tasks, history and the whole team's calendar; filters narrow the view to your ow
 
 Permissions for each role are defined in code in `src/lib/auth-utils.ts` (`DEFAULT_PERMISSIONS`).
 There is no permissions table, and permissions cannot be edited at runtime. To change what a role
-can do, edit that matrix and deploy.
+can do, edit that matrix and deploy. (`case` covers service work items, which used to be cases.)
 
 | Resource | owner | staff |
 | --- | --- | --- |
@@ -116,6 +116,9 @@ matches" previews a run; "Link" links every Square customer whose phone or email
 exactly one client (and no other customer claims that client). The rest wait under "Needs
 review", where the owner picks the right client or dismisses the row. Any link can be undone,
 and undone or dismissed rows are never relinked.
+
+Payments from a business can be linked to it from the same menu ("Link to existing business"
+or "Create new business"); the match job also links businesses whose name matches exactly.
 
 New clients are created in Square too (a checkbox in the create dialog, on by default), and
 the booking dialog creates the Square customer when a client isn't in Square yet. Unlinked
