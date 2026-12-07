@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -13,13 +13,12 @@ import {
   isToday,
 } from 'date-fns';
 import {
+  CalendarClockIcon,
   CalendarDaysIcon,
   FileTextIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   DollarSignIcon,
-  MessageSquareIcon,
-  PlusIcon,
   UsersIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -41,13 +40,12 @@ import { Segmented } from '@/components/ui/segmented';
 import { useServiceColor } from '@/hooks/use-service-colors';
 import { StatusBadge } from '@/components/StatusBadge';
 import { useHistory } from '@/hooks/use-history';
-import type { HistoryEntry } from '@/lib/types/history';
 import type { Note } from '@/lib/types/note';
 import { look, splitTitle, toNote } from '@/components/HistoryTab';
 import { NoteDetailDialog } from '@/components/NoteDetailDialog';
 import { TaskSheet } from '@/components/tasks/TaskSheet';
 import { cn } from '@/lib/utils';
-import type { AgendaItem, DayStats, DayVisit } from '@/lib/types/dashboard';
+import type { AgendaItem, DayVisit } from '@/lib/types/dashboard';
 import {
   Card,
   IconBadge,
@@ -56,66 +54,6 @@ import {
   money,
   type Tone,
 } from '@/components/home/ui';
-
-type Row = {
-  key: string;
-  kind: 'appointment' | 'activity';
-  time: string;
-  accountId: number | null;
-  name: string;
-  isNew: boolean;
-  service: string | null;
-  staffName: string | null;
-  status: React.ReactNode;
-};
-
-function appointmentPill(status: string) {
-  return <StatusBadge kind='appointment' status={status} />;
-}
-
-function visitPill(v: DayVisit) {
-  return v.statusKind === 'stage' ? (
-    <StatusBadge kind='case' stage={v.statusLabel} closed={false} />
-  ) : (
-    <StatusBadge kind='visit' status={v.statusKind} />
-  );
-}
-
-// Keep appointment times and booking statuses distinct from logged activity.
-function buildRows(data: DayStats): Row[] {
-  const visits = new Map(data.visits.map((v) => [v.accountId, v]));
-  const used = new Set<number>();
-  const rows: Row[] = data.agenda.map((a: AgendaItem) => {
-    const v = a.accountId !== null ? visits.get(a.accountId) : undefined;
-    if (a.accountId !== null) used.add(a.accountId);
-    return {
-      key: `a-${a.id}`,
-      kind: 'appointment',
-      time: a.startAt,
-      accountId: a.accountId,
-      name: a.accountName,
-      isNew: v?.isNewClient ?? false,
-      service: a.service,
-      staffName: a.staffName,
-      status: appointmentPill(a.status),
-    };
-  });
-  for (const v of data.visits) {
-    if (used.has(v.accountId)) continue;
-    rows.push({
-      key: `v-${v.accountId}`,
-      kind: 'activity',
-      time: v.time,
-      accountId: v.accountId,
-      name: v.accountName,
-      isNew: v.isNewClient,
-      service: v.service,
-      staffName: v.staffName,
-      status: visitPill(v),
-    });
-  }
-  return rows.sort((a, b) => a.time.localeCompare(b.time));
-}
 
 function Stat({
   icon,
@@ -207,86 +145,225 @@ function Chips({
   );
 }
 
-/** Rows shown before "Show more" in the day's activity list. */
-const ACTIVITY_PREVIEW = 6;
+/** Items shown before "Show all". */
+const TIMELINE_PREVIEW = 8;
+
+type TimelineFilter = 'all' | 'appointments' | 'activity';
+
+const TIMELINE_FILTERS = [
+  { value: 'all', label: 'All' },
+  { value: 'appointments', label: 'Appointments' },
+  { value: 'activity', label: 'Activity' },
+] as const;
+
+type TimelineItem = {
+  key: string;
+  at: string;
+  icon: React.ReactNode;
+  iconClass: string;
+  verb: string | null;
+  text: string;
+  party: { name: string; href: string | null; isNew?: boolean } | null;
+  /** "with Ana" for appointments, "by Ana" for logged activity. */
+  staff: string | null;
+  trailing?: React.ReactNode;
+  onOpen?: () => void;
+};
 
 /**
- * Everything the office logged that day: calls, notes, task and case work,
- * payments. Appointments are left out because the list above shows them.
- * Rows open what they're about: the work item, the note, or the profile.
+ * The period's appointments and everything the office logged (calls, notes,
+ * work, payments) in one list, with an All / Appointments / Activity switch.
+ * Each row opens what it's about: the work item, the note, or the profile.
  */
-function DayActivity({ from, to }: { from: string; to: string }) {
+function Timeline({
+  agenda,
+  visits,
+  from,
+  to,
+  isDay,
+  periodWord,
+  loading,
+  error,
+  onRetry,
+}: {
+  agenda: AgendaItem[];
+  visits: DayVisit[];
+  from: string;
+  to: string;
+  isDay: boolean;
+  periodWord: string;
+  loading: boolean;
+  error: boolean;
+  onRetry: () => void;
+}) {
   const router = useRouter();
-  const { data, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } =
-    useHistory({ from, to, limit: 50 });
+  const [filter, setFilter] = useState<TimelineFilter>('all');
   const [expanded, setExpanded] = useState(false);
   const [taskId, setTaskId] = useState<number | null>(null);
   const [note, setNote] = useState<Note | null>(null);
-  const entries = (data?.pages.flatMap((p) => p.entries) ?? [])
-    .filter((e) => e.category !== 'appointment')
-    // Read the day in time order, like the appointments above.
-    .reverse();
-  const shown = expanded ? entries : entries.slice(0, ACTIVITY_PREVIEW);
+  const history = useHistory({ from, to, limit: 50 });
+  const { hasNextPage, fetchNextPage, isFetchingNextPage } = history;
 
-  const openFor = (e: HistoryEntry): (() => void) | undefined => {
+  // Appointments have their own rows; skip their history entries.
+  const entries = (history.data?.pages.flatMap((p) => p.entries) ?? []).filter(
+    (e) => e.category !== 'appointment',
+  );
+  // History loads newest first, page by page. Until it's all loaded, leave
+  // out appointments older than the oldest entry so the order stays right.
+  const cutoff =
+    hasNextPage && entries.length > 0
+      ? new Date(entries[entries.length - 1].occurredAt).getTime()
+      : null;
+  const newClients = new Set(
+    visits.filter((v) => v.isNewClient).map((v) => v.accountId),
+  );
+
+  const appointmentItems: TimelineItem[] = agenda
+    .filter((a) => cutoff === null || new Date(a.startAt).getTime() >= cutoff)
+    .map((a) => {
+      const href = a.accountId ? `/clients/${a.accountId}` : null;
+      return {
+        key: `a-${a.id}`,
+        at: a.startAt,
+        icon: <CalendarClockIcon size={16} strokeWidth={2.25} />,
+        iconClass: 'bg-indigo-50 text-indigo-600',
+        verb: a.service ? 'Appointment' : null,
+        text: a.service ?? 'Appointment',
+        party: {
+          name: a.accountName,
+          href,
+          isNew: a.accountId !== null && newClients.has(a.accountId),
+        },
+        staff: a.staffName && `with ${a.staffName.split(' ')[0]}`,
+        trailing: <StatusBadge kind='appointment' status={a.status} />,
+        onOpen: href ? () => router.push(href) : undefined,
+      };
+    });
+
+  const activityItems: TimelineItem[] = entries.map((e) => {
+    const { icon, className } = look(e);
+    const [verb, text] = splitTitle(e);
+    let onOpen: (() => void) | undefined;
     if (e.entity === 'task' && e.entityId !== null) {
       const id = e.entityId;
-      return () => setTaskId(id);
-    }
-    if (e.category === 'note') return () => setNote(toNote(e));
-    if (e.partyHref) {
+      onOpen = () => setTaskId(id);
+    } else if (e.category === 'note') {
+      onOpen = () => setNote(toNote(e));
+    } else if (e.partyHref) {
       const href = e.partyHref;
-      return () => router.push(href);
+      onOpen = () => router.push(href);
     }
-    return undefined;
-  };
+    return {
+      key: `h-${e.id}`,
+      at: e.occurredAt,
+      icon,
+      iconClass: className,
+      verb,
+      text,
+      party: e.partyName ? { name: e.partyName, href: e.partyHref } : null,
+      staff: e.staffName && `by ${e.staffName.split(' ')[0]}`,
+      onOpen,
+    };
+  });
+
+  const items = [
+    ...(filter !== 'activity' ? appointmentItems : []),
+    ...(filter !== 'appointments' ? activityItems : []),
+  ].sort((x, y) => {
+    const d = new Date(x.at).getTime() - new Date(y.at).getTime();
+    // A day reads in time order; longer periods start with the latest.
+    return isDay ? d : -d;
+  });
+  const shown = expanded ? items : items.slice(0, TIMELINE_PREVIEW);
+  const moreToLoad = filter !== 'appointments' && hasNextPage;
+  const count = (n: number, more = false) => (
+    <span className='ml-1 text-xs tabular-nums opacity-70'>
+      {n}
+      {more ? '+' : ''}
+    </span>
+  );
 
   return (
-    <section
-      aria-label='Activity log'
-      className='flex flex-col gap-1 rounded-lg bg-neutral-50 p-3 sm:p-4'
-    >
-      <h3 className='flex items-center gap-2 px-2 pb-1 text-sm font-semibold text-neutral-900'>
-        <MessageSquareIcon className='size-4 text-neutral-400' />
-        Activity log
-        {entries.length > 0 && (
-          <span className='rounded-full bg-white px-1.5 text-xs font-medium text-neutral-600 tabular-nums ring-1 ring-neutral-200'>
-            {entries.length}
-            {hasNextPage ? '+' : ''}
-          </span>
-        )}
-      </h3>
-      {isLoading ? (
-        <Skeleton className='h-10 w-full' />
-      ) : entries.length === 0 ? (
-        <p className='px-2 py-2 text-sm text-neutral-500'>
-          Nothing logged this day.
+    <section aria-label='Schedule and activity' className='flex flex-col gap-2'>
+      <div className='flex flex-wrap items-center justify-between gap-2 border-b pb-2'>
+        <h3 className='text-sm font-semibold text-neutral-900'>
+          {isDay ? 'Schedule and activity' : 'Appointments and activity'}
+        </h3>
+        <Segmented
+          label='Show'
+          value={filter}
+          onChange={(f) => {
+            setFilter(f);
+            setExpanded(false);
+          }}
+          options={TIMELINE_FILTERS.map((o) => ({
+            value: o.value,
+            label: (
+              <>
+                {o.label}
+                {o.value === 'appointments' && !loading && count(agenda.length)}
+                {o.value === 'activity' &&
+                  !history.isLoading &&
+                  count(entries.length, hasNextPage)}
+              </>
+            ),
+          }))}
+        />
+      </div>
+
+      {error && filter !== 'activity' ? (
+        <p className='py-6 text-center text-sm text-neutral-500'>
+          Couldn&apos;t load {periodWord}.{' '}
+          <button
+            type='button'
+            className='cursor-pointer text-purple hover:underline'
+            onClick={onRetry}
+          >
+            Retry
+          </button>
+        </p>
+      ) : (filter !== 'activity' && loading) ||
+        (filter !== 'appointments' && history.isLoading) ? (
+        <div className='flex flex-col gap-2'>
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className='h-12 w-full' />
+          ))}
+        </div>
+      ) : items.length === 0 ? (
+        <p className='py-6 text-center text-sm text-neutral-500'>
+          {filter === 'appointments'
+            ? `No appointments ${periodWord}.`
+            : filter === 'activity'
+              ? `Nothing logged ${periodWord}.`
+              : `No appointments or activity ${periodWord}.`}
         </p>
       ) : (
         <ul className='flex flex-col'>
-          {shown.map((e) => (
-            <ActivityRow key={e.id} entry={e} onOpen={openFor(e)} />
+          {shown.map((item) => (
+            <TimelineRow key={item.key} item={item} isDay={isDay} />
           ))}
         </ul>
       )}
-      {(entries.length > ACTIVITY_PREVIEW || hasNextPage) && (
+
+      {(items.length > TIMELINE_PREVIEW || (expanded && moreToLoad)) && (
         <Button
           variant='ghost'
           size='sm'
           className='self-start text-neutral-600'
           disabled={isFetchingNextPage}
           onClick={() => {
-            if (expanded && hasNextPage) fetchNextPage();
+            if (expanded && moreToLoad) fetchNextPage();
             else setExpanded((v) => !v);
           }}
         >
           {!expanded
-            ? `Show all${hasNextPage ? '' : ` ${entries.length}`}`
-            : hasNextPage
+            ? `Show all${moreToLoad ? '' : ` ${items.length}`}`
+            : moreToLoad
               ? 'Load more'
               : 'Show less'}
         </Button>
       )}
+
       <TaskSheet taskId={taskId} onOpenChange={(o) => !o && setTaskId(null)} />
       <NoteDetailDialog
         open={note !== null}
@@ -297,73 +374,77 @@ function DayActivity({ from, to }: { from: string; to: string }) {
   );
 }
 
-function ActivityRow({
-  entry: e,
-  onOpen,
-}: {
-  entry: HistoryEntry;
-  onOpen?: () => void;
-}) {
-  const { icon, className: iconClass } = look(e);
-  const [verb, rest] = splitTitle(e);
-  const staff = e.staffName?.split(' ')[0];
-
+function TimelineRow({ item, isDay }: { item: TimelineItem; isDay: boolean }) {
+  const d = new Date(item.at);
+  const title = (
+    <>
+      {item.verb && <span className='font-semibold'>{item.verb}: </span>}
+      {item.text}
+    </>
+  );
   return (
     <li
       className={cn(
-        'group relative flex items-start gap-3 rounded-lg px-2 py-2.5 sm:gap-4',
-        onOpen && 'hover:bg-white focus-within:bg-white',
+        'group relative flex items-start gap-3 rounded-lg px-2 py-2.5',
+        item.onOpen && 'hover:bg-neutral-50 focus-within:bg-neutral-50',
       )}
     >
-      <span className='w-16 shrink-0 pt-1 text-xs whitespace-nowrap text-neutral-500 tabular-nums'>
-        {format(new Date(e.occurredAt), 'h:mm a')}
+      <span className='w-16 shrink-0 pt-1 text-xs leading-tight whitespace-nowrap text-neutral-500 tabular-nums'>
+        {isDay ? (
+          format(d, 'h:mm a')
+        ) : (
+          <>
+            <span className='block font-medium text-neutral-700'>
+              {format(d, 'MMM d')}
+            </span>
+            {format(d, 'h:mm a')}
+          </>
+        )}
       </span>
       <span
         className={cn(
-          'flex size-7 shrink-0 items-center justify-center rounded-full [&_svg]:size-3.5',
-          iconClass,
+          'flex size-8 shrink-0 items-center justify-center rounded-full',
+          item.iconClass,
         )}
       >
-        {icon}
+        {item.icon}
       </span>
-      <div className='min-w-0 flex-1'>
-        {onOpen ? (
+      <div className='min-w-0 flex-1 pt-0.5'>
+        {item.onOpen ? (
           <button
             type='button'
-            onClick={onOpen}
+            onClick={item.onOpen}
             className='line-clamp-2 cursor-pointer text-left text-sm text-neutral-900 after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none group-focus-within:after:ring-2 group-focus-within:after:ring-ring/50'
           >
-            {verb && <span className='font-semibold'>{verb}: </span>}
-            {rest}
+            {title}
           </button>
         ) : (
-          <p className='line-clamp-2 text-sm text-neutral-900'>
-            {verb && <span className='font-semibold'>{verb}: </span>}
-            {rest}
-          </p>
+          <p className='line-clamp-2 text-sm text-neutral-900'>{title}</p>
         )}
-        <p className='mt-0.5 truncate text-xs text-neutral-500'>
-          {e.partyName &&
-            (e.partyHref ? (
+        <p className='mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-neutral-500'>
+          {item.party &&
+            (item.party.href ? (
               <Link
-                href={e.partyHref}
-                className='relative z-10 font-medium text-neutral-700 hover:text-purple hover:underline'
+                href={item.party.href}
+                className='relative z-10 truncate font-medium text-neutral-700 hover:text-purple hover:underline'
               >
-                {e.partyName}
+                {item.party.name}
               </Link>
             ) : (
-              <span className='font-medium text-neutral-700'>
-                {e.partyName}
+              <span className='truncate font-medium text-neutral-700'>
+                {item.party.name}
               </span>
             ))}
-          {e.partyName && staff && ' · '}
-          {staff && `by ${staff}`}
+          {item.party?.isNew && <Pill tone='blue'>New</Pill>}
+          {item.party && item.staff && <span aria-hidden>·</span>}
+          {item.staff && <span className='shrink-0'>{item.staff}</span>}
         </p>
       </div>
-      {onOpen && (
+      {item.trailing && <span className='shrink-0 pt-1'>{item.trailing}</span>}
+      {item.onOpen && !item.trailing && (
         <ChevronRightIcon
           aria-hidden
-          className='mt-1.5 size-4 shrink-0 text-neutral-300 opacity-0 transition-opacity group-hover:opacity-100'
+          className='mt-2 size-4 shrink-0 text-neutral-300 opacity-0 transition-opacity group-hover:opacity-100'
         />
       )}
     </li>
@@ -376,9 +457,6 @@ const PERIODS = [
   { value: 'month', label: 'Month' },
   { value: 'year', label: 'Year' },
 ] as const;
-
-/** Longer periods list only the most recent rows. */
-const MAX_ROWS = 10;
 
 function shift(day: Date, period: Period, n: number) {
   if (period === 'week') return addWeeks(day, n);
@@ -414,20 +492,16 @@ function periodTitle(day: Date, period: Period, current: boolean) {
 
 /**
  * A day, week, month or year at a glance, with navigation: numbers, the
- * period's appointments and visits in one list, and a service / team
- * breakdown.
+ * period's appointments and logged activity in one list, and a service /
+ * team breakdown.
  */
 export function DayOverview({
   day,
   onDayChange,
-  onBook,
 }: {
   day: Date;
   onDayChange: (d: Date) => void;
-  /** Opens the booking dialog. */
-  onBook?: () => void;
 }) {
-  const colorFor = useServiceColor();
   const [period, setPeriod] = useState<Period>('day');
   const { data, isLoading, isError, refetch } = useDayStats(day, period);
   const {
@@ -437,21 +511,11 @@ export function DayOverview({
     refetch: refetchPaid,
   } = usePeriodCollected(day, period);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const rows = useMemo(() => (data ? buildRows(data) : []), [data]);
   const { start, end } = periodRange(day, period);
   const now = new Date();
   const current = start <= now && now <= end;
   const title = periodTitle(day, period, current);
   const isDay = period === 'day';
-  const appointments = rows.filter((row) => row.kind === 'appointment');
-  const otherActivity = rows.filter((row) => row.kind === 'activity');
-  // Daily logged events have their own feed. Longer periods show a client summary.
-  const sections = [
-    { label: 'Scheduled appointments', rows: appointments },
-    ...(!isDay && otherActivity.length > 0
-      ? [{ label: 'Clients without appointments', rows: otherActivity }]
-      : []),
-  ];
   const periodWord = isDay
     ? isToday(day)
       ? 'today'
@@ -525,25 +589,12 @@ export function DayOverview({
             </Button>
           )}
         </div>
-        <div className='flex items-center gap-3'>
-          <Segmented
-            label='Period'
-            value={period}
-            onChange={setPeriod}
-            options={PERIODS}
-          />
-          <Link
-            href='/appointments'
-            className='text-sm text-purple hover:underline'
-          >
-            Calendar
-          </Link>
-          {onBook && (
-            <Button size='sm' variant='soft' onClick={onBook}>
-              <PlusIcon /> Book
-            </Button>
-          )}
-        </div>
+        <Segmented
+          label='Period'
+          value={period}
+          onChange={setPeriod}
+          options={PERIODS}
+        />
       </div>
 
       <div className='grid grid-cols-2 gap-2.5 lg:grid-cols-4'>
@@ -633,97 +684,17 @@ export function DayOverview({
         />
       </div>
 
-      {isError ? (
-        <p className='py-6 text-center text-sm text-neutral-500'>
-          Couldn&apos;t load {periodWord}.{' '}
-          <button
-            type='button'
-            className='cursor-pointer text-purple hover:underline'
-            onClick={() => refetch()}
-          >
-            Retry
-          </button>
-        </p>
-      ) : loading ? (
-        <div className='flex flex-col gap-2'>
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className='h-12 w-full' />
-          ))}
-        </div>
-      ) : (
-        sections.map((section) => {
-          const shown = isDay
-            ? section.rows
-            : section.rows.slice(-MAX_ROWS).reverse();
-          return (
-            <section key={section.label} aria-label={section.label}>
-              <h3 className='flex items-center gap-2 border-b pb-2 text-sm font-semibold'>
-                {section.label}
-                <span className='rounded-full bg-neutral-100 px-1.5 text-xs font-medium text-neutral-600 tabular-nums'>
-                  {section.rows.length}
-                </span>
-              </h3>
-              {shown.length === 0 ? (
-                <p className='py-4 text-sm text-neutral-600'>
-                  No appointments {periodWord}.
-                </p>
-              ) : (
-                <ul className='divide-y divide-neutral-100'>
-                  {!isDay && section.rows.length > MAX_ROWS && (
-                    <li className='py-2 text-xs text-neutral-600'>
-                      Showing the {MAX_ROWS} most recent
-                    </li>
-                  )}
-                  {shown.map((r) => (
-                    <li
-                      key={r.key}
-                      className='flex items-center gap-2 py-3 sm:gap-3'
-                    >
-                      <span className='w-16 shrink-0 whitespace-nowrap text-sm text-neutral-500 tabular-nums'>
-                        {format(new Date(r.time), isDay ? 'h:mm a' : 'MMM d')}
-                      </span>
-                      <span
-                        className='h-9 w-1 shrink-0 rounded-full'
-                        style={{ backgroundColor: colorFor(r.service) }}
-                      />
-                      <div className='min-w-0 flex-1'>
-                        <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
-                          {r.accountId ? (
-                            <Link
-                              href={`/clients/${r.accountId}`}
-                              className='truncate font-medium text-neutral-900 hover:text-purple'
-                            >
-                              {r.name}
-                            </Link>
-                          ) : (
-                            <span className='truncate font-medium text-neutral-900'>
-                              {r.name}
-                            </span>
-                          )}
-                          {r.isNew && <Pill tone='blue'>New</Pill>}
-                        </div>
-                        <span className='block truncate text-sm text-neutral-500'>
-                          {[
-                            r.service,
-                            r.staffName && `with ${r.staffName.split(' ')[0]}`,
-                          ]
-                            .filter(Boolean)
-                            .join(' · ') || '—'}
-                        </span>
-                      </div>
-                      {r.status}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          );
-        })
-      )}
-
-      {isDay && (
-        <DayActivity from={start.toISOString()} to={end.toISOString()} />
-      )}
+      <Timeline
+        agenda={data?.agenda ?? []}
+        visits={data?.visits ?? []}
+        from={start.toISOString()}
+        to={end.toISOString()}
+        isDay={isDay}
+        periodWord={periodWord}
+        loading={loading}
+        error={isError}
+        onRetry={() => refetch()}
+      />
 
       {data && (data.byService.length > 0 || data.byStaff.length > 0) && (
         <div className='flex flex-wrap items-center gap-2 border-t pt-3'>
