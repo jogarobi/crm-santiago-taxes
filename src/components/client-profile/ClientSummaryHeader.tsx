@@ -16,6 +16,7 @@ import {
   IdCardIcon,
   ListTodoIcon,
   MailIcon,
+  MessageSquarePlusIcon,
   MoreHorizontalIcon,
   PhoneCallIcon,
   PhoneIcon,
@@ -145,6 +146,7 @@ export function ClientSummaryHeader({
   contacts,
   businesses,
   onLogCall,
+  onLogContact,
   onAddNote,
   onNewTask,
   onOpenCase,
@@ -159,6 +161,8 @@ export function ClientSummaryHeader({
   contacts: AccountContact[] | undefined;
   businesses: Business[] | undefined;
   onLogCall: () => void;
+  /** Opens the contact dialog without a preset type. */
+  onLogContact: () => void;
   onAddNote: () => void;
   onNewTask: () => void;
   onOpenCase: () => void;
@@ -254,6 +258,13 @@ export function ClientSummaryHeader({
           </div>
 
           <div className='flex shrink-0 items-center gap-2'>
+            <Button
+              variant='outline'
+              className='cursor-pointer'
+              onClick={onLogContact}
+            >
+              <MessageSquarePlusIcon /> Log contact
+            </Button>
             <Button className='cursor-pointer' onClick={onOpenCase}>
               <PlusIcon /> Open case
             </Button>

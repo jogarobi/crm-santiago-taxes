@@ -20,6 +20,7 @@ import {
   LinkIcon,
   IdCardIcon,
   MoreHorizontalIcon,
+  MessageSquarePlusIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import {
@@ -270,6 +271,13 @@ export default function BusinessDetailPage({ params }: Props) {
         </div>
 
         <div className='flex shrink-0 items-center gap-2'>
+          <Button
+            variant='outline'
+            className='cursor-pointer'
+            onClick={() => setLogTouchpointDialogOpen(true)}
+          >
+            <MessageSquarePlusIcon /> Log contact
+          </Button>
           <Button
             className='cursor-pointer'
             onClick={() => setOpenCaseDialogOpen(true)}

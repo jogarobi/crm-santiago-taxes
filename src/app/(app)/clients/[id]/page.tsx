@@ -111,6 +111,7 @@ export default function AccountDetailPage({ params }: Props) {
         contacts={contacts}
         businesses={businesses}
         onLogCall={() => openLogTouchpoint('Call')}
+        onLogContact={() => openLogTouchpoint()}
         onAddNote={() => setCreateNoteDialogOpen(true)}
         onNewTask={() => setCreateTaskDialogOpen(true)}
         onOpenCase={() => setOpenCaseDialogOpen(true)}
