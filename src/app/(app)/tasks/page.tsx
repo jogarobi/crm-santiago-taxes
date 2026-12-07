@@ -12,7 +12,6 @@ import {
 } from '@/components/ui/select';
 import { TasksList } from '@/components/TasksList';
 import { CreateTaskDialog } from '@/components/CreateTaskDialog';
-import { useCurrentUser } from '@/hooks/use-current-user';
 import { useStaff } from '@/hooks/use-staff';
 import { cn } from '@/lib/utils';
 import { Segmented } from '@/components/ui/segmented';
@@ -24,12 +23,10 @@ const SCOPES: { value: TaskScope; label: string }[] = [
   { value: 'created', label: 'Created by me' },
 ];
 
-// Owner-only view of the whole team, or of one staff member.
+// View of the whole team, or of one staff member.
 const EVERYONE = 'everyone';
 
 export default function TasksPage() {
-  const { data: me } = useCurrentUser();
-  const isOwner = me?.role === 'owner';
   const { data: staffData } = useStaff({ pageSize: 100 });
   const [scope, setScope] = useState<TaskScope>('mine');
   const [teamView, setTeamView] = useState<string | null>(null);
@@ -39,7 +36,7 @@ export default function TasksPage() {
     document.title = 'Tasks | Santiago Taxes CRM';
   }, []);
 
-  // Team view (owners): no scope, optionally one staff member's tasks.
+  // Team view: no scope, optionally one staff member's tasks.
   const listProps = teamView
     ? { assignedTo: teamView === EVERYONE ? undefined : teamView }
     : { scope };
@@ -58,30 +55,28 @@ export default function TasksPage() {
             }}
             options={SCOPES}
           />
-          {isOwner && (
-            <Select
-              value={teamView ?? ''}
-              onValueChange={(v) => setTeamView(v)}
+          <Select
+            value={teamView ?? ''}
+            onValueChange={(v) => setTeamView(v)}
+          >
+            <SelectTrigger
+              className={cn(
+                'h-9 w-48 bg-white',
+                teamView && 'border-purple text-purple',
+              )}
+              aria-label='View a team member’s tasks'
             >
-              <SelectTrigger
-                className={cn(
-                  'h-9 w-48 bg-white',
-                  teamView && 'border-purple text-purple',
-                )}
-                aria-label='View a team member’s tasks'
-              >
-                <SelectValue placeholder='Team member…' />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={EVERYONE}>Everyone</SelectItem>
-                {(staffData?.data ?? []).map((s) => (
-                  <SelectItem key={s.id} value={String(s.id)}>
-                    {s.firstName} {s.lastName}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
+              <SelectValue placeholder='Team member…' />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={EVERYONE}>Everyone</SelectItem>
+              {(staffData?.data ?? []).map((s) => (
+                <SelectItem key={s.id} value={String(s.id)}>
+                  {s.firstName} {s.lastName}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
 
         <Button className='cursor-pointer' onClick={() => setCreateOpen(true)}>

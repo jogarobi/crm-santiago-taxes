@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, useCallback, useEffect } from 'react';
+import { useMemo, useState, useCallback } from 'react';
 import Calendar from '@/components/Calendar';
 import { CalendarEvent, CalendarView } from '@/components/Calendar/types';
 import { useAppointments, useAvailability } from '@/hooks/use-appointments';
@@ -69,7 +69,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useStaff } from '@/hooks/use-staff';
-import { useCurrentUser } from '@/hooks/use-current-user';
 import { fmtDateTime } from '@/lib/dates';
 import { StaffName } from '@/components/StaffName';
 
@@ -107,50 +106,23 @@ export default function Appointments() {
   const syncAppointment = useSyncAppointment();
   const syncFromSquare = useSyncFromSquare();
 
-  const { data: currentUser } = useCurrentUser();
   const { data: staffData } = useStaff({ pageSize: 100 });
-
-  const isOwner = useMemo(() => {
-    return currentUser?.role === 'owner';
-  }, [currentUser]);
 
   const staffWithSquareId = useMemo(() => {
     if (!staffData?.data) return [];
     return staffData.data.filter((staff) => staff.squareId);
   }, [staffData]);
 
-  const currentUserStaff = useMemo(() => {
-    if (!currentUser?.email || !staffWithSquareId.length) return null;
-    return staffWithSquareId.find(
-      (staff) => staff.email?.toLowerCase() === currentUser.email.toLowerCase(),
-    );
-  }, [currentUser, staffWithSquareId]);
+  // Everyone sees the whole team's calendar.
+  const [selectedStaffId, setSelectedStaffId] = useState<string>('all');
 
-  const defaultStaffId = useMemo(() => {
-    if (!currentUser) return 'all';
-    if (isOwner) return 'all';
-    return currentUserStaff?.squareId || 'all';
-  }, [currentUser, isOwner, currentUserStaff]);
-
-  const [selectedStaffId, setSelectedStaffId] =
-    useState<string>(defaultStaffId);
-
-  // Update selectedStaffId when defaultStaffId changes
-  useEffect(() => {
-    setSelectedStaffId(defaultStaffId);
-  }, [defaultStaffId]);
-
-  const allStaffSquareIds = useMemo(() => {
-    // If not owner, only include the current user's squareId
-    if (!isOwner && currentUserStaff?.squareId) {
-      return [currentUserStaff.squareId];
-    }
-
-    // Owners can see all staff
-    return staffWithSquareId
-      .map((staff) => staff.squareId)
-      .filter((id): id is string => !!id);
-  }, [staffWithSquareId, isOwner, currentUserStaff]);
+  const allStaffSquareIds = useMemo(
+    () =>
+      staffWithSquareId
+        .map((staff) => staff.squareId)
+        .filter((id): id is string => !!id),
+    [staffWithSquareId],
+  );
 
   const dateRange = useMemo(() => {
     let start: Date;
@@ -509,7 +481,7 @@ export default function Appointments() {
   );
 
   const staffSelector =
-    isOwner && staffWithSquareId.length > 0 ? (
+    staffWithSquareId.length > 0 ? (
       <Select value={selectedStaffId} onValueChange={setSelectedStaffId}>
         <SelectTrigger className='h-10 bg-white data-[size=default]:h-9'>
           <SelectValue placeholder='Select staff member' />

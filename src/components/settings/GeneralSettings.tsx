@@ -70,7 +70,7 @@ function StalledDaysForm({ initial }: { initial: number }) {
   );
 }
 
-/** App-wide settings. Owners and admins can save; others see an error. */
+/** App-wide settings. Any signed-in owner or staff member can save. */
 export function GeneralSettings() {
   const { data, isLoading } = useAppSettings();
 

@@ -9,13 +9,6 @@ export async function POST(
   try {
     const auth = await apiRequirePermission({});
     if (!auth.ok) return auth.response;
-    const { role } = auth;
-
-    // Only owner and admin may change a staff member's password.
-    if (role !== 'owner' && role !== 'admin') {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-    }
-
     const { id: idString } = await params;
     const id = parseInt(idString);
     const body = await request.json();
@@ -45,6 +38,14 @@ export async function POST(
       .maybeSingle();
 
     if (fetchError) throw fetchError;
+
+    // Owners may change anyone's password; others only their own.
+    if (
+      auth.role !== 'owner' &&
+      (!staffMember || staffMember.userId !== auth.session.user.id)
+    ) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
 
     if (!staffMember) {
       return NextResponse.json(

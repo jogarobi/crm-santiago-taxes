@@ -33,7 +33,7 @@ import { MethodBar } from '@/components/payments/MethodBar';
 import { PaymentSheet } from '@/components/payments/PaymentSheet';
 import { methodColor, statusPill } from '@/components/payments/shared';
 import { csvUrl, usePayments } from '@/hooks/use-payments';
-import { useCurrentUser } from '@/hooks/use-current-user';
+import { usePermissions } from '@/hooks/use-permissions';
 import { cn } from '@/lib/utils';
 import { MobileList, MobileListItem } from '@/components/ui/mobile-list';
 import type { PaymentSort } from '@/lib/types/payment';
@@ -77,8 +77,9 @@ function Tile({
 }
 
 export default function PaymentsPage() {
-  const { data: me } = useCurrentUser();
-  const canExport = me?.role === 'owner' || me?.role === 'admin';
+  const { can } = usePermissions();
+  // The server enforces report:export too.
+  const canExport = can('report', 'export');
   const [range, setRange] = useState<RangeValue>(() =>
     rangeFromPreset('last30'),
   );

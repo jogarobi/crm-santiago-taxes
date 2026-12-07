@@ -81,8 +81,9 @@ relevant query keys in mutations.
   authenticator) or `/setup-2fa` (doesn't). People manage their authenticator at
   `/settings/security`. Owners can reset someone's 2FA from the Staff page
   (`POST /api/staff/[id]/reset-2fa`). Emergency switch: `MFA_REQUIRED=false`.
-- A user's role (`owner` | `admin` | `staff`) lives in Supabase `app_metadata.role`, set with the
-  service role when staff are created. Unknown or missing roles fall back to `staff`.
+- A user's role (`owner` | `staff`) lives in Supabase `app_metadata.role`, set with the
+  service role when staff are created. Unknown or missing roles fall back to `staff`. The old
+  `admin` role was merged into `staff`; `parseRole` still reads `admin` as `staff`.
 - Permissions are the **in-code** `DEFAULT_PERMISSIONS` matrix in `src/lib/auth-utils.ts`
   (resources: client, appointment, payment, report, staff, task, business, note, service,
   case, login).
@@ -97,8 +98,8 @@ relevant query keys in mutations.
     components, not API routes.
 - `getCurrentStaff(session)` in `auth-utils.ts` returns the signed-in user's `Staff` row
   (matched by `userId`, then case-insensitive email). Pass the session you already have:
-  React `cache()` does not memoize in route handlers. Use it for role scoping, for example
-  non-owners only see tasks assigned to them.
+  React `cache()` does not memoize in route handlers. Use it for "mine" filters, such as
+  `GET /api/tasks?scope=mine`.
 - Roles are read only from `app_metadata.role`. Never fall back to `user_metadata`, which
   users can edit.
 - `GET /api/permissions?role=<role>` returns a role's matrix entry. `POST /api/permissions`
@@ -134,9 +135,9 @@ Known permission issues:
 - **Tasks.** `title` (required, max 200) and `details` replace the free-text `content`. The
   API keeps `content` in sync (`contentFrom` in `src/lib/server/tasks.ts`), and the
   `tasks_fill_title` trigger fills `title` from `content` for any writer that only sends
-  `content`. Visibility: owners see all tasks; everyone else sees tasks assigned to them
-  (`staffId`) or created by them (`createdByStaffId`). `GET /api/tasks?scope=mine|assigned|created`
-  narrows to your own. Completing a recurring task (`recurrenceFreq`/`recurrenceInterval`)
+  `content`. Visibility: everyone sees all tasks. `GET /api/tasks?scope=mine|assigned|created`
+  narrows to tasks assigned to you (`staffId`) or created by you (`createdByStaffId`); the UI
+  defaults to "Mine". Completing a recurring task (`recurrenceFreq`/`recurrenceInterval`)
   creates the next one. Tasks has two FKs to Staff, so embed the assignee as
   `Staff!tasks_staffid_fkey(...)`.
 - **API contracts use legacy field names.** The Supabase schema was redesigned, but routes map
@@ -177,7 +178,7 @@ Known permission issues:
 
 - Client portal logins are encrypted with `src/lib/encrypt.ts` and only decrypted through the
   `/api/accounts/[id]/logins/[loginId]/reveal` endpoint. Revealing needs `login: reveal`
-  (owner and admin), a fresh password check, and is logged to the client's history.
+  (owner and staff), a fresh password check, and is logged to the client's history.
   `scripts/audit-login-encryption.mjs` checks every stored password is encrypted. Never return plaintext passwords from
   list endpoints, and never log them.
 - Clients include SSNs and other PII. Do not log row payloads or add them to error messages.

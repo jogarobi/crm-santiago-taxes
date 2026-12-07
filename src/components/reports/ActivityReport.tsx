@@ -23,7 +23,7 @@ import type { RangeValue } from '@/components/RangePicker';
 import { Card } from '@/components/home/ui';
 import { AXIS, ChartCard, SERIES, Tile } from '@/components/reports/parts';
 import { useActivityStats, statsCsvUrl } from '@/hooks/use-stats';
-import { useCurrentUser } from '@/hooks/use-current-user';
+import { usePermissions } from '@/hooks/use-permissions';
 import { useServiceColor } from '@/hooks/use-service-colors';
 
 const TOP = 10;
@@ -159,9 +159,9 @@ export function ActivityReport({ range }: { range: RangeValue }) {
     range.from,
     range.to,
   );
-  const { data: me } = useCurrentUser();
-  // report:export (owner, admin); the server enforces it too.
-  const canExport = me?.role === 'owner' || me?.role === 'admin';
+  const { can } = usePermissions();
+  // The server enforces report:export too.
+  const canExport = can('report', 'export');
   const loading = isLoading || !data;
   const countedFromLaunch = data && data.newClientsCountedFrom > range.from;
 

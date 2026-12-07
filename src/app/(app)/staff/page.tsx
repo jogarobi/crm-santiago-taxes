@@ -103,8 +103,6 @@ export default function StaffPage() {
     if (!selectedStaff) return;
 
     try {
-      console.log('STAFF ID');
-      console.log(selectedStaff.id);
       await deleteStaff.mutateAsync(selectedStaff.id);
       setIsDeleteDialogOpen(false);
       setSelectedStaff(null);
@@ -302,9 +300,7 @@ export default function StaffPage() {
                           className={
                             member.role === 'owner'
                               ? 'bg-brand-soft text-brand'
-                              : member.role === 'admin'
-                                ? 'bg-blue-100 text-blue-800'
-                                : 'bg-gray-100 text-gray-800'
+                              : 'bg-gray-100 text-gray-800'
                           }
                         >
                           {member.role.charAt(0).toUpperCase() +

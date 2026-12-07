@@ -30,15 +30,15 @@ export async function GET(request: Request) {
   try {
     const auth = await apiRequirePermission({ task: ['read'] });
     if (!auth.ok) return auth.response;
-    const { session, role } = auth;
+    const { session } = auth;
 
     const { searchParams } = new URL(request.url);
     const requested = searchParams.get('scope');
     if (requested && !['mine', 'assigned', 'created'].includes(requested)) {
       return NextResponse.json({ error: 'Invalid scope' }, { status: 400 });
     }
-    // Non-owners never see other people's tasks.
-    const scope = requested ?? (role === 'owner' ? null : 'mine');
+    // Everyone may see every task; scope only narrows the list.
+    const scope = requested;
     const status = searchParams.get('status');
     const search = searchParams.get('search');
     const dateFrom = searchParams.get('dateFrom');

@@ -21,6 +21,16 @@ export async function PUT(
     if (isNaN(id)) {
       return NextResponse.json({ error: 'Invalid staff ID' }, { status: 400 });
     }
+    if (
+      body.role !== undefined &&
+      body.role !== 'owner' &&
+      body.role !== 'staff'
+    ) {
+      return NextResponse.json(
+        { error: 'Role must be owner or staff' },
+        { status: 400 }
+      );
+    }
 
     const updateData: StaffUpdate = {
       updatedAt: new Date().toISOString(),
