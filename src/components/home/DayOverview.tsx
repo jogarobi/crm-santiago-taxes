@@ -126,6 +126,8 @@ function Stat({
   sub,
   subTone,
   loading,
+  error,
+  onRetry,
 }: {
   icon: React.ReactNode;
   tone: Tone;
@@ -134,6 +136,9 @@ function Stat({
   sub?: React.ReactNode;
   subTone?: 'warn' | 'muted';
   loading: boolean;
+  /** The query failed: show a retry link instead of a skeleton. */
+  error?: boolean;
+  onRetry?: () => void;
 }) {
   return (
     <div className='flex flex-col gap-2 rounded-xl bg-neutral-50 px-4 py-3'>
@@ -145,7 +150,20 @@ function Stat({
           {label}
         </span>
       </div>
-      {loading ? (
+      {error ? (
+        <p className='text-sm text-neutral-500'>
+          Couldn&apos;t load.{' '}
+          {onRetry && (
+            <button
+              type='button'
+              className='cursor-pointer text-purple hover:underline'
+              onClick={onRetry}
+            >
+              Retry
+            </button>
+          )}
+        </p>
+      ) : loading ? (
         <Skeleton className='h-7 w-16' />
       ) : (
         <p className='text-2xl leading-none font-semibold tracking-tight text-neutral-900'>
@@ -160,7 +178,7 @@ function Stat({
             : 'text-neutral-500',
         )}
       >
-        {loading ? '' : sub}
+        {loading || error ? '' : sub}
       </p>
     </div>
   );
@@ -357,11 +375,13 @@ export function DayOverview({
 }) {
   const colorFor = useServiceColor();
   const [period, setPeriod] = useState<Period>('day');
-  const { data, isLoading } = useDayStats(day, period);
-  const { data: paid, isLoading: paidLoading } = usePeriodCollected(
-    day,
-    period,
-  );
+  const { data, isLoading, isError, refetch } = useDayStats(day, period);
+  const {
+    data: paid,
+    isLoading: paidLoading,
+    isError: paidError,
+    refetch: refetchPaid,
+  } = usePeriodCollected(day, period);
   const [pickerOpen, setPickerOpen] = useState(false);
   const rows = useMemo(() => (data ? buildRows(data) : []), [data]);
   const { start, end } = periodRange(day, period);
@@ -377,7 +397,11 @@ export function DayOverview({
       : 'this day'
     : `this ${period}`;
   const loading = isLoading || !data;
-  const { data: month } = useMonthContext(day);
+  const {
+    data: month,
+    isError: monthError,
+    refetch: refetchMonth,
+  } = useMonthContext(day);
   const unconfirmed = (data?.agenda ?? []).filter(
     (a) => a.status === 'PENDING',
   ).length;
@@ -464,6 +488,8 @@ export function DayOverview({
       <div className='grid grid-cols-2 gap-2.5 lg:grid-cols-4'>
         <Stat
           loading={loading}
+          error={isError}
+          onRetry={() => refetch()}
           tone='blue'
           icon={<CalendarDaysIcon size={14} />}
           label='Appointments'
@@ -479,6 +505,8 @@ export function DayOverview({
         />
         <Stat
           loading={loading}
+          error={isError}
+          onRetry={() => refetch()}
           tone='purple'
           icon={<UsersIcon size={14} />}
           label='People served'
@@ -496,6 +524,8 @@ export function DayOverview({
         />
         <Stat
           loading={paidLoading || !paid}
+          error={paidError}
+          onRetry={() => refetchPaid()}
           tone='green'
           icon={<DollarSignIcon size={14} />}
           label='Collected'
@@ -526,6 +556,8 @@ export function DayOverview({
         />
         <Stat
           loading={!month}
+          error={monthError}
+          onRetry={() => refetchMonth()}
           tone='amber'
           icon={<FileTextIcon size={14} />}
           label='Returns in progress'
@@ -540,7 +572,18 @@ export function DayOverview({
         />
       </div>
 
-      {loading ? (
+      {isError ? (
+        <p className='py-6 text-center text-sm text-neutral-500'>
+          Couldn&apos;t load {periodWord}.{' '}
+          <button
+            type='button'
+            className='cursor-pointer text-purple hover:underline'
+            onClick={() => refetch()}
+          >
+            Retry
+          </button>
+        </p>
+      ) : loading ? (
         <div className='flex flex-col gap-2'>
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} className='h-12 w-full' />

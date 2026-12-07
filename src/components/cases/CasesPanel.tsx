@@ -27,14 +27,24 @@ export function CasesPanel({
 }) {
   const [status, setStatus] = useState<CaseStatusFilter>('open');
   const [selected, setSelected] = useState<number | null>(null);
-  const { data: cases, isLoading } = useCases({
+  const {
+    data: cases,
+    isLoading,
+    isError,
+    refetch,
+  } = useCases({
     accountId,
     businessId,
     status: variant === 'panel' ? 'open' : status,
   });
 
   // Keep the panel out of the way when there is nothing open.
-  if (variant === 'panel' && !isLoading && (cases?.length ?? 0) === 0) {
+  if (
+    variant === 'panel' &&
+    !isLoading &&
+    !isError &&
+    (cases?.length ?? 0) === 0
+  ) {
     return (
       <>
         <div className='flex items-center justify-between rounded-xl border border-dashed bg-white px-5 py-3 text-sm text-neutral-500'>
@@ -97,7 +107,18 @@ export function CasesPanel({
         </div>
       </div>
 
-      {isLoading ? (
+      {isError ? (
+        <p className='py-4 text-sm text-neutral-500'>
+          Couldn&apos;t load cases.{' '}
+          <button
+            type='button'
+            className='cursor-pointer text-purple hover:underline'
+            onClick={() => refetch()}
+          >
+            Retry
+          </button>
+        </p>
+      ) : isLoading ? (
         <div className='flex items-center gap-2 py-4 text-sm text-neutral-500'>
           <Loader2 className='size-4 animate-spin' /> Loading cases...
         </div>

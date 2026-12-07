@@ -226,7 +226,7 @@ export function CaseDrawer({
   caseId: number | null;
   onOpenChange: (open: boolean) => void;
 }) {
-  const { data: c, isLoading } = useCase(caseId);
+  const { data: c, isError, refetch } = useCase(caseId);
 
   return (
     <Sheet open={caseId !== null} onOpenChange={onOpenChange}>
@@ -237,7 +237,18 @@ export function CaseDrawer({
             {c ? (c.businessName ?? c.accountName ?? '') : ''}
           </SheetDescription>
         </SheetHeader>
-        {isLoading || !c ? (
+        {isError ? (
+          <p className='p-4 text-sm text-neutral-500'>
+            Couldn&apos;t load this case.{' '}
+            <button
+              type='button'
+              className='cursor-pointer text-purple hover:underline'
+              onClick={() => refetch()}
+            >
+              Retry
+            </button>
+          </p>
+        ) : !c ? (
           <div className='flex items-center gap-2 p-4 text-sm text-neutral-500'>
             <Loader2 className='size-4 animate-spin' /> Loading case...
           </div>

@@ -866,6 +866,13 @@ export type Database = {
         };
         Relationships: [
           {
+            foreignKeyName: 'ServiceStages_caseId_fkey';
+            columns: ['caseId'];
+            isOneToOne: false;
+            referencedRelation: 'Cases';
+            referencedColumns: ['id'];
+          },
+          {
             foreignKeyName: 'ServiceStages_serviceId_fkey';
             columns: ['serviceId'];
             isOneToOne: false;
@@ -918,6 +925,13 @@ export type Database = {
             columns: ['assignStaffId'];
             isOneToOne: false;
             referencedRelation: 'Staff';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'ServiceTaskTemplates_caseId_fkey';
+            columns: ['caseId'];
+            isOneToOne: false;
+            referencedRelation: 'Cases';
             referencedColumns: ['id'];
           },
           {
@@ -1110,14 +1124,6 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      customize_case_stages: {
-        Args: { p_actor_uid: string; p_case: number };
-        Returns: boolean;
-      };
-      reset_case_stages: {
-        Args: { p_actor_uid: string; p_case: number };
-        Returns: undefined;
-      };
       case_template_tasks: {
         Args: {
           p_actor_staff: number | null;
@@ -1135,6 +1141,10 @@ export type Database = {
           p_update: Json;
         };
         Returns: number;
+      };
+      customize_case_stages: {
+        Args: { p_actor_uid: string; p_case: number };
+        Returns: boolean;
       };
       move_case_stage: {
         Args: {
@@ -1167,6 +1177,10 @@ export type Database = {
           case_id: number;
           tasks_created: number;
         }[];
+      };
+      reset_case_stages: {
+        Args: { p_actor_uid: string; p_case: number };
+        Returns: undefined;
       };
       search_crm: {
         Args: { max_results?: number; q: string };
@@ -1227,12 +1241,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema['Tables'] & DefaultSchema['Views'])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends (DefaultSchemaTableNameOrOptions extends {
+  TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Views'])
-    : never) = never,
+    : never = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals;
 }
@@ -1254,12 +1268,13 @@ export type Tables<
 
 export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
-    keyof DefaultSchema['Tables'] | { schema: keyof DatabaseWithoutInternals },
-  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    | keyof DefaultSchema['Tables']
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables']
-    : never) = never,
+    : never = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals;
 }
@@ -1278,12 +1293,13 @@ export type TablesInsert<
 
 export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
-    keyof DefaultSchema['Tables'] | { schema: keyof DatabaseWithoutInternals },
-  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    | keyof DefaultSchema['Tables']
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables']
-    : never) = never,
+    : never = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals;
 }
@@ -1302,12 +1318,13 @@ export type TablesUpdate<
 
 export type Enums<
   DefaultSchemaEnumNameOrOptions extends
-    keyof DefaultSchema['Enums'] | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    | keyof DefaultSchema['Enums']
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions['schema']]['Enums']
-    : never) = never,
+    : never = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals;
 }
@@ -1320,11 +1337,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema['CompositeTypes']
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions['schema']]['CompositeTypes']
-    : never) = never,
+    : never = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals;
 }

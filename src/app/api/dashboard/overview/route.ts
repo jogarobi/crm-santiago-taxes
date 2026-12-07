@@ -63,7 +63,7 @@ export async function GET(request: Request) {
       returnServiceIds.length
         ? supabaseAdmin
             .from('Cases')
-            .select('id, ServiceStages(name)')
+            .select('id, ServiceStages!Cases_stageId_fkey(name)')
             .in('serviceId', returnServiceIds)
             .is('closedAt', null)
         : Promise.resolve({ data: [], error: null }),
