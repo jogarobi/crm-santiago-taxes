@@ -3,11 +3,9 @@
 import { useMemo, useState, useCallback, useEffect } from 'react';
 import Calendar from '@/components/Calendar';
 import { CalendarEvent, CalendarView } from '@/components/Calendar/types';
-import {
-  useAppointments,
-  useDateRangeAvailability,
-} from '@/hooks/use-appointments';
+import { useAppointments, useAvailability } from '@/hooks/use-appointments';
 import { useCatalogList } from '@/hooks/use-catalog';
+import { bookableServices } from '@/lib/utils/bookable-services';
 import {
   transformAppointmentsToCalendarEvents,
   dedupeBySquareId,
@@ -108,7 +106,6 @@ export default function Appointments() {
   const [selectedTimeSlot, setSelectedTimeSlot] = useState<Date | null>(null);
   const syncAppointment = useSyncAppointment();
   const syncFromSquare = useSyncFromSquare();
-  const today = useMemo(() => new Date(), []);
 
   const { data: currentUser } = useCurrentUser();
   const { data: staffData } = useStaff({ pageSize: 100 });
@@ -278,53 +275,41 @@ export default function Appointments() {
 
   const { data: catalogItems } = useCatalogList();
 
-  const serviceVariationIds = useMemo(() => {
-    if (!catalogItems) return [];
-    return catalogItems
-      .filter((item) => item.type === 'ITEM')
-      .flatMap((item) => {
-        return item.itemData?.variations || [];
-      })
-      .filter(
-        (item) =>
-          item.type === 'ITEM_VARIATION' &&
-          item.itemVariationData?.availableForBooking,
-      )
-      .map((variation) => variation.id)
-      .filter((id): id is string => !!id);
-  }, [catalogItems]);
+  // Availability is shown for one service at a time, so a highlighted slot
+  // means "this service fits here".
+  const services = useMemo(
+    () => bookableServices(catalogItems),
+    [catalogItems],
+  );
+  const [availabilityServiceId, setAvailabilityServiceId] = useState('');
+  const activeServiceId = services.some(
+    (s) => s.variationId === availabilityServiceId,
+  )
+    ? availabilityServiceId
+    : (services[0]?.variationId ?? '');
 
-  const { data: allAvailableSlots = [] } = useDateRangeAvailability(
-    serviceVariationIds.length > 0 && allStaffSquareIds.length > 0
+  const availabilityTeam =
+    selectedStaffId === 'all' ? allStaffSquareIds : [selectedStaffId];
+
+  const availability = useAvailability(
+    activeServiceId && availabilityTeam.length > 0 && currentView !== 'month'
       ? {
-          startDate: `${today.toISOString().split('T')[0]}T00:00:00.00Z`,
-          endDate: `${dateRange.startAtMax.split('T')[0]}T23:59:00.00Z`,
-          teamMemberIds: allStaffSquareIds,
-          serviceVariationIds,
+          start: dateRange.startAtMin,
+          end: dateRange.startAtMax,
+          segments: [
+            {
+              serviceVariationId: activeServiceId,
+              teamMemberIds: availabilityTeam,
+            },
+          ],
         }
       : null,
   );
 
-  const availableSlots = useMemo(() => {
-    if (!allAvailableSlots) return [];
-
-    // If "All" is selected, return all slots
-    if (selectedStaffId === 'all') {
-      return allAvailableSlots.map((slot) => slot.startAt);
-    }
-
-    // Filter by selected staff member
-    if (!selectedStaffId) return [];
-
-    return allAvailableSlots
-      .filter((slot) => {
-        const hasMatchingTeamMember = slot.appointmentSegments?.some(
-          (segment) => segment.teamMemberId === selectedStaffId,
-        );
-        return hasMatchingTeamMember;
-      })
-      .map((slot) => slot.startAt);
-  }, [allAvailableSlots, selectedStaffId]);
+  const availableSlots = useMemo(
+    () => (availability.data?.slots ?? []).map((slot) => slot.startAt),
+    [availability.data],
+  );
 
   const formatDateTime = (
     startAt: string,
@@ -542,6 +527,42 @@ export default function Appointments() {
       </Select>
     ) : null;
 
+  const serviceSelector =
+    services.length > 0 && currentView !== 'month' ? (
+      <div className='flex items-center gap-2'>
+        {availability.isError && (
+          <button
+            type='button'
+            className='cursor-pointer text-xs text-red-600 hover:underline'
+            onClick={() => availability.refetch()}
+            title={availability.error?.message}
+          >
+            Availability failed. Retry
+          </button>
+        )}
+        <Select value={activeServiceId} onValueChange={setAvailabilityServiceId}>
+          <SelectTrigger
+            className='h-10 max-w-56 bg-white data-[size=default]:h-9'
+            aria-label='Show availability for service'
+          >
+            <SelectValue placeholder='Service' />
+          </SelectTrigger>
+          <SelectContent>
+            {services.map((service) => (
+              <SelectItem
+                className='h-10'
+                key={service.variationId}
+                value={service.variationId}
+              >
+                {service.serviceName}
+                {service.variationName ? ` · ${service.variationName}` : ''}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+    ) : null;
+
   const viewToggle = (
     <div className='flex items-center rounded-md border border-neutral-200 bg-white p-0.5'>
       <button
@@ -617,6 +638,7 @@ export default function Appointments() {
                 headerActions={
                   <div className='flex items-center gap-2 mr-4'>
                     {syncButton}
+                    {serviceSelector}
                     {staffSelector}
                   </div>
                 }

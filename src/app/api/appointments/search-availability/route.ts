@@ -1,64 +1,100 @@
 import { NextResponse } from 'next/server';
-import { square } from '@/app/api/clients';
-import { AppointmentErrorResponse } from '@/lib/types/appointment';
-import {apiRequirePermission} from '@/lib/auth-utils';
+import { z } from 'zod';
+import { apiRequirePermission } from '@/lib/auth-utils';
+import {
+  locationTimeZone,
+  searchAvailability,
+  startOfZonedDay,
+} from '@/lib/server/availability';
 
+const DAY = 24 * 60 * 60 * 1000;
+
+const bodySchema = z
+  .object({
+    /** ISO range to search. */
+    start: z.iso.datetime({ offset: true }).optional(),
+    end: z.iso.datetime({ offset: true }).optional(),
+    /** Or one `yyyy-MM-dd` day in the location's time zone. */
+    date: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
+    /** Services booked back to back. Usually one. */
+    segments: z
+      .array(
+        z.object({
+          serviceVariationId: z.string().min(1),
+          teamMemberIds: z.array(z.string().min(1)).max(50).default([]),
+        }),
+      )
+      .min(1)
+      .max(10),
+  })
+  .refine((b) => b.date || (b.start && b.end), {
+    message: 'Send date, or start and end',
+  });
+
+/**
+ * POST /api/appointments/search-availability
+ * Returns bookable start times from Square and the location's time zone.
+ */
 export async function POST(request: Request) {
+  const auth = await apiRequirePermission({ appointment: ['read'] });
+  if (!auth.ok) return auth.response;
+
+  const parsed = bodySchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: 'Invalid request',
+        message: parsed.error.issues[0]?.message,
+      },
+      { status: 400 },
+    );
+  }
+  const body = parsed.data;
+
   try {
-    const auth = await apiRequirePermission({ appointment: ['read'] });
-    if (!auth.ok) return auth.response;
-
-    const locationId = process.env.SQUARE_LOCATION_ID!;
-    const body = await request.json();
-
-    if (!body.query) {
+    const timeZone = await locationTimeZone();
+    let start: Date;
+    let end: Date;
+    if (body.date) {
+      start = startOfZonedDay(body.date, timeZone);
+      end = new Date(start.getTime() + DAY);
+    } else {
+      start = new Date(body.start!);
+      end = new Date(body.end!);
+    }
+    if (end.getTime() - start.getTime() > 93 * DAY) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Missing required field',
-          message: 'query is required',
-        } as AppointmentErrorResponse,
-        { status: 400 }
+          error: 'Range too long',
+          message: 'Search at most 93 days',
+        },
+        { status: 400 },
       );
     }
 
-    const queryWithLocation = {
-      ...body,
-      query: {
-        ...body.query,
-        filter: {
-          ...body.query.filter,
-          locationId,
-        },
-      },
-    };
-
-    const response = await square.bookings.searchAvailability(
-      queryWithLocation
-    );
-
-    const serializedAvailabilities = JSON.parse(
-      JSON.stringify(response || [], (_, value) =>
-        typeof value === 'bigint' ? value.toString() : value
-      )
-    );
-
-    return NextResponse.json({
-      success: true,
-      availabilities: serializedAvailabilities.availabilities,
-      count: serializedAvailabilities.availabilities.length,
+    const slots = await searchAvailability({
+      start,
+      end,
+      segments: body.segments,
     });
+    return NextResponse.json({ success: true, timeZone, slots });
   } catch (error) {
-    console.error('Error searching availability:', error);
-    const errorResponse: AppointmentErrorResponse = {
-      success: false,
-      error: 'Failed to search availability',
-      message:
-        error instanceof Error
-          ? error.message
-          : 'Internal server error occurred',
-    };
-
-    return NextResponse.json(errorResponse, { status: 500 });
+    console.error(
+      'Error searching availability:',
+      error instanceof Error ? error.message : error,
+    );
+    return NextResponse.json(
+      {
+        success: false,
+        error: 'Square availability search failed',
+        message: 'Could not load availability from Square. Try again.',
+      },
+      { status: 502 },
+    );
   }
 }

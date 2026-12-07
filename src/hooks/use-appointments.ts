@@ -7,16 +7,30 @@ import type {
   ListAppointmentsParams,
   CreateAppointmentInput,
   UpdateAppointmentInput,
-  SearchAvailabilityInput,
 } from '@/lib/types/appointment';
 
-type AvailabilityParams = {
-  selectedDate: string;
-  segments: Array<{
-    serviceVariationId: string;
-    teamMemberId: string;
-  }>;
+/** One service in a booking and the Square team members who may do it. */
+export type AvailabilitySegment = {
+  serviceVariationId: string;
+  teamMemberIds: string[];
 };
+
+/** A bookable start time. `startAt` is normalized with `toISOString()`. */
+export type AvailabilitySlot = {
+  startAt: string;
+  teamMemberId: string | null;
+};
+
+export type AvailabilityResult = {
+  timeZone: string;
+  slots: AvailabilitySlot[];
+};
+
+/** A `yyyy-MM-dd` day (in the location's time zone), or an ISO range. */
+export type AvailabilityParams = (
+  | { date: string; start?: never; end?: never }
+  | { start: string; end: string; date?: never }
+) & { segments: AvailabilitySegment[] };
 
 export const appointmentKeys = {
   all: ['appointments'] as const,
@@ -25,7 +39,7 @@ export const appointmentKeys = {
     [...appointmentKeys.lists(), { filters }] as const,
   details: () => [...appointmentKeys.all, 'detail'] as const,
   detail: (id: string) => [...appointmentKeys.details(), id] as const,
-  availability: (input?: SearchAvailabilityInput | AvailabilityParams) =>
+  availability: (input?: AvailabilityParams) =>
     [...appointmentKeys.all, 'availability', { input }] as const,
   count: () => [...appointmentKeys.all, 'count'] as const,
 };
@@ -128,22 +142,6 @@ async function cancelAppointment(
   return data.appointment;
 }
 
-async function searchAvailability(input: SearchAvailabilityInput) {
-  const response = await fetch('/api/appointments/search-availability', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(input),
-  });
-
-  if (!response.ok) {
-    throw new Error('Failed to search availability');
-  }
-
-  return response.json();
-}
-
 async function syncAppointment(
   id: string,
   accountId: number,
@@ -234,144 +232,34 @@ export function useCancelAppointment() {
   });
 }
 
-export function useSearchAvailability() {
-  return useMutation({
-    mutationFn: searchAvailability,
-  });
-}
-
 async function fetchAvailability(
-  params: AvailabilityParams
-): Promise<string[]> {
-  const { selectedDate, segments } = params;
-
+  params: AvailabilityParams,
+): Promise<AvailabilityResult> {
   const response = await fetch('/api/appointments/search-availability', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      query: {
-        filter: {
-          startAtRange: {
-            startAt: new Date(`${selectedDate}T00:00:00`).toISOString(),
-            endAt: new Date(`${selectedDate}T23:59:59`).toISOString(),
-          },
-          segmentFilters: segments.map((s) => ({
-            serviceVariationId: s.serviceVariationId,
-            teamMemberIdFilter: { any: [s.teamMemberId] },
-          })),
-        },
-      },
-    }),
+    body: JSON.stringify(params),
   });
-
+  const data = await response.json().catch(() => null);
   if (!response.ok) {
-    return [];
+    throw new Error(data?.message || 'Failed to load availability');
   }
-
-  const data = await response.json();
-  const availabilities = data.availabilities || [];
-
-  const timeSlots: string[] = [];
-  availabilities.forEach(
-    (availability: { startAt?: string; endAt?: string }) => {
-      if (availability.startAt) {
-        const startTime = new Date(availability.startAt);
-        const hours = startTime.getHours().toString().padStart(2, '0');
-        const minutes = startTime.getMinutes().toString().padStart(2, '0');
-        timeSlots.push(`${hours}:${minutes}`);
-      }
-    }
-  );
-
-  return timeSlots;
+  return { timeZone: data.timeZone, slots: data.slots ?? [] };
 }
 
+/**
+ * Bookable start times from Square for one booking. Pass null to disable.
+ * Errors surface through React Query instead of looking like "no times".
+ */
 export function useAvailability(params: AvailabilityParams | null) {
   return useQuery({
-    queryKey: appointmentKeys.availability(params || undefined),
+    queryKey: appointmentKeys.availability(params ?? undefined),
     queryFn: () => fetchAvailability(params!),
     enabled:
-      !!params?.selectedDate &&
-      !!params?.segments?.length &&
-      params.segments.every((s) => !!s.serviceVariationId && !!s.teamMemberId),
-  });
-}
-
-type DateRangeAvailabilityParams = {
-  startDate: string;
-  endDate: string;
-  teamMemberIds: string[];
-  serviceVariationIds?: string[];
-};
-
-export type AvailabilitySlot = {
-  startAt: string;
-  appointmentSegments?: Array<{
-    teamMemberId?: string;
-  }>;
-};
-
-async function fetchDateRangeAvailability(
-  params: DateRangeAvailabilityParams
-): Promise<AvailabilitySlot[]> {
-  const { startDate, endDate, teamMemberIds, serviceVariationIds } = params;
-
-  const segmentFilters =
-    serviceVariationIds && serviceVariationIds.length > 0
-      ? serviceVariationIds.map((serviceVariationId) => ({
-          serviceVariationId,
-          teamMemberIdFilter: {
-            any: teamMemberIds,
-          },
-        }))
-      : [
-          {
-            teamMemberIdFilter: {
-              any: teamMemberIds,
-            },
-          },
-        ];
-
-  const response = await fetch('/api/appointments/search-availability', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      query: {
-        filter: {
-          startAtRange: {
-            startAt: startDate,
-            endAt: endDate,
-          },
-          segmentFilters,
-        },
-      },
-    }),
-  });
-
-  console.log(segmentFilters);
-
-  if (!response.ok) return [];
-
-  const data = await response.json();
-  console.log('DATA');
-  console.log(data);
-  const availabilities = data.availabilities || [];
-
-  return availabilities;
-}
-
-export function useDateRangeAvailability(
-  params: DateRangeAvailabilityParams | null
-) {
-  return useQuery({
-    queryKey: [
-      ...appointmentKeys.all,
-      'dateRangeAvailability',
-      params,
-    ] as const,
-    queryFn: () => fetchDateRangeAvailability(params!),
-    enabled: !!params?.startDate && !!params?.endDate && !!params?.teamMemberIds && params.teamMemberIds.length > 0,
-    staleTime: 1000 * 60 * 5,
+      !!params &&
+      params.segments.length > 0 &&
+      params.segments.every((s) => !!s.serviceVariationId),
+    staleTime: 1000 * 60 * 2,
   });
 }
 

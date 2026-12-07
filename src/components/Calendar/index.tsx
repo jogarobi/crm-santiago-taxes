@@ -1,6 +1,7 @@
 'use client';
 
 import { Fragment } from 'react/jsx-runtime';
+import { useMemo } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -82,6 +83,8 @@ const slotState = (unavailable: boolean, hasEvents: boolean) =>
       ? 'cursor-not-allowed bg-neutral-100/70'
       : 'cursor-pointer hover:bg-brand-soft/60';
 
+const QUARTER_HOUR = 15 * 60 * 1000;
+
 const Calendar: React.FC<CalendarProps> = ({
   events = [],
   view,
@@ -97,6 +100,21 @@ const Calendar: React.FC<CalendarProps> = ({
 }) => {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
+
+  // Earliest available start in each 15-minute cell, keyed by cell index.
+  const slotByCell = useMemo(() => {
+    const map = new Map<number, Date>();
+    for (const iso of availableSlots) {
+      const ms = new Date(iso).getTime();
+      if (Number.isNaN(ms)) continue;
+      const key = Math.floor(ms / QUARTER_HOUR);
+      const prev = map.get(key);
+      if (!prev || ms < prev.getTime()) map.set(key, new Date(ms));
+    }
+    return map;
+  }, [availableSlots]);
+  const slotIn = (cellStart: Date) =>
+    slotByCell.get(Math.floor(cellStart.getTime() / QUARTER_HOUR));
 
   const navigateDate = (direction: 'prev' | 'next') => {
     const newDate = new Date(currentDate);
@@ -194,25 +212,10 @@ const Calendar: React.FC<CalendarProps> = ({
 
             const slotDateTime = new Date(currentDate);
             slotDateTime.setHours(hour, minute, 0, 0);
-            const formattedSlot = slotDateTime
-              .toISOString()
-              .replace('.000Z', 'Z');
-
-            // Check 15 minutes before to cover the full 30-minute availability window
-            const slotDateTime15MinBefore = new Date(currentDate);
-            slotDateTime15MinBefore.setHours(hour, minute - 15, 0, 0);
-            const formattedSlot15MinBefore = slotDateTime15MinBefore
-              .toISOString()
-              .replace('.000Z', 'Z');
-
-            const now = new Date();
-            const isInPast = slotDateTime < now;
-            // Available if this exact slot OR if a 30-min block started 15 min ago
-            const isAvailableForBooking =
-              availableSlots.includes(formattedSlot) ||
-              (minute % 30 === 15 &&
-                availableSlots.includes(formattedSlot15MinBefore));
-            const isUnavailable = isInPast || !isAvailableForBooking;
+            // A cell is bookable only when a Square slot starts inside it.
+            const slotStart = slotIn(slotDateTime);
+            const isUnavailable =
+              !slotStart || slotStart.getTime() < Date.now();
 
             return (
               <Fragment key={`${hour}-${minute}`}>
@@ -237,9 +240,10 @@ const Calendar: React.FC<CalendarProps> = ({
                     if (
                       onTimeSlotClick &&
                       slotEvents.length === 0 &&
+                      slotStart &&
                       !isUnavailable
                     ) {
-                      onTimeSlotClick(slotDateTime);
+                      onTimeSlotClick(slotStart);
                     }
                   }}
                 >
@@ -374,26 +378,10 @@ const Calendar: React.FC<CalendarProps> = ({
 
                       slotDateTime.setHours(hour, minute, 0, 0);
 
-                      const formattedSlot = slotDateTime
-                        .toISOString()
-                        .replace('.000Z', 'Z');
-
-                      // Check 15 minutes before to cover the full 30-minute availability window
-                      const slotDateTime15MinBefore = new Date(day);
-                      slotDateTime15MinBefore.setHours(hour, minute - 15, 0, 0);
-                      const formattedSlot15MinBefore = slotDateTime15MinBefore
-                        .toISOString()
-                        .replace('.000Z', 'Z');
-
-                      const now = new Date();
-                      const isInPast = slotDateTime < now;
-                      // Available if this exact slot OR if a 30-min block started 15 min ago
-                      const isAvailableForBooking =
-                        availableSlots.includes(formattedSlot) ||
-                        (minute % 30 === 15 &&
-                          availableSlots.includes(formattedSlot15MinBefore));
-
-                      const isUnavailable = isInPast || !isAvailableForBooking;
+                      // Bookable only when a Square slot starts in this cell.
+                      const slotStart = slotIn(slotDateTime);
+                      const isUnavailable =
+                        !slotStart || slotStart.getTime() < Date.now();
 
                       return (
                         <div
@@ -408,9 +396,10 @@ const Calendar: React.FC<CalendarProps> = ({
                             if (
                               onTimeSlotClick &&
                               dayEvents.length === 0 &&
+                              slotStart &&
                               !isUnavailable
                             ) {
-                              onTimeSlotClick(slotDateTime);
+                              onTimeSlotClick(slotStart);
                             }
                           }}
                         >
