@@ -121,13 +121,13 @@ export function StatusBadge(props: StatusBadgeProps & { className?: string }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset',
+        'inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset',
         TONE[tone],
         props.className,
       )}
     >
-      <Icon className='size-3' strokeWidth={2.5} />
-      {label}
+      <Icon className='size-3 shrink-0' strokeWidth={2.5} />
+      <span className='min-w-0 truncate'>{label}</span>
     </span>
   );
 }

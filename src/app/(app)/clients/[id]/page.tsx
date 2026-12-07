@@ -52,6 +52,8 @@ export default function AccountDetailPage({ params }: Props) {
   const { can } = usePermissions();
   const tabs = TABS.filter((t) => t.value !== 'logins' || can('login', 'read'));
 
+  const [activeTab, setActiveTab] = useState('activity-overview');
+
   // Dialogs opened from the summary header and the History tab.
   const [createNoteDialogOpen, setCreateNoteDialogOpen] = useState(false);
   const [selectedNote, setSelectedNote] = useState<Note | null>(null);
@@ -110,8 +112,7 @@ export default function AccountDetailPage({ params }: Props) {
         onLogCall={() => openLogTouchpoint('Call')}
         onLogContact={() => openLogTouchpoint()}
         onAddNote={() => setCreateNoteDialogOpen(true)}
-        onNewTask={() => setCreateTaskDialogOpen(true)}
-        onOpenCase={() => setCreateTaskDialogOpen(true)}
+        onNewTask={activeTab === 'tasks' ? undefined : () => setCreateTaskDialogOpen(true)}
         onBookAppointment={() => setAppointmentDialogOpen(true)}
         onEdit={() => setEditClientDialogOpen(true)}
         onManageContacts={() => setManageContactsDialogOpen(true)}
@@ -122,13 +123,7 @@ export default function AccountDetailPage({ params }: Props) {
         onDelete={() => setDeleteClientDialogOpen(true)}
       />
 
-      <WorkPanel
-        accountId={accountId}
-        variant='strip'
-        onStart={() => setCreateTaskDialogOpen(true)}
-      />
-
-      <Tabs defaultValue='activity-overview' className='w-full'>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className='w-full'>
         <TabsList className='mb-5 h-auto w-full justify-start gap-2 overflow-x-auto p-2'>
           {tabs.map((t) => (
             <TabsTrigger
@@ -141,7 +136,8 @@ export default function AccountDetailPage({ params }: Props) {
           ))}
         </TabsList>
 
-        <TabsContent value='activity-overview'>
+        <TabsContent value='activity-overview' className='space-y-4'>
+          <WorkPanel accountId={accountId} variant='strip' />
           <OverviewTab account={account} contacts={contacts} />
         </TabsContent>
         <TabsContent value='history'>

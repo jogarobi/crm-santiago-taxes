@@ -14,7 +14,6 @@ import {
   Edit2Icon,
   FlagIcon,
   IdCardIcon,
-  ListTodoIcon,
   MailIcon,
   MessageSquarePlusIcon,
   MoreHorizontalIcon,
@@ -232,7 +231,6 @@ export function ClientSummaryHeader({
   onLogContact,
   onAddNote,
   onNewTask,
-  onOpenCase,
   onBookAppointment,
   onEdit,
   onManageContacts,
@@ -247,8 +245,7 @@ export function ClientSummaryHeader({
   /** Opens the contact dialog without a preset type. */
   onLogContact: () => void;
   onAddNote: () => void;
-  onNewTask: () => void;
-  onOpenCase: () => void;
+  onNewTask?: () => void;
   onBookAppointment: () => void;
   onEdit: () => void;
   onManageContacts: () => void;
@@ -348,9 +345,11 @@ export function ClientSummaryHeader({
             >
               <MessageSquarePlusIcon /> Log contact
             </Button>
-            <Button className='cursor-pointer' onClick={onOpenCase}>
-              <PlusIcon /> Start service
-            </Button>
+            {onNewTask && (
+              <Button className='cursor-pointer' onClick={onNewTask}>
+                <PlusIcon /> New work item
+              </Button>
+            )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant='outline' size='icon' aria-label='More actions'>
@@ -449,14 +448,6 @@ export function ClientSummaryHeader({
             onClick={onAddNote}
           >
             <StickyNoteIcon /> Add note
-          </Button>
-          <Button
-            variant='outline'
-            size='sm'
-            className='cursor-pointer'
-            onClick={onNewTask}
-          >
-            <ListTodoIcon /> New task
           </Button>
           <Button
             variant='outline'

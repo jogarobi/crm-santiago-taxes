@@ -1,6 +1,6 @@
 'use client';
 
-import { useDeferredValue, useId, useState } from 'react';
+import { useDeferredValue, useId, useState, type ReactNode } from 'react';
 import {
   endOfDay,
   endOfMonth,
@@ -11,6 +11,7 @@ import {
 } from 'date-fns';
 import {
   ClipboardListIcon,
+  BriefcaseIcon,
   RepeatIcon,
   Building2Icon,
   UserIcon,
@@ -52,6 +53,7 @@ interface TasksListProps {
   assignedTo?: string;
   /** Show the client / business chip on each row. */
   showParty?: boolean;
+  action?: ReactNode;
 }
 
 function initials(name: string | null | undefined): string {
@@ -169,8 +171,9 @@ function RowStatus({ task }: { task: Task }) {
       >
         <SelectTrigger
           size='sm'
-          className='h-auto w-fit max-w-full min-w-0 border-0 bg-transparent p-0 shadow-none [&>span]:min-w-0 [&>span]:whitespace-normal'
+          className='h-auto w-fit max-w-full min-w-0 border-0 bg-transparent p-0 shadow-none [&>span]:min-w-0'
           aria-label={`Stage of "${task.title}"`}
+          title={done ? 'Done' : (task.stageName ?? 'Open')}
         >
           <StatusBadge
             kind='case'
@@ -215,7 +218,7 @@ function RowStatus({ task }: { task: Task }) {
     >
       <SelectTrigger
         size='sm'
-        className='h-auto w-fit max-w-full min-w-0 border-0 bg-transparent p-0 shadow-none [&>span]:min-w-0 [&>span]:whitespace-normal'
+        className='h-auto w-fit max-w-full min-w-0 border-0 bg-transparent p-0 shadow-none [&>span]:min-w-0'
         aria-label={`Status of "${task.title}"`}
       >
         <StatusBadge kind='task' status={current} />
@@ -247,21 +250,32 @@ function TaskRow({
   const overdue = !done && taskGroup(task) === 'overdue';
   const party = task.businessName ?? task.accountName;
   const date = showCompletedDate ? task.completedAt : task.dueAt;
+  const serviceName =
+    task.serviceName?.trim().toLowerCase() === task.title.trim().toLowerCase()
+      ? null
+      : task.serviceName;
 
   return (
-    <li className='grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 border-b px-3 py-3 last:border-b-0 hover:bg-neutral-50 sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,8rem)_minmax(0,10rem)_6rem] sm:items-center sm:px-4'>
-      <Checkbox
-        className={cn('mt-1 sm:mt-0', task.serviceId && 'invisible')}
-        checked={done}
-        disabled={update.isPending || !!task.serviceId}
-        aria-label={done ? 'Mark as not done' : 'Mark as done'}
-        onCheckedChange={(v) =>
-          update.mutate({
-            taskId: task.id,
-            data: { status: v ? 'done' : 'todo' },
-          })
-        }
-      />
+    <li className='grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 border-b px-3 py-3 last:border-b-0 hover:bg-neutral-50 sm:grid-cols-[1rem_minmax(0,1fr)_minmax(0,22%)_minmax(0,18%)_5.5rem] sm:items-center sm:px-4'>
+      {task.serviceId ? (
+        <BriefcaseIcon
+          className='mt-1 size-4 text-neutral-500 sm:mt-0'
+          aria-label='Service work'
+        />
+      ) : (
+        <Checkbox
+          className='mt-1 sm:mt-0'
+          checked={done}
+          disabled={update.isPending}
+          aria-label={done ? 'Mark as not done' : 'Mark as done'}
+          onCheckedChange={(v) =>
+            update.mutate({
+              taskId: task.id,
+              data: { status: v ? 'done' : 'todo' },
+            })
+          }
+        />
+      )}
       <button
         type='button'
         onClick={onOpen}
@@ -284,7 +298,7 @@ function TaskRow({
             )}
           </span>
           {((showParty && party) ||
-            task.serviceName ||
+            serviceName ||
             task.subitems ||
             (task.waitingOn && !done)) && (
             <span className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-neutral-600'>
@@ -300,7 +314,7 @@ function TaskRow({
                   </span>
                 </span>
               )}
-              {task.serviceName && <ServiceBadge name={task.serviceName} />}
+              {serviceName && <ServiceBadge name={serviceName} variant='dot' />}
               {task.subitems && (
                 <span>
                   {task.subitems.done}/{task.subitems.total} sub-items
@@ -334,7 +348,14 @@ function TaskRow({
             overdue ? 'font-medium text-red-700' : 'text-neutral-600',
           )}
         >
-          {date ? dueLabel(date) : 'No date'}
+          {date && (
+            <>
+              <span className='sr-only'>
+                {showCompletedDate ? 'Completed ' : 'Due '}
+              </span>
+              {dueLabel(date)}
+            </>
+          )}
         </span>
       </div>
     </li>
@@ -403,24 +424,19 @@ function WorkResults({
         </div>
       ) : (
         <>
-          <div className='flex justify-between gap-3 px-3 py-2 text-sm text-neutral-600 sm:px-4'>
-            <p role='status'>
-              {total} {total === 1 ? 'item' : 'items'}
-            </p>
-            <span className='hidden sm:block'>
-              {doneView ? 'Completed' : 'Due date'}
-            </span>
-          </div>
+          <p role='status' className='sr-only'>
+            {total} {total === 1 ? 'item' : 'items'}
+          </p>
           {[
             ...groups,
             ...(completed.length
               ? [{ key: 'done', label: 'Done', tasks: completed }]
               : []),
           ].map((group) => (
-            <section key={group.key}>
+            <section key={group.key} className='border-b last:border-b-0'>
               <h3
                 className={cn(
-                  'border-y bg-neutral-50 px-3 py-2 text-sm font-semibold sm:px-4',
+                  'border-b bg-neutral-50 px-3 py-2 text-sm font-medium sm:px-4',
                   group.key === 'overdue' && 'text-red-700',
                 )}
               >
@@ -478,6 +494,7 @@ export function TasksList({
   scope,
   assignedTo,
   showParty = !accountId && !businessId,
+  action,
 }: TasksListProps) {
   const [search, setSearch] = useState('');
   const term = useDeferredValue(search.trim());
@@ -663,6 +680,7 @@ export function TasksList({
               <XIcon /> Clear filters
             </Button>
           )}
+          {action}
         </div>
 
         {isDateRange(date) && (
