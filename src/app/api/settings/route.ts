@@ -21,21 +21,11 @@ export async function GET() {
   }
 }
 
-/** PUT /api/settings — { stalledCaseDays? }. Owners and admins only. */
+/** PUT /api/settings — { stalledCaseDays? }. Any signed-in owner or staff. */
 export async function PUT(request: Request) {
   try {
     const auth = await apiRequirePermission({});
     if (!auth.ok) return auth.response;
-    if (auth.role !== 'owner' && auth.role !== 'admin') {
-      return NextResponse.json(
-        {
-          error: 'Forbidden',
-          message: 'Only owners and admins can change settings',
-        },
-        { status: 403 },
-      );
-    }
-
     const body = await request.json();
     if (body.stalledCaseDays !== undefined) {
       const days = Number(body.stalledCaseDays);

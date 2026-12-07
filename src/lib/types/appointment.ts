@@ -99,23 +99,3 @@ export type UpdateAppointmentInput = {
 export type CancelAppointmentInput = {
   bookingVersion?: number;
 };
-
-export type SearchAvailabilityInput = {
-  query: {
-    filter: {
-      startAtRange?: {
-        startAt?: string;
-        endAt?: string;
-      };
-      locationId?: string;
-      segmentFilters?: Array<{
-        serviceVariationId: string;
-        teamMemberIdFilter?: {
-          all?: string[];
-          any?: string[];
-          none?: string[];
-        };
-      }>;
-    };
-  };
-};

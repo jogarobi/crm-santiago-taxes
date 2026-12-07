@@ -12,7 +12,7 @@ import {
 import { SalesReport } from '@/components/reports/SalesReport';
 import { ActivityReport } from '@/components/reports/ActivityReport';
 import { csvUrl } from '@/hooks/use-payments';
-import { useCurrentUser } from '@/hooks/use-current-user';
+import { usePermissions } from '@/hooks/use-permissions';
 
 export default function ReportsPage() {
   // One range for both tabs, so switching tabs compares the same period.
@@ -21,9 +21,9 @@ export default function ReportsPage() {
   );
 
   const [tab, setTab] = useState('sales');
-  const { data: me } = useCurrentUser();
-  // report:export (owner, admin); the server enforces it too.
-  const canExport = me?.role === 'owner' || me?.role === 'admin';
+  const { can } = usePermissions();
+  // The server enforces report:export too.
+  const canExport = can('report', 'export');
 
   useEffect(() => {
     document.title = 'Reports | Santiago Taxes CRM';

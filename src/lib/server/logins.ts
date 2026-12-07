@@ -291,7 +291,7 @@ export async function deleteLogin(owner: LoginOwner, loginId: number) {
 }
 
 /**
- * Decrypts one stored password. Needs `login: reveal` (owner and admin) plus
+ * Decrypts one stored password. Needs `login: reveal` (owner and staff) plus
  * a fresh check of the caller's own password, and logs the reveal to history.
  */
 export async function revealLogin(

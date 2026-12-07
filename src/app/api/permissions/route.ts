@@ -17,7 +17,7 @@ export async function GET(request: Request) {
       );
     }
 
-    if (!['owner', 'admin', 'staff'].includes(role)) {
+    if (!['owner', 'staff'].includes(role)) {
       return NextResponse.json({ error: 'Invalid role' }, { status: 400 });
     }
 

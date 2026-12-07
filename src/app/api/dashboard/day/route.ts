@@ -135,7 +135,9 @@ export async function GET(request: Request) {
     if (caseIds.length) {
       const { data, error } = await supabaseAdmin
         .from('Cases')
-        .select('id, closedAt, Services(name), ServiceStages(name)')
+        .select(
+          'id, closedAt, Services(name), ServiceStages!Cases_stageId_fkey(name)',
+        )
         .in('id', caseIds);
       if (error) throw error;
       for (const c of data ?? []) {

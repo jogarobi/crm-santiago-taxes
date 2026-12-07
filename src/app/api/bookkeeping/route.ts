@@ -27,7 +27,7 @@ export async function GET() {
     const { data: cases, error } = await supabaseAdmin
       .from('Cases')
       .select(
-        'id, businessId, Businesses(name, reconciledThrough, ClientBusiness(clientId)), Staff(firstName, lastName), ServiceStages(name)',
+        'id, businessId, Businesses(name, reconciledThrough, ClientBusiness(clientId)), Staff(firstName, lastName), ServiceStages!Cases_stageId_fkey(name)',
       )
       .in('serviceId', serviceIds)
       .is('closedAt', null)

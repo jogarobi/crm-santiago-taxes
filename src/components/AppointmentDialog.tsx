@@ -32,6 +32,10 @@ import { useTeamMembers } from '@/hooks/use-team';
 import { useCurrentStaff } from '@/hooks/use-staff';
 import type { Account } from '@/lib/types/account';
 import {
+  bookableServices,
+  type BookableService,
+} from '@/lib/utils/bookable-services';
+import {
   AlertCircle,
   CheckCircle2,
   ChevronDown,
@@ -41,7 +45,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 interface AppointmentDialogProps {
   open: boolean;
@@ -60,19 +64,15 @@ type SelectedSegment = {
   price: number;
 };
 
-type ServiceOption = {
-  variationId: string;
-  serviceName: string;
-  durationMinutes: number;
-  version: string | undefined;
-  price: number;
-};
+type ServiceOption = BookableService;
 
-function formatTimeTo12Hour(time24: string): string {
-  const [hours, minutes] = time24.split(':').map(Number);
-  const period = hours >= 12 ? 'PM' : 'AM';
-  const hours12 = hours % 12 || 12;
-  return `${hours12}:${minutes.toString().padStart(2, '0')} ${period}`;
+/** "9:30 AM" for an ISO instant, in the given time zone. */
+function formatSlotTime(iso: string, timeZone?: string): string {
+  return new Intl.DateTimeFormat('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone,
+  }).format(new Date(iso));
 }
 
 function formatPrice(cents: number): string {
@@ -134,9 +134,8 @@ export function AppointmentDialog({
       const month = (tzDate.getMonth() + 1).toString().padStart(2, '0');
       const day = tzDate.getDate().toString().padStart(2, '0');
       const initialDate = `${year}-${month}-${day}`;
-      const hours = tzDate.getHours().toString().padStart(2, '0');
-      const minutes = tzDate.getMinutes().toString().padStart(2, '0');
-      const initialTime = `${hours}:${minutes}`;
+      // The calendar passes the exact start of a Square slot.
+      const initialTime = tzDate.toISOString();
       if (selectedDate !== initialDate) setSelectedDate(initialDate);
       if (selectedTime !== initialTime) {
         setSelectedTime(initialTime);
@@ -178,49 +177,31 @@ export function AppointmentDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentStaff, teamMembers]);
 
-  const appointmentServices: ServiceOption[] = (catalogItems || []).flatMap(
-    (item) => {
-      if (
-        item.type !== 'ITEM' ||
-        item.itemData?.productType !== 'APPOINTMENTS_SERVICE'
-      ) {
-        return [];
-      }
-
-      const { name, variations } = item.itemData;
-      return (variations ?? []).flatMap((variation) => {
-        if (
-          variation.type !== 'ITEM_VARIATION' ||
-          !variation.itemVariationData?.serviceDuration
-        ) {
-          return [];
-        }
-
-        const { serviceDuration, priceMoney } = variation.itemVariationData;
-        return [
-          {
-            variationId: variation.id || '',
-            serviceName: name || '',
-            durationMinutes: Math.round(Number(serviceDuration) / 60_000),
-            version: variation.version?.toString(),
-            price: Number(priceMoney?.amount ?? 0),
-          },
-        ];
-      });
-    },
+  const appointmentServices: ServiceOption[] = useMemo(
+    () => bookableServices(catalogItems),
+    [catalogItems],
   );
 
-  const availabilitySegments = selectedSegments.map((s) => ({
-    serviceVariationId: s.serviceVariationId,
-    teamMemberId: s.teamMemberId,
-  }));
-
-  const { data: availableTimeSlots = [], isLoading: isLoadingAvailability } =
-    useAvailability(
-      selectedDate && selectedSegments.length > 0
-        ? { selectedDate, segments: availabilitySegments }
-        : null,
-    );
+  const availability = useAvailability(
+    selectedDate && selectedSegments.length > 0
+      ? {
+          date: selectedDate,
+          segments: selectedSegments.map((s) => ({
+            serviceVariationId: s.serviceVariationId,
+            teamMemberIds: s.teamMemberId ? [s.teamMemberId] : [],
+          })),
+        }
+      : null,
+  );
+  const isLoadingAvailability = availability.isLoading;
+  const timeZone = availability.data?.timeZone;
+  const availableTimeSlots = useMemo(
+    () =>
+      Array.from(
+        new Set((availability.data?.slots ?? []).map((s) => s.startAt)),
+      ),
+    [availability.data],
+  );
 
   const createAppointment = useCreateAppointment();
 
@@ -285,17 +266,10 @@ export function AppointmentDialog({
       return;
     }
 
-    const [year, month, day] = selectedDate.split('-').map(Number);
-    const [hours, minutes] = selectedTime.split(':').map(Number);
-    const bookingDateTime = new Date(
-      year,
-      month - 1,
-      day,
-      hours,
-      minutes,
-      0,
-      0,
-    );
+    if (!availableTimeSlots.includes(selectedTime)) {
+      setError('That time is no longer available. Pick another time.');
+      return;
+    }
 
     try {
       const serviceNames = selectedSegments
@@ -303,7 +277,7 @@ export function AppointmentDialog({
         .join(', ');
 
       await createAppointment.mutateAsync({
-        startAt: bookingDateTime.toISOString(),
+        startAt: selectedTime,
         customerId: accountId || undefined,
         customerNote: undefined,
         serviceName: serviceNames,
@@ -649,20 +623,31 @@ export function AppointmentDialog({
                         ? 'Loading available times...'
                         : !selectedDate || selectedSegments.length === 0
                           ? 'Select first'
-                          : availableTimeSlots.length === 0
-                            ? 'No available times'
-                            : 'Select a time'
+                          : availability.isError
+                            ? "Couldn't load times"
+                            : availableTimeSlots.length === 0
+                              ? 'No available times'
+                              : 'Select a time'
                     }
                   />
                 </SelectTrigger>
                 <SelectContent className='w-full'>
                   {availableTimeSlots.map((timeSlot) => (
                     <SelectItem key={timeSlot} value={timeSlot}>
-                      {formatTimeTo12Hour(timeSlot)}
+                      {formatSlotTime(timeSlot, timeZone)}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+              {availability.isError && (
+                <button
+                  type='button'
+                  className='mt-1 cursor-pointer text-xs text-red-600 hover:underline'
+                  onClick={() => availability.refetch()}
+                >
+                  {availability.error.message} Retry
+                </button>
+              )}
             </div>
           </div>
 

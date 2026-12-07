@@ -19,7 +19,6 @@ import type { Action, PermissionCheck, Resource, Role } from '@/lib/auth-utils';
 
 const ROLES: { id: Role; label: string }[] = [
   { id: 'owner', label: 'Owner' },
-  { id: 'admin', label: 'Admin' },
   { id: 'staff', label: 'Staff' },
 ];
 

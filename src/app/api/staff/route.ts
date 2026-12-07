@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { apiRequirePermission } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
-// Builds a userId -> role map from Supabase auth users.
+// Builds a userId -> role map from Supabase auth users. Roles come only from
+// app_metadata (users can edit user_metadata). Legacy "admin" reads as staff.
 async function getRoleMap(): Promise<Map<string, string>> {
   const map = new Map<string, string>();
   const { data, error } = await supabaseAdmin.auth.admin.listUsers({
@@ -14,10 +15,8 @@ async function getRoleMap(): Promise<Map<string, string>> {
     return map;
   }
   for (const user of data.users) {
-    const role =
-      (user.app_metadata?.role as string | undefined) ??
-      (user.user_metadata?.role as string | undefined);
-    if (role) map.set(user.id, role);
+    const role = user.app_metadata?.role as string | undefined;
+    if (role) map.set(user.id, role === 'admin' ? 'staff' : role);
   }
   return map;
 }
@@ -101,8 +100,11 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-    if (!body.role) {
-      return NextResponse.json({ error: 'Role is required' }, { status: 400 });
+    if (body.role !== 'owner' && body.role !== 'staff') {
+      return NextResponse.json(
+        { error: 'Role must be owner or staff' },
+        { status: 400 }
+      );
     }
 
     // Create the auth user (role stored in app_metadata).

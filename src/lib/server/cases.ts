@@ -7,7 +7,7 @@ type SessionLike = { user: { id: string; email: string } };
 
 /** Columns + embeds needed by mapCase. */
 export const CASE_SELECT =
-  '*, Clients(firstName, lastName), Businesses(name), Services(name), ServiceStages(name, position, isTerminal), Staff(firstName, lastName)';
+  '*, Clients(firstName, lastName), Businesses(name), Services(name), ServiceStages!Cases_stageId_fkey(name, position, isTerminal), Staff(firstName, lastName)';
 
 type CaseRowWithJoins = {
   id: number;

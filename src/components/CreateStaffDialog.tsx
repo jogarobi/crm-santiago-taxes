@@ -239,7 +239,6 @@ export function CreateStaffDialog({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value='staff'>Staff</SelectItem>
-                  <SelectItem value='admin'>Admin</SelectItem>
                   <SelectItem value='owner'>Owner</SelectItem>
                 </SelectContent>
               </Select>

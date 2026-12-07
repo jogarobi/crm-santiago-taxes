@@ -1,13 +1,11 @@
 'use client';
 
-import { useMemo, useState, useCallback, useEffect } from 'react';
+import { useMemo, useState, useCallback } from 'react';
 import Calendar from '@/components/Calendar';
 import { CalendarEvent, CalendarView } from '@/components/Calendar/types';
-import {
-  useAppointments,
-  useDateRangeAvailability,
-} from '@/hooks/use-appointments';
+import { useAppointments, useAvailability } from '@/hooks/use-appointments';
 import { useCatalogList } from '@/hooks/use-catalog';
+import { bookableServices } from '@/lib/utils/bookable-services';
 import {
   transformAppointmentsToCalendarEvents,
   dedupeBySquareId,
@@ -71,7 +69,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useStaff } from '@/hooks/use-staff';
-import { useCurrentUser } from '@/hooks/use-current-user';
 import { fmtDateTime } from '@/lib/dates';
 import { StaffName } from '@/components/StaffName';
 
@@ -108,52 +105,24 @@ export default function Appointments() {
   const [selectedTimeSlot, setSelectedTimeSlot] = useState<Date | null>(null);
   const syncAppointment = useSyncAppointment();
   const syncFromSquare = useSyncFromSquare();
-  const today = useMemo(() => new Date(), []);
 
-  const { data: currentUser } = useCurrentUser();
   const { data: staffData } = useStaff({ pageSize: 100 });
-
-  const isOwner = useMemo(() => {
-    return currentUser?.role === 'owner';
-  }, [currentUser]);
 
   const staffWithSquareId = useMemo(() => {
     if (!staffData?.data) return [];
     return staffData.data.filter((staff) => staff.squareId);
   }, [staffData]);
 
-  const currentUserStaff = useMemo(() => {
-    if (!currentUser?.email || !staffWithSquareId.length) return null;
-    return staffWithSquareId.find(
-      (staff) => staff.email?.toLowerCase() === currentUser.email.toLowerCase(),
-    );
-  }, [currentUser, staffWithSquareId]);
+  // Everyone sees the whole team's calendar.
+  const [selectedStaffId, setSelectedStaffId] = useState<string>('all');
 
-  const defaultStaffId = useMemo(() => {
-    if (!currentUser) return 'all';
-    if (isOwner) return 'all';
-    return currentUserStaff?.squareId || 'all';
-  }, [currentUser, isOwner, currentUserStaff]);
-
-  const [selectedStaffId, setSelectedStaffId] =
-    useState<string>(defaultStaffId);
-
-  // Update selectedStaffId when defaultStaffId changes
-  useEffect(() => {
-    setSelectedStaffId(defaultStaffId);
-  }, [defaultStaffId]);
-
-  const allStaffSquareIds = useMemo(() => {
-    // If not owner, only include the current user's squareId
-    if (!isOwner && currentUserStaff?.squareId) {
-      return [currentUserStaff.squareId];
-    }
-
-    // Owners can see all staff
-    return staffWithSquareId
-      .map((staff) => staff.squareId)
-      .filter((id): id is string => !!id);
-  }, [staffWithSquareId, isOwner, currentUserStaff]);
+  const allStaffSquareIds = useMemo(
+    () =>
+      staffWithSquareId
+        .map((staff) => staff.squareId)
+        .filter((id): id is string => !!id),
+    [staffWithSquareId],
+  );
 
   const dateRange = useMemo(() => {
     let start: Date;
@@ -278,53 +247,41 @@ export default function Appointments() {
 
   const { data: catalogItems } = useCatalogList();
 
-  const serviceVariationIds = useMemo(() => {
-    if (!catalogItems) return [];
-    return catalogItems
-      .filter((item) => item.type === 'ITEM')
-      .flatMap((item) => {
-        return item.itemData?.variations || [];
-      })
-      .filter(
-        (item) =>
-          item.type === 'ITEM_VARIATION' &&
-          item.itemVariationData?.availableForBooking,
-      )
-      .map((variation) => variation.id)
-      .filter((id): id is string => !!id);
-  }, [catalogItems]);
+  // Availability is shown for one service at a time, so a highlighted slot
+  // means "this service fits here".
+  const services = useMemo(
+    () => bookableServices(catalogItems),
+    [catalogItems],
+  );
+  const [availabilityServiceId, setAvailabilityServiceId] = useState('');
+  const activeServiceId = services.some(
+    (s) => s.variationId === availabilityServiceId,
+  )
+    ? availabilityServiceId
+    : (services[0]?.variationId ?? '');
 
-  const { data: allAvailableSlots = [] } = useDateRangeAvailability(
-    serviceVariationIds.length > 0 && allStaffSquareIds.length > 0
+  const availabilityTeam =
+    selectedStaffId === 'all' ? allStaffSquareIds : [selectedStaffId];
+
+  const availability = useAvailability(
+    activeServiceId && availabilityTeam.length > 0 && currentView !== 'month'
       ? {
-          startDate: `${today.toISOString().split('T')[0]}T00:00:00.00Z`,
-          endDate: `${dateRange.startAtMax.split('T')[0]}T23:59:00.00Z`,
-          teamMemberIds: allStaffSquareIds,
-          serviceVariationIds,
+          start: dateRange.startAtMin,
+          end: dateRange.startAtMax,
+          segments: [
+            {
+              serviceVariationId: activeServiceId,
+              teamMemberIds: availabilityTeam,
+            },
+          ],
         }
       : null,
   );
 
-  const availableSlots = useMemo(() => {
-    if (!allAvailableSlots) return [];
-
-    // If "All" is selected, return all slots
-    if (selectedStaffId === 'all') {
-      return allAvailableSlots.map((slot) => slot.startAt);
-    }
-
-    // Filter by selected staff member
-    if (!selectedStaffId) return [];
-
-    return allAvailableSlots
-      .filter((slot) => {
-        const hasMatchingTeamMember = slot.appointmentSegments?.some(
-          (segment) => segment.teamMemberId === selectedStaffId,
-        );
-        return hasMatchingTeamMember;
-      })
-      .map((slot) => slot.startAt);
-  }, [allAvailableSlots, selectedStaffId]);
+  const availableSlots = useMemo(
+    () => (availability.data?.slots ?? []).map((slot) => slot.startAt),
+    [availability.data],
+  );
 
   const formatDateTime = (
     startAt: string,
@@ -524,7 +481,7 @@ export default function Appointments() {
   );
 
   const staffSelector =
-    isOwner && staffWithSquareId.length > 0 ? (
+    staffWithSquareId.length > 0 ? (
       <Select value={selectedStaffId} onValueChange={setSelectedStaffId}>
         <SelectTrigger className='h-10 bg-white data-[size=default]:h-9'>
           <SelectValue placeholder='Select staff member' />
@@ -540,6 +497,42 @@ export default function Appointments() {
           ))}
         </SelectContent>
       </Select>
+    ) : null;
+
+  const serviceSelector =
+    services.length > 0 && currentView !== 'month' ? (
+      <div className='flex items-center gap-2'>
+        {availability.isError && (
+          <button
+            type='button'
+            className='cursor-pointer text-xs text-red-600 hover:underline'
+            onClick={() => availability.refetch()}
+            title={availability.error?.message}
+          >
+            Availability failed. Retry
+          </button>
+        )}
+        <Select value={activeServiceId} onValueChange={setAvailabilityServiceId}>
+          <SelectTrigger
+            className='h-10 max-w-56 bg-white data-[size=default]:h-9'
+            aria-label='Show availability for service'
+          >
+            <SelectValue placeholder='Service' />
+          </SelectTrigger>
+          <SelectContent>
+            {services.map((service) => (
+              <SelectItem
+                className='h-10'
+                key={service.variationId}
+                value={service.variationId}
+              >
+                {service.serviceName}
+                {service.variationName ? ` · ${service.variationName}` : ''}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
     ) : null;
 
   const viewToggle = (
@@ -617,6 +610,7 @@ export default function Appointments() {
                 headerActions={
                   <div className='flex items-center gap-2 mr-4'>
                     {syncButton}
+                    {serviceSelector}
                     {staffSelector}
                   </div>
                 }

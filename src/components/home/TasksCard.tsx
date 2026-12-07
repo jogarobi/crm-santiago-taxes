@@ -14,7 +14,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { TaskSheet } from '@/components/tasks/TaskSheet';
-import { useCurrentUser } from '@/hooks/use-current-user';
 import { useStaff } from '@/hooks/use-staff';
 import { useTasks, useUpdateTask } from '@/hooks/use-tasks';
 import { taskGroup } from '@/lib/tasks';
@@ -24,9 +23,8 @@ import { Card, Pill } from '@/components/home/ui';
 const ME = 'me';
 const SHOW = 6;
 
-/** Compact "my tasks by due date". Owners can look at a staff member's tasks. */
+/** Compact "my tasks by due date". Can switch to a staff member's tasks. */
 export function TasksCard({ onCreate }: { onCreate: () => void }) {
-  const { data: me } = useCurrentUser();
   const { data: staffData } = useStaff({ pageSize: 100 });
   const [who, setWho] = useState(ME);
   const [openId, setOpenId] = useState<number | null>(null);
@@ -46,21 +44,19 @@ export function TasksCard({ onCreate }: { onCreate: () => void }) {
       <div className='flex items-center justify-between gap-2'>
         <h2 className='font-semibold text-neutral-900'>Tasks</h2>
         <div className='flex items-center gap-2'>
-          {me?.role === 'owner' && (
-            <Select value={who} onValueChange={setWho}>
-              <SelectTrigger size='sm' className='w-36 text-xs'>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ME}>Mine</SelectItem>
-                {(staffData?.data ?? []).map((s) => (
-                  <SelectItem key={s.id} value={String(s.id)}>
-                    {s.firstName} {s.lastName}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
+          <Select value={who} onValueChange={setWho}>
+            <SelectTrigger size='sm' className='w-36 text-xs'>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ME}>Mine</SelectItem>
+              {(staffData?.data ?? []).map((s) => (
+                <SelectItem key={s.id} value={String(s.id)}>
+                  {s.firstName} {s.lastName}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Link href='/tasks' className='text-sm text-purple hover:underline'>
             All
           </Link>

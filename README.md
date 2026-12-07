@@ -13,7 +13,7 @@ integration for appointments and payments.
 - **Tasks**: task board with assignment to staff members
 - **Staff**: team management and user accounts
 - **Reports**: dashboard stats and charts
-- **Role-based access**: `owner`, `admin` and `staff` roles
+- **Role-based access**: `owner` and `staff` roles
 
 ## Tech stack
 
@@ -47,6 +47,7 @@ cp .env.example .env
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Server-only admin client (bypasses RLS) |
 | `SQUARE_ACCESS_TOKEN`, `SQUARE_ENVIRONMENT`, `SQUARE_LOCATION_ID` | Square API |
 | `SQUARE_WEBHOOK_SIGNATURE_KEY` | Square webhook signature verification |
+| `SQUARE_WEBHOOK_URL` | Exact webhook URL registered in Square |
 | `CREDENTIAL_ENCRYPTION_KEY` | 64 hex characters (generate with `openssl rand -hex 32`) |
 
 ### Run locally
@@ -68,27 +69,28 @@ pnpm lint    # eslint
 
 ## Users and roles
 
-Users sign in with Supabase Auth. Each user's role (`owner`, `admin` or `staff`) is stored in
+Users sign in with Supabase Auth. Each user's role (`owner` or `staff`) is stored in
 their Supabase `app_metadata.role` and is set when a staff member is created from the Staff page.
-Users without a role are treated as `staff`.
+Users without a role, and the retired `admin` role, are treated as `staff`. Everyone sees all
+tasks, history and the whole team's calendar; filters narrow the view to your own.
 
 Permissions for each role are defined in code in `src/lib/auth-utils.ts` (`DEFAULT_PERMISSIONS`).
 There is no permissions table, and permissions cannot be edited at runtime. To change what a role
 can do, edit that matrix and deploy.
 
-| Resource | owner | admin | staff |
-| --- | --- | --- | --- |
-| client | create, read, update, delete | create, read, update, delete | read |
-| appointment | create, read, update, delete, cancel | create, read, update, delete, cancel | create, read, update |
-| payment | create, read, refund | create, read | read |
-| report | read, export | read, export | read |
-| staff | create, read, update, delete | read | read |
-| task | create, read, update, delete | create, read, update, delete | create, read, update |
-| business | create, read, update, delete | create, read, update, delete | read |
-| note | create, read, update, delete | create, read, update, delete | create, read, update |
-| service | create, read, update, delete | create, read, update, delete | read |
-| case | create, read, update, delete | create, read, update, delete | create, read, update |
-| login | create, read, update, delete, reveal | create, read, update, delete, reveal | read |
+| Resource | owner | staff |
+| --- | --- | --- |
+| client | create, read, update, delete | create, read, update, delete |
+| appointment | create, read, update, delete, cancel | create, read, update, delete, cancel |
+| payment | create, read, refund | create, read |
+| report | read, export | read, export |
+| staff | create, read, update, delete | read |
+| task | create, read, update, delete | create, read, update, delete |
+| business | create, read, update, delete | create, read, update, delete |
+| note | create, read, update, delete | create, read, update, delete |
+| service | create, read, update, delete | create, read, update, delete |
+| case | create, read, update, delete | create, read, update, delete |
+| login | create, read, update, delete, reveal | create, read, update, delete, reveal |
 
 ## Database
 
@@ -102,7 +104,10 @@ supabase gen types typescript --linked > src/db/db.types.ts
 ## Square webhooks
 
 Point a Square webhook subscription at `/api/webhooks/square` and set
-`SQUARE_WEBHOOK_SIGNATURE_KEY` to the subscription's signature key.
+`SQUARE_WEBHOOK_SIGNATURE_KEY` to the subscription's signature key. Set
+`SQUARE_WEBHOOK_URL` to the exact notification URL entered in Square: the
+signature is computed over that URL plus the body, and requests that fail
+verification get a 401.
 
 ## Contributing
 

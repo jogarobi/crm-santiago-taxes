@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { apiRequirePermission } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { searchTerms } from '@/lib/server/search-terms';
 
 // Collects the set of client ids that are linked to at least one business.
 async function getBusinessClientIds(): Promise<number[]> {
@@ -15,7 +16,8 @@ export async function GET(request: Request) {
     const auth = await apiRequirePermission({ client: ['read'] });
     if (!auth.ok) return auth.response;
     const { searchParams } = new URL(request.url);
-    const search = searchParams.get('search');
+    const terms = searchTerms(searchParams.get('search'));
+    const search = terms.join(' ');
     const onlyWithSquareId = searchParams.get('onlyWithSquareId') === 'true';
     const accountType = searchParams.get('accountType') || 'all';
     const pageSize = parseInt(searchParams.get('pageSize') || '10');
@@ -65,16 +67,21 @@ export async function GET(request: Request) {
         new Set([...phoneClientIds, ...businessClientIds])
       );
 
-      const orParts = [
-        `firstName.ilike.%${search}%`,
-        `lastName.ilike.%${search}%`,
-        `ssnLastFour.ilike.%${search}%`,
-      ];
-      if (!isNaN(parseInt(search))) orParts.push(`id.eq.${parseInt(search)}`);
-      if (relatedIds.length > 0)
-        orParts.push(`id.in.(${relatedIds.join(',')})`);
-
-      query = query.or(orParts.join(','));
+      // Every word must match a name or SSN column (chained .or() calls are
+      // ANDed), so "Juan Pedroza" and "pedroza juan" both find the client.
+      // Phone and business matches use the whole phrase.
+      for (const term of terms) {
+        const orParts = [
+          `firstName.ilike.%${term}%`,
+          `lastName.ilike.%${term}%`,
+          `ssnLastFour.ilike.%${term}%`,
+        ];
+        if (terms.length === 1 && /^\d+$/.test(term))
+          orParts.push(`id.eq.${parseInt(term)}`);
+        if (relatedIds.length > 0)
+          orParts.push(`id.in.(${relatedIds.join(',')})`);
+        query = query.or(orParts.join(','));
+      }
     }
 
     if (onlyWithSquareId) {

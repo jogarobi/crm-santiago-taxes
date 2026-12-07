@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { apiRequirePermission, getCurrentStaff } from '@/lib/auth-utils';
+import { apiRequirePermission } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { logHistory, summarize } from '@/lib/history';
 import {
@@ -13,10 +13,8 @@ import {
 import type { Database } from '@/db/db.types';
 import type { RecurrenceFreq } from '@/lib/types/task';
 
-type TaskRow = Database['public']['Tables']['Tasks']['Row'];
 type TaskUpdate = Database['public']['Tables']['Tasks']['Update'];
 type Params = { params: Promise<{ id: string }> };
-type SessionLike = { user: { id: string; email: string } };
 
 const STATUS_LABELS: Record<string, string> = {
   todo: 'To do',
@@ -29,26 +27,6 @@ async function parseId(params: Params['params']): Promise<number | null> {
   const n = Number(id);
   return Number.isInteger(n) && n > 0 ? n : null;
 }
-
-/** Owners see every task; others only tasks assigned to them or created by them. */
-async function canAccess(
-  task: Pick<TaskRow, 'staffId' | 'createdByStaffId'>,
-  role: string,
-  session: SessionLike,
-): Promise<boolean> {
-  if (role === 'owner') return true;
-  const me = await getCurrentStaff(session);
-  return !!me && (task.staffId === me.id || task.createdByStaffId === me.id);
-}
-
-const forbidden = () =>
-  NextResponse.json(
-    {
-      error:
-        'Access denied. This task is not assigned to you or created by you.',
-    },
-    { status: 403 },
-  );
 
 export async function GET(_request: Request, { params }: Params) {
   try {
@@ -67,7 +45,6 @@ export async function GET(_request: Request, { params }: Params) {
     if (error) throw error;
     if (!task)
       return NextResponse.json({ error: 'Task not found' }, { status: 404 });
-    if (!(await canAccess(task, auth.role, auth.session))) return forbidden();
 
     return NextResponse.json({ success: true, task: mapTask(task) });
   } catch (error) {
@@ -93,7 +70,7 @@ export async function PUT(request: Request, { params }: Params) {
   try {
     const auth = await apiRequirePermission({ task: ['update'] });
     if (!auth.ok) return auth.response;
-    const { session, role } = auth;
+    const { session } = auth;
 
     const taskId = await parseId(params);
     if (!taskId)
@@ -108,7 +85,6 @@ export async function PUT(request: Request, { params }: Params) {
     if (fetchError) throw fetchError;
     if (!existing)
       return NextResponse.json({ error: 'Task not found' }, { status: 404 });
-    if (!(await canAccess(existing, role, session))) return forbidden();
 
     const now = new Date().toISOString();
     const update: TaskUpdate = { updatedBy: session.user.id, updatedAt: now };
@@ -213,7 +189,7 @@ export async function PUT(request: Request, { params }: Params) {
         supabaseAdmin.from('Tasks').select(TASK_SELECT).eq('id', successorId).maybeSingle(),
       ]);
       if (successor.error) throw successor.error;
-      if (successor.data && await canAccess(successor.data, role, session)) {
+      if (successor.data) {
         next = mapTask(successor.data);
       }
       saved = completed;
@@ -283,7 +259,7 @@ export async function DELETE(_request: Request, { params }: Params) {
   try {
     const auth = await apiRequirePermission({ task: ['delete'] });
     if (!auth.ok) return auth.response;
-    const { session, role } = auth;
+    const { session } = auth;
 
     const taskId = await parseId(params);
     if (!taskId)
@@ -297,7 +273,6 @@ export async function DELETE(_request: Request, { params }: Params) {
     if (fetchError) throw fetchError;
     if (!existing)
       return NextResponse.json({ error: 'Task not found' }, { status: 404 });
-    if (!(await canAccess(existing, role, session))) return forbidden();
 
     const { error } = await supabaseAdmin
       .from('Tasks')

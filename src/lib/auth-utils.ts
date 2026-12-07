@@ -29,7 +29,7 @@ export type Action =
   | 'export'
   | 'reveal';
 
-export type Role = 'owner' | 'admin' | 'staff';
+export type Role = 'owner' | 'staff';
 
 export type PermissionCheck = Partial<Record<Resource, Action[]>>;
 
@@ -48,7 +48,7 @@ const DEFAULT_PERMISSIONS: Record<Role, PermissionCheck> = {
     case: ['create', 'read', 'update', 'delete'],
     login: ['create', 'read', 'update', 'delete', 'reveal'],
   },
-  admin: {
+  staff: {
     client: ['create', 'read', 'update', 'delete'],
     appointment: ['create', 'read', 'update', 'delete', 'cancel'],
     payment: ['create', 'read'],
@@ -60,19 +60,6 @@ const DEFAULT_PERMISSIONS: Record<Role, PermissionCheck> = {
     service: ['create', 'read', 'update', 'delete'],
     case: ['create', 'read', 'update', 'delete'],
     login: ['create', 'read', 'update', 'delete', 'reveal'],
-  },
-  staff: {
-    client: ['read'],
-    appointment: ['create', 'read', 'update'],
-    payment: ['read'],
-    report: ['read'],
-    staff: ['read'],
-    task: ['create', 'read', 'update'],
-    business: ['read'],
-    note: ['create', 'read', 'update'],
-    service: ['read'],
-    case: ['create', 'read', 'update'],
-    login: ['read'],
   },
 };
 
@@ -87,9 +74,10 @@ export function isMfaRequired(): boolean {
 function parseRole(value: unknown): Role | null {
   if (typeof value === 'string') {
     const role = value.toLowerCase();
-    if (role === 'owner' || role === 'admin' || role === 'staff') {
-      return role;
-    }
+    if (role === 'owner' || role === 'staff') return role;
+    // The admin role was merged into staff. Sessions issued before the data
+    // change may still carry it.
+    if (role === 'admin') return 'staff';
   }
   return null;
 }

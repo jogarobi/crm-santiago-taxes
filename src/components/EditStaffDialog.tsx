@@ -44,9 +44,10 @@ function EditStaffDialogForm({
   const { data: currentUser } = useCurrentUser();
   const [error, setError] = useState<string | null>(null);
 
+  // Owners can set anyone's password; others only their own.
   const canChangePassword =
-    (currentUser?.role === 'owner' || currentUser?.role === 'admin') &&
-    !!staffMember?.userId;
+    !!staffMember?.userId &&
+    (currentUser?.role === 'owner' || currentUser?.id === staffMember.userId);
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -59,7 +60,7 @@ function EditStaffDialogForm({
   const [formData, setFormData] = useState({
     firstName: staffMember?.firstName ?? '',
     lastName: staffMember?.lastName ?? '',
-    role: staffMember?.role || 'staff',
+    role: staffMember?.role === 'owner' ? 'owner' : 'staff',
     status: staffMember?.status ?? 'active',
     email: staffMember?.email || '',
     squareId: staffMember?.squareId || '',
@@ -235,7 +236,6 @@ function EditStaffDialogForm({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value='staff'>Staff</SelectItem>
-                  <SelectItem value='admin'>Admin</SelectItem>
                   <SelectItem value='owner'>Owner</SelectItem>
                 </SelectContent>
               </Select>
