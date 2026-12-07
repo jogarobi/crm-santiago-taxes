@@ -1,7 +1,7 @@
 import 'server-only';
 import { logHistory } from '@/lib/history';
 import { supabaseAdmin } from '@/lib/supabase/admin';
-import type { Case } from '@/lib/types/case';
+import type { Case, CaseDetail, ServiceStage } from '@/lib/types/case';
 
 type SessionLike = { user: { id: string; email: string } };
 
@@ -52,6 +52,61 @@ export function mapCase(r: CaseRowWithJoins, openTasks = 0): Case {
   };
 }
 
+const STAGE_COLUMNS = 'id, serviceId, caseId, name, position, isTerminal';
+
+/**
+ * The stages each case moves through: its own (customized) stages if it has
+ * any, else its service's template stages.
+ */
+export async function stagesForCases(
+  cases: { id: number; serviceId: number }[],
+): Promise<Map<number, { stages: ServiceStage[]; custom: boolean }>> {
+  const result = new Map<number, { stages: ServiceStage[]; custom: boolean }>();
+  if (cases.length === 0) return result;
+  const serviceIds = Array.from(new Set(cases.map((c) => c.serviceId)));
+  const caseIds = cases.map((c) => c.id);
+  const [templates, own] = await Promise.all([
+    supabaseAdmin
+      .from('ServiceStages')
+      .select(STAGE_COLUMNS)
+      .in('serviceId', serviceIds)
+      .is('caseId', null)
+      .order('position', { ascending: true })
+      .order('id', { ascending: true }),
+    supabaseAdmin
+      .from('ServiceStages')
+      .select(STAGE_COLUMNS)
+      .in('caseId', caseIds)
+      .order('position', { ascending: true })
+      .order('id', { ascending: true }),
+  ]);
+  if (templates.error) throw templates.error;
+  if (own.error) throw own.error;
+
+  const strip = (s: ServiceStage): ServiceStage => ({
+    id: s.id,
+    serviceId: s.serviceId,
+    name: s.name,
+    position: s.position,
+    isTerminal: s.isTerminal,
+  });
+  for (const c of cases) {
+    const mine = (own.data ?? []).filter((s) => s.caseId === c.id);
+    result.set(
+      c.id,
+      mine.length > 0
+        ? { stages: mine.map(strip), custom: true }
+        : {
+            stages: (templates.data ?? [])
+              .filter((s) => s.serviceId === c.serviceId)
+              .map(strip),
+            custom: false,
+          },
+    );
+  }
+  return result;
+}
+
 /** Open task counts for a set of cases. */
 export async function openTaskCounts(caseIds: number[]): Promise<Map<number, number>> {
   const counts = new Map<number, number>();
@@ -88,4 +143,27 @@ export async function logCaseHistory(params: {
     entity: params.entity ?? 'case',
     entityId: params.caseRow.id,
   });
+}
+
+/** A case with its stages and open task count, as the detail endpoints return it. */
+export async function loadCaseDetail(caseId: number): Promise<CaseDetail | null> {
+  const { data, error } = await supabaseAdmin
+    .from('Cases')
+    .select(CASE_SELECT)
+    .eq('id', caseId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+
+  const [stageSets, counts] = await Promise.all([
+    stagesForCases([data]),
+    openTaskCounts([caseId]),
+  ]);
+  const set = stageSets.get(caseId);
+
+  return {
+    ...mapCase(data, counts.get(caseId) ?? 0),
+    stages: set?.stages ?? [],
+    customStages: set?.custom ?? false,
+  };
 }

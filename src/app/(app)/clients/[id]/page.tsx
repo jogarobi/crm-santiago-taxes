@@ -163,7 +163,13 @@ export default function AccountDetailPage({ params }: Props) {
         </TabsContent>
         {can('login', 'read') && (
           <TabsContent value='logins'>
-            <LoginsTab accountId={accountId} />
+            <LoginsTab
+              owner={{ accountId }}
+              businesses={businesses?.map((b) => ({
+                id: b.id,
+                name: b.registeredName,
+              }))}
+            />
           </TabsContent>
         )}
         <TabsContent value='businesses'>

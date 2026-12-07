@@ -41,6 +41,8 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { HistoryTab } from '@/components/HistoryTab';
+import { LoginsTab } from '@/components/LoginsTab';
+import { usePermissions } from '@/hooks/use-permissions';
 import { CreateNoteDialog } from '@/components/CreateNoteDialog';
 import { NoteDetailDialog } from '@/components/NoteDetailDialog';
 import { EditBusinessDialog } from '@/components/EditBusinessDialog';
@@ -124,6 +126,7 @@ export default function BusinessDetailPage({ params }: Props) {
     useBusinessAccounts(businessIdInt);
 
   const addBusinessAccount = useAddBusinessAccount();
+  const { can } = usePermissions();
   const removeBusinessAccount = useRemoveBusinessAccount();
 
   const [addAccountDialogOpen, setAddAccountDialogOpen] = useState(false);
@@ -435,6 +438,11 @@ export default function BusinessDetailPage({ params }: Props) {
           <TabsTrigger className='h-10 cursor-pointer' value='cases'>
             Cases
           </TabsTrigger>
+          {can('login', 'read') && (
+            <TabsTrigger className='h-10 cursor-pointer' value='logins'>
+              Logins
+            </TabsTrigger>
+          )}
           <TabsTrigger className='h-10 cursor-pointer' value='tasks'>
             Tasks
           </TabsTrigger>
@@ -456,6 +464,12 @@ export default function BusinessDetailPage({ params }: Props) {
             onOpenCase={() => setOpenCaseDialogOpen(true)}
           />
         </TabsContent>
+
+        {can('login', 'read') && (
+          <TabsContent value='logins'>
+            <LoginsTab owner={{ businessId: businessIdInt }} />
+          </TabsContent>
+        )}
 
         <TabsContent value='tasks'>
           <div className='bg-white border rounded-xl p-6'>

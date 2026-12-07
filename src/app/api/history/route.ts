@@ -31,10 +31,12 @@ function decodeCursor(raw: string): Cursor | null {
 }
 
 /**
- * GET /api/history?accountId=|businessId=|caseId=|taskId=&category=&cursor=&limit=
+ * GET /api/history?accountId=|businessId=|caseId=|taskId=&from=&to=&category=&cursor=&limit=
  *
  * Unified history for a client or a business, newest first, with keyset
- * pagination on (occurredAt, id).
+ * pagination on (occurredAt, id). With `from` and `to` (ISO timestamps) and
+ * no other scope it is the whole office's history for that window, as on
+ * the home page's day view.
  */
 export async function GET(request: Request) {
   try {
@@ -49,6 +51,8 @@ export async function GET(request: Request) {
     const businessId = searchParams.get('businessId');
     const caseId = searchParams.get('caseId');
     const taskId = searchParams.get('taskId');
+    const from = searchParams.get('from');
+    const to = searchParams.get('to');
     const category = searchParams.get('category');
     const rawCursor = searchParams.get('cursor');
     const limit = Math.min(
@@ -56,11 +60,18 @@ export async function GET(request: Request) {
       MAX_LIMIT,
     );
 
-    if (!accountId && !businessId && !caseId && !taskId) {
+    const hasWindow = !!from && !!to;
+    if (!accountId && !businessId && !caseId && !taskId && !hasWindow) {
       return NextResponse.json(
-        { error: 'One of accountId, businessId, caseId or taskId is required' },
+        {
+          error:
+            'One of accountId, businessId, caseId, taskId or from and to is required',
+        },
         { status: 400 },
       );
+    }
+    if ((from && isNaN(Date.parse(from))) || (to && isNaN(Date.parse(to)))) {
+      return NextResponse.json({ error: 'Invalid date' }, { status: 400 });
     }
     if (category && !HISTORY_CATEGORIES.includes(category as HistoryCategory)) {
       return NextResponse.json({ error: 'Invalid category' }, { status: 400 });
@@ -69,7 +80,7 @@ export async function GET(request: Request) {
     let query = supabaseAdmin
       .from('Activities')
       .select(
-        'id, clientId, businessId, caseId, category, title, body, entity, entityId, typeId, staffId, occurredAt, createdAt, Staff(firstName, lastName), Cases(Services(name))',
+        'id, clientId, businessId, caseId, category, title, body, entity, entityId, typeId, staffId, occurredAt, createdAt, Staff(firstName, lastName), Cases(Services(name)), Clients(firstName, lastName), Businesses(name)',
       );
 
     if (accountId) {
@@ -107,6 +118,8 @@ export async function GET(request: Request) {
       query = query.eq('entity', 'task').eq('entityId', id);
     }
     if (category) query = query.eq('category', category);
+    if (from) query = query.gte('occurredAt', new Date(from).toISOString());
+    if (to) query = query.lte('occurredAt', new Date(to).toISOString());
 
     if (rawCursor) {
       const cursor = decodeCursor(rawCursor);
@@ -192,10 +205,18 @@ export async function GET(request: Request) {
     const entries: HistoryEntry[] = rows.map((r) => {
       const staff = r.Staff as { firstName: string; lastName: string } | null;
       const type = r.typeId !== null ? typeMap.get(r.typeId) : undefined;
+      const client = r.Clients as {
+        firstName: string;
+        lastName: string;
+      } | null;
+      const business = r.Businesses as { name: string } | null;
       return {
         id: r.id,
         accountId: r.clientId,
         businessId: r.businessId,
+        partyName:
+          business?.name ??
+          (client ? `${client.firstName} ${client.lastName}`.trim() : null),
         caseId: r.caseId,
         caseName:
           (r.Cases as { Services: { name: string | null } | null } | null)

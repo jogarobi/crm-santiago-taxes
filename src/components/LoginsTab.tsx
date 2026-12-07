@@ -9,7 +9,7 @@ import {
   useDeleteClientLogin,
   useRevealLoginPassword,
 } from '@/hooks/use-client-logins';
-import type { ClientLogin } from '@/lib/types/client-login';
+import type { ClientLogin, LoginOwner } from '@/lib/types/client-login';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -29,10 +29,23 @@ import {
   CopyIcon,
   CheckIcon,
   ExternalLinkIcon,
+  Building2Icon,
 } from 'lucide-react';
 
 interface Props {
-  accountId: number;
+  owner: LoginOwner;
+  /**
+   * On a person's tab: their linked businesses. New logins can then belong to
+   * the person or to one of these businesses.
+   */
+  businesses?: { id: number; name: string }[];
+}
+
+/** The record a login belongs to, used for its edit, delete and reveal calls. */
+function ownerOf(login: ClientLogin): LoginOwner {
+  return login.businessId
+    ? { businessId: login.businessId }
+    : { accountId: login.accountId ?? 0 };
 }
 
 interface LoginFormState {
@@ -234,12 +247,12 @@ function RevealDialog({
 
 function LoginRow({
   login,
-  accountId,
+  showBusiness,
   onEdit,
   onDelete,
 }: {
   login: ClientLogin;
-  accountId: number;
+  showBusiness: boolean;
   onEdit: (login: ClientLogin) => void;
   onDelete: (login: ClientLogin) => void;
 }) {
@@ -255,7 +268,7 @@ function LoginRow({
   const handleRevealConfirm = (userPassword: string) => {
     setRevealError(null);
     reveal.mutate(
-      { accountId, loginId: login.id, userPassword },
+      { owner: ownerOf(login), loginId: login.id, userPassword },
       {
         onSuccess: (pw) => {
           setRevealedPassword(pw);
@@ -279,6 +292,12 @@ function LoginRow({
       <div className='grid grid-cols-[1fr_1fr_1fr_auto] gap-4 items-center px-4 py-3 border rounded-lg hover:border-neutral-300 transition-colors'>
         <div className='min-w-0'>
           <p className='font-medium text-sm truncate'>{login.label}</p>
+          {showBusiness && login.businessName && (
+            <p className='text-xs text-neutral-500 flex items-center gap-1 mt-0.5'>
+              <Building2Icon size={10} className='shrink-0' />
+              <span className='truncate'>{login.businessName}</span>
+            </p>
+          )}
           {login.url && (
             <a
               href={
@@ -372,9 +391,9 @@ function LoginRow({
   );
 }
 
-export function LoginsTab({ accountId }: Props) {
+export function LoginsTab({ owner, businesses = [] }: Props) {
   const { can } = usePermissions();
-  const { data: logins, isLoading } = useClientLogins(accountId);
+  const { data: logins, isLoading } = useClientLogins(owner);
   const createLogin = useCreateClientLogin();
   const updateLogin = useUpdateClientLogin();
   const deleteLogin = useDeleteClientLogin();
@@ -383,16 +402,23 @@ export function LoginsTab({ accountId }: Props) {
   const [editLogin, setEditLogin] = useState<ClientLogin | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ClientLogin | null>(null);
   const [form, setForm] = useState<LoginFormState>(EMPTY_FORM);
+  // 'self' = the tab's own owner, otherwise a linked business id.
+  const [target, setTarget] = useState('self');
+  const isPersonTab = 'accountId' in owner;
 
   const handleAdd = () => {
     setForm(EMPTY_FORM);
+    setTarget('self');
     setAddOpen(true);
   };
 
   const handleAddSubmit = () => {
     if (!form.label || !form.username || !form.password) return;
     createLogin.mutate(
-      { accountId, data: { ...form } },
+      {
+        owner: target === 'self' ? owner : { businessId: parseInt(target) },
+        data: { ...form },
+      },
       {
         onSuccess: () => {
           setAddOpen(false);
@@ -417,7 +443,7 @@ export function LoginsTab({ accountId }: Props) {
     if (!editLogin) return;
     updateLogin.mutate(
       {
-        accountId,
+        owner: ownerOf(editLogin),
         loginId: editLogin.id,
         data: {
           label: form.label,
@@ -439,7 +465,7 @@ export function LoginsTab({ accountId }: Props) {
   const handleDeleteConfirm = () => {
     if (!deleteTarget) return;
     deleteLogin.mutate(
-      { accountId, loginId: deleteTarget.id },
+      { owner: ownerOf(deleteTarget), loginId: deleteTarget.id },
       { onSuccess: () => setDeleteTarget(null) },
     );
   };
@@ -482,7 +508,7 @@ export function LoginsTab({ accountId }: Props) {
             <LoginRow
               key={login.id}
               login={login}
-              accountId={accountId}
+              showBusiness={isPersonTab}
               onEdit={handleEditOpen}
               onDelete={setDeleteTarget}
             />
@@ -510,7 +536,26 @@ export function LoginsTab({ accountId }: Props) {
           <DialogHeader>
             <DialogTitle>Add Login</DialogTitle>
           </DialogHeader>
-          <div className='py-2'>
+          <div className='py-2 flex flex-col gap-3'>
+            {isPersonTab && businesses.length > 0 && (
+              <div>
+                <label className='text-sm text-neutral-500 mb-1 block'>
+                  Belongs to
+                </label>
+                <select
+                  className='w-full border rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-1 focus:ring-purple'
+                  value={target}
+                  onChange={(e) => setTarget(e.target.value)}
+                >
+                  <option value='self'>This person</option>
+                  {businesses.map((b) => (
+                    <option key={b.id} value={String(b.id)}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <LoginForm value={form} onChange={setForm} isEdit={false} />
           </div>
           <DialogFooter>

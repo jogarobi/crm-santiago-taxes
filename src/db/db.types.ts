@@ -834,6 +834,7 @@ export type Database = {
       };
       ServiceStages: {
         Row: {
+          caseId: number | null;
           createdAt: string;
           createdBy: string;
           id: number;
@@ -844,6 +845,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          caseId?: number | null;
           createdAt?: string;
           createdBy: string;
           id?: number;
@@ -853,6 +855,7 @@ export type Database = {
           serviceId: number;
         };
         Update: {
+          caseId?: number | null;
           createdAt?: string;
           createdBy?: string;
           id?: number;
@@ -874,6 +877,7 @@ export type Database = {
       ServiceTaskTemplates: {
         Row: {
           assignStaffId: number | null;
+          caseId: number | null;
           createdAt: string;
           createdBy: string;
           id: number;
@@ -886,6 +890,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           assignStaffId?: number | null;
+          caseId?: number | null;
           createdAt?: string;
           createdBy: string;
           id?: number;
@@ -897,6 +902,7 @@ export type Database = {
         };
         Update: {
           assignStaffId?: number | null;
+          caseId?: number | null;
           createdAt?: string;
           createdBy?: string;
           id?: number;
@@ -1104,6 +1110,14 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      customize_case_stages: {
+        Args: { p_actor_uid: string; p_case: number };
+        Returns: boolean;
+      };
+      reset_case_stages: {
+        Args: { p_actor_uid: string; p_case: number };
+        Returns: undefined;
+      };
       case_template_tasks: {
         Args: {
           p_actor_staff: number | null;
@@ -1176,6 +1190,7 @@ export type Database = {
           p_update: Json;
         };
         Returns: {
+          caseId: number | null;
           createdAt: string;
           createdBy: string;
           id: number;

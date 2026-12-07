@@ -110,7 +110,7 @@ export function OpenCaseDialog({
           <div className='flex flex-col gap-1.5'>
             <Label>Service</Label>
             <Select value={serviceId} onValueChange={setServiceId}>
-              <SelectTrigger>
+              <SelectTrigger className='w-full'>
                 <SelectValue placeholder='Choose a service' />
               </SelectTrigger>
               <SelectContent>
@@ -143,7 +143,7 @@ export function OpenCaseDialog({
           <div className='flex flex-col gap-1.5'>
             <Label>Owner</Label>
             <Select value={effectiveOwner} onValueChange={setOwner}>
-              <SelectTrigger>
+              <SelectTrigger className='w-full'>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -172,7 +172,6 @@ export function OpenCaseDialog({
               type='date'
               value={dueDate}
               onChange={(e) => setDueDate(e.target.value)}
-              className='w-48'
             />
           </div>
 

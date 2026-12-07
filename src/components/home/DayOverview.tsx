@@ -16,7 +16,13 @@ import {
   FileTextIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  CheckSquareIcon,
   DollarSignIcon,
+  MessageSquareIcon,
+  PhoneIcon,
+  PlusIcon,
+  SettingsIcon,
+  StickyNoteIcon,
   UsersIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -37,6 +43,8 @@ import {
 import { Segmented } from '@/components/ui/segmented';
 import { useServiceColor } from '@/hooks/use-service-colors';
 import { StatusBadge } from '@/components/StatusBadge';
+import { useHistory } from '@/hooks/use-history';
+import type { HistoryCategory, HistoryEntry } from '@/lib/types/history';
 import { cn } from '@/lib/utils';
 import type { AgendaItem, DayStats, DayVisit } from '@/lib/types/dashboard';
 import {
@@ -182,6 +190,114 @@ function Chips({
   );
 }
 
+const ACTIVITY_ICON: Record<HistoryCategory, React.ReactNode> = {
+  work: <CheckSquareIcon size={14} />,
+  contact: <PhoneIcon size={14} />,
+  note: <StickyNoteIcon size={14} />,
+  appointment: <CalendarDaysIcon size={14} />,
+  payment: <DollarSignIcon size={14} />,
+  system: <SettingsIcon size={14} />,
+};
+
+/** Rows shown before "Show more" in the day's activity list. */
+const ACTIVITY_PREVIEW = 6;
+
+/**
+ * Everything the office logged that day: calls, notes, task and case work,
+ * payments. Appointments are left out because the list above shows them.
+ */
+function DayActivity({ from, to }: { from: string; to: string }) {
+  const { data, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } =
+    useHistory({ from, to, limit: 50 });
+  const [expanded, setExpanded] = useState(false);
+  const entries = (data?.pages.flatMap((p) => p.entries) ?? [])
+    .filter((e) => e.category !== 'appointment')
+    // Read the day in time order, like the appointments above.
+    .reverse();
+  const shown = expanded ? entries : entries.slice(0, ACTIVITY_PREVIEW);
+
+  return (
+    <section className='flex flex-col gap-2 border-t pt-4'>
+      <h3 className='flex items-center gap-2 text-sm font-semibold text-neutral-900'>
+        <MessageSquareIcon className='size-4 text-neutral-400' />
+        Activity
+        {entries.length > 0 && (
+          <span className='rounded-full bg-neutral-100 px-1.5 text-xs font-medium text-neutral-600 tabular-nums'>
+            {entries.length}
+            {hasNextPage ? '+' : ''}
+          </span>
+        )}
+      </h3>
+      {isLoading ? (
+        <Skeleton className='h-10 w-full' />
+      ) : entries.length === 0 ? (
+        <p className='py-2 text-sm text-neutral-500'>
+          Nothing logged this day.
+        </p>
+      ) : (
+        <ul className='flex flex-col'>
+          {shown.map((e) => (
+            <ActivityRow key={e.id} entry={e} />
+          ))}
+        </ul>
+      )}
+      {(entries.length > ACTIVITY_PREVIEW || hasNextPage) && (
+        <Button
+          variant='ghost'
+          size='sm'
+          className='self-start text-neutral-500'
+          disabled={isFetchingNextPage}
+          onClick={() => {
+            if (expanded && hasNextPage) fetchNextPage();
+            else setExpanded((v) => !v);
+          }}
+        >
+          {!expanded
+            ? `Show all${hasNextPage ? '' : ` ${entries.length}`}`
+            : hasNextPage
+              ? 'Load more'
+              : 'Show less'}
+        </Button>
+      )}
+    </section>
+  );
+}
+
+function ActivityRow({ entry: e }: { entry: HistoryEntry }) {
+  const party = e.partyName && (
+    <>
+      {e.accountId && !e.businessId ? (
+        <Link
+          href={`/clients/${e.accountId}`}
+          className='font-medium text-neutral-700 hover:text-purple'
+        >
+          {e.partyName}
+        </Link>
+      ) : (
+        <span className='font-medium text-neutral-700'>{e.partyName}</span>
+      )}
+    </>
+  );
+  return (
+    <li className='flex items-start gap-4 py-2'>
+      <span className='w-16 shrink-0 pt-0.5 text-sm text-neutral-500 tabular-nums'>
+        {format(new Date(e.occurredAt), 'h:mm a')}
+      </span>
+      <span className='mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-neutral-500'>
+        {ACTIVITY_ICON[e.category]}
+      </span>
+      <div className='min-w-0 flex-1'>
+        <p className='truncate text-sm text-neutral-900'>{e.title}</p>
+        <p className='truncate text-xs text-neutral-500'>
+          {party}
+          {party && e.staffName && ' · '}
+          {e.staffName && `by ${e.staffName.split(' ')[0]}`}
+        </p>
+      </div>
+    </li>
+  );
+}
+
 const PERIODS = [
   { value: 'day', label: 'Day' },
   { value: 'week', label: 'Week' },
@@ -232,9 +348,12 @@ function periodTitle(day: Date, period: Period, current: boolean) {
 export function DayOverview({
   day,
   onDayChange,
+  onBook,
 }: {
   day: Date;
   onDayChange: (d: Date) => void;
+  /** Opens the booking dialog. */
+  onBook?: () => void;
 }) {
   const colorFor = useServiceColor();
   const [period, setPeriod] = useState<Period>('day');
@@ -334,6 +453,11 @@ export function DayOverview({
           >
             Calendar
           </Link>
+          {onBook && (
+            <Button size='sm' variant='soft' onClick={onBook}>
+              <PlusIcon /> Book
+            </Button>
+          )}
         </div>
       </div>
 
@@ -472,6 +596,10 @@ export function DayOverview({
             </li>
           ))}
         </ul>
+      )}
+
+      {isDay && (
+        <DayActivity from={start.toISOString()} to={end.toISOString()} />
       )}
 
       {data && (data.byService.length > 0 || data.byStaff.length > 0) && (

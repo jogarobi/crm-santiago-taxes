@@ -1,7 +1,14 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { format, isThisYear } from 'date-fns';
+import {
+  endOfDay,
+  endOfMonth,
+  endOfWeek,
+  format,
+  isThisYear,
+  startOfDay,
+} from 'date-fns';
 import {
   ChevronDownIcon,
   ChevronRightIcon,
@@ -10,8 +17,18 @@ import {
   Building2Icon,
   UserIcon,
   SearchIcon,
+  XIcon,
 } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Button } from '@/components/ui/button';
+import { DateInput } from '@/components/ui/date-input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { TaskSheet } from '@/components/tasks/TaskSheet';
 import { ServiceBadge } from '@/components/ServiceBadge';
 import { useTasks, useUpdateTask } from '@/hooks/use-tasks';
@@ -37,6 +54,75 @@ function initials(name: string | null | undefined): string {
   return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase();
 }
 
+type DueFilter =
+  | 'any'
+  | 'overdue'
+  | 'today'
+  | 'week'
+  | 'month'
+  | 'none'
+  | 'custom';
+
+const DUE_OPTIONS: { value: DueFilter; label: string }[] = [
+  { value: 'any', label: 'Any due date' },
+  { value: 'overdue', label: 'Overdue' },
+  { value: 'today', label: 'Due today' },
+  { value: 'week', label: 'Due this week' },
+  { value: 'month', label: 'Due this month' },
+  { value: 'none', label: 'No due date' },
+  { value: 'custom', label: 'Custom range' },
+];
+
+type PartyFilter = 'any' | 'people' | 'businesses';
+
+const ANY_SERVICE = '__any__';
+
+interface Filters {
+  due: DueFilter;
+  from?: Date;
+  to?: Date;
+  service: string;
+  party: PartyFilter;
+}
+
+const NO_FILTERS: Filters = { due: 'any', service: ANY_SERVICE, party: 'any' };
+
+function matchesDue(task: Task, f: Filters, now: Date): boolean {
+  if (f.due === 'any') return true;
+  if (f.due === 'none') return !task.dueAt;
+  if (!task.dueAt) return false;
+  const due = new Date(task.dueAt);
+  switch (f.due) {
+    case 'overdue':
+      return due < startOfDay(now);
+    case 'today':
+      return due >= startOfDay(now) && due <= endOfDay(now);
+    case 'week':
+      return (
+        due >= startOfDay(now) && due <= endOfWeek(now, { weekStartsOn: 1 })
+      );
+    case 'month':
+      return due >= startOfDay(now) && due <= endOfMonth(now);
+    case 'custom':
+      return (
+        (!f.from || due >= startOfDay(f.from)) &&
+        (!f.to || due <= endOfDay(f.to))
+      );
+  }
+}
+
+function matchesFilters(task: Task, f: Filters, now: Date): boolean {
+  if (!matchesDue(task, f, now)) return false;
+  if (f.service !== ANY_SERVICE && task.caseServiceName !== f.service) {
+    return false;
+  }
+  if (f.party === 'businesses' && !task.businessName) return false;
+  if (f.party === 'people' && (task.businessName || !task.accountName)) {
+    return false;
+  }
+  return true;
+}
+
 function dueLabel(iso: string): string {
   const d = new Date(iso);
   return format(d, isThisYear(d) ? 'MMM d' : 'MMM d, yyyy');
@@ -57,7 +143,7 @@ function TaskRow({
   const party = task.businessName ?? task.accountName;
 
   return (
-    <li className='group flex items-start gap-3 border-b border-neutral-100 px-4 py-3 last:border-b-0 hover:bg-neutral-50/80'>
+    <li className='group flex items-start gap-4 border-b border-neutral-100 px-5 py-4 last:border-b-0 hover:bg-neutral-50/80'>
       <Checkbox
         className='mt-0.5'
         checked={done}
@@ -117,11 +203,16 @@ function TaskRow({
             </span>
           )}
         </span>
-        <span
-          title={task.assigneeName ?? undefined}
-          className='flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-soft text-[11px] font-semibold text-brand'
-        >
-          {initials(task.assigneeName)}
+        <span className='flex w-40 shrink-0 items-center gap-2 max-sm:w-auto'>
+          <span
+            aria-hidden='true'
+            className='flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-soft text-[11px] font-semibold text-brand'
+          >
+            {initials(task.assigneeName)}
+          </span>
+          <span className='truncate text-sm text-neutral-700 max-sm:sr-only'>
+            {task.assigneeName ?? 'Unassigned'}
+          </span>
         </span>
         <span
           className={cn(
@@ -152,6 +243,13 @@ export function TasksList({
   const [search, setSearch] = useState('');
   const [showDone, setShowDone] = useState(false);
   const [openTaskId, setOpenTaskId] = useState<number | null>(null);
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const setFilter = (patch: Partial<Filters>) =>
+    setFilters((f) => ({ ...f, ...patch }));
+  const filtered =
+    filters.due !== 'any' ||
+    filters.service !== ANY_SERVICE ||
+    filters.party !== 'any';
 
   const base = {
     accountId,
@@ -173,9 +271,27 @@ export function TasksList({
     limit: 25,
   });
 
-  const groups = useMemo(() => groupTasks(open?.tasks ?? []), [open]);
+  // Services that appear on the loaded tasks, for the service filter.
+  const services = useMemo(() => {
+    const names = new Set<string>();
+    for (const t of [...(open?.tasks ?? []), ...(done?.tasks ?? [])]) {
+      if (t.caseServiceName) names.add(t.caseServiceName);
+    }
+    return [...names].sort((a, b) => a.localeCompare(b));
+  }, [open, done]);
+
+  const groups = useMemo(() => {
+    const now = new Date();
+    return groupTasks(
+      (open?.tasks ?? []).filter((t) => matchesFilters(t, filters, now)),
+      now,
+    );
+  }, [open, filters]);
   // Already newest-completed first from the API.
-  const doneTasks = done?.tasks ?? [];
+  const doneTasks = useMemo(() => {
+    const now = new Date();
+    return (done?.tasks ?? []).filter((t) => matchesFilters(t, filters, now));
+  }, [done, filters]);
 
   return (
     <div className='flex flex-col gap-5'>
@@ -193,6 +309,86 @@ export function TasksList({
         />
       </div>
 
+      <div className='-mt-2 flex flex-wrap items-center gap-2'>
+        <Select
+          value={filters.due}
+          onValueChange={(v) => setFilter({ due: v as DueFilter })}
+        >
+          <SelectTrigger size='sm' aria-label='Due date'>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {DUE_OPTIONS.map((o) => (
+              <SelectItem key={o.value} value={o.value}>
+                {o.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {filters.due === 'custom' && (
+          <div className='flex items-center gap-2 text-sm text-neutral-500'>
+            <div className='w-36'>
+              <DateInput
+                value={filters.from}
+                onChange={(d) => setFilter({ from: d })}
+                placeholder='From'
+              />
+            </div>
+            <span>to</span>
+            <div className='w-36'>
+              <DateInput
+                value={filters.to}
+                onChange={(d) => setFilter({ to: d })}
+                placeholder='To'
+              />
+            </div>
+          </div>
+        )}
+        {services.length > 0 && (
+          <Select
+            value={filters.service}
+            onValueChange={(v) => setFilter({ service: v })}
+          >
+            <SelectTrigger size='sm' aria-label='Service'>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ANY_SERVICE}>Any service</SelectItem>
+              {services.map((name) => (
+                <SelectItem key={name} value={name}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        {showParty && (
+          <Select
+            value={filters.party}
+            onValueChange={(v) => setFilter({ party: v as PartyFilter })}
+          >
+            <SelectTrigger size='sm' aria-label='Linked to'>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value='any'>People and businesses</SelectItem>
+              <SelectItem value='people'>People only</SelectItem>
+              <SelectItem value='businesses'>Businesses only</SelectItem>
+            </SelectContent>
+          </Select>
+        )}
+        {filtered && (
+          <Button
+            variant='ghost'
+            size='sm'
+            className='cursor-pointer text-neutral-500'
+            onClick={() => setFilters(NO_FILTERS)}
+          >
+            <XIcon /> Clear filters
+          </Button>
+        )}
+      </div>
+
       {isLoading ? (
         <div className='flex items-center gap-2 py-8 text-sm text-neutral-500'>
           <Loader2 className='size-4 animate-spin text-purple' /> Loading
@@ -200,7 +396,11 @@ export function TasksList({
         </div>
       ) : groups.length === 0 ? (
         <p className='py-8 text-center text-sm text-neutral-500'>
-          {search ? `No open tasks match "${search}".` : 'No open tasks.'}
+          {search
+            ? `No open tasks match "${search}".`
+            : filtered
+              ? 'No open tasks match these filters.'
+              : 'No open tasks.'}
         </p>
       ) : (
         groups.map((g) => (

@@ -39,12 +39,18 @@ export interface Case {
   closedAt: string | null;
   stageChangedAt: string;
   openTasks: number;
-  /** All stages of the case's service, in order (list and detail responses). */
+  /**
+   * The stages this case moves through, in order (list and detail
+   * responses): its own if customized, else the service's template.
+   */
   stages?: ServiceStage[];
+  /** True when the case has its own stages instead of the template's. */
+  customStages?: boolean;
 }
 
 export interface CaseDetail extends Case {
   stages: ServiceStage[];
+  customStages: boolean;
 }
 
 export interface OpenCaseInput {

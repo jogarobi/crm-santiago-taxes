@@ -13,6 +13,8 @@ export interface HistoryEntry {
   id: number;
   accountId: number | null;
   businessId: number | null;
+  /** Business name, or the client's full name, when the entry has one. */
+  partyName: string | null;
   caseId: number | null;
   /** Service name of the linked case, shown in the entry's details line. */
   caseName: string | null;

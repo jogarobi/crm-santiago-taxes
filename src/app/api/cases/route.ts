@@ -7,6 +7,7 @@ import {
   logCaseHistory,
   mapCase,
   openTaskCounts,
+  stagesForCases,
 } from '@/lib/server/cases';
 
 function parseOptionalId(value: unknown): number | null | 'invalid' {
@@ -89,18 +90,11 @@ export async function GET(request: Request) {
     }
 
     const counts = await openTaskCounts(data.map((r) => r.id));
-    const serviceIds = Array.from(new Set(data.map((r) => r.serviceId)));
-    const { data: stageRows, error: stagesError } = serviceIds.length
-      ? await supabaseAdmin
-          .from('ServiceStages')
-          .select('id, serviceId, name, position, isTerminal')
-          .in('serviceId', serviceIds)
-          .order('position', { ascending: true })
-      : { data: [], error: null };
-    if (stagesError) throw stagesError;
+    const stageSets = await stagesForCases(data);
     const cases = data.map((r) => ({
       ...mapCase(r, counts.get(r.id) ?? 0),
-      stages: (stageRows ?? []).filter((st) => st.serviceId === r.serviceId),
+      stages: stageSets.get(r.id)?.stages ?? [],
+      customStages: stageSets.get(r.id)?.custom ?? false,
     }));
 
     return NextResponse.json({ cases });

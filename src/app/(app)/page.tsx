@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { isToday, setHours, startOfDay } from 'date-fns';
 import { useRouter } from 'next/navigation';
 import { HomeGreeting } from '@/components/home/HomeGreeting';
 import { DayOverview } from '@/components/home/DayOverview';
@@ -12,13 +13,27 @@ import { AppointmentDialog } from '@/components/AppointmentDialog';
 import { LogTouchpointDialog } from '@/components/LogTouchpointDialog';
 import { CreateTaskDialog } from '@/components/CreateTaskDialog';
 
-type DialogKind = 'client' | 'appointment' | 'contact' | 'task';
+type DialogKind =
+  | 'client'
+  | 'appointment'
+  | 'day-appointment'
+  | 'contact'
+  | 'task';
 
 export default function Home() {
   const router = useRouter();
   const [day, setDay] = useState(() => new Date());
   const [dialog, setDialog] = useState<DialogKind | null>(null);
   const close = (open: boolean) => !open && setDialog(null);
+  // Booked from the day view: start on the day being viewed (9 AM), unless
+  // that's today. Memoized: the dialog re-applies it whenever it changes.
+  const bookAt = useMemo(
+    () =>
+      dialog === 'day-appointment' && !isToday(day)
+        ? setHours(startOfDay(day), 9)
+        : undefined,
+    [dialog, day],
+  );
 
   return (
     <div className='flex flex-col gap-6'>
@@ -26,7 +41,11 @@ export default function Home() {
 
       <div className='grid grid-cols-1 items-start gap-6 lg:grid-cols-3'>
         <div className='min-w-0 lg:col-span-2'>
-          <DayOverview day={day} onDayChange={setDay} />
+          <DayOverview
+            day={day}
+            onDayChange={setDay}
+            onBook={() => setDialog('day-appointment')}
+          />
         </div>
         <div className='flex min-w-0 flex-col gap-6'>
           <QuickActions
@@ -44,7 +63,11 @@ export default function Home() {
         onOpenChange={close}
         onSuccess={(id) => router.push(`/clients/${id}`)}
       />
-      <AppointmentDialog open={dialog === 'appointment'} onOpenChange={close} />
+      <AppointmentDialog
+        open={dialog === 'appointment' || dialog === 'day-appointment'}
+        onOpenChange={close}
+        selectedDateTime={bookAt}
+      />
       <LogTouchpointDialog
         open={dialog === 'contact'}
         onOpenChange={close}

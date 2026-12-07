@@ -3,12 +3,10 @@ import { apiRequirePermission, getCurrentStaff } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import {
   CASE_SELECT,
+  loadCaseDetail,
   logCaseHistory,
-  mapCase,
-  openTaskCounts,
 } from '@/lib/server/cases';
 import type { Database } from '@/db/db.types';
-import type { CaseDetail } from '@/lib/types/case';
 
 type CaseUpdate = Database['public']['Tables']['Cases']['Update'];
 type Params = { params: Promise<{ id: string }> };
@@ -19,28 +17,6 @@ async function parseId(params: Params['params']): Promise<number | null> {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
-async function loadDetail(caseId: number): Promise<CaseDetail | null> {
-  const { data, error } = await supabaseAdmin
-    .from('Cases')
-    .select(CASE_SELECT)
-    .eq('id', caseId)
-    .maybeSingle();
-  if (error) throw error;
-  if (!data) return null;
-
-  const [{ data: stages, error: stagesError }, counts] = await Promise.all([
-    supabaseAdmin
-      .from('ServiceStages')
-      .select('id, serviceId, name, position, isTerminal')
-      .eq('serviceId', data.serviceId)
-      .order('position', { ascending: true }),
-    openTaskCounts([caseId]),
-  ]);
-  if (stagesError) throw stagesError;
-
-  return { ...mapCase(data, counts.get(caseId) ?? 0), stages: stages ?? [] };
-}
-
 export async function GET(_request: Request, { params }: Params) {
   try {
     const auth = await apiRequirePermission({ case: ['read'] });
@@ -49,7 +25,7 @@ export async function GET(_request: Request, { params }: Params) {
     const caseId = await parseId(params);
     if (!caseId) return NextResponse.json({ error: 'Invalid case ID' }, { status: 400 });
 
-    const detail = await loadDetail(caseId);
+    const detail = await loadCaseDetail(caseId);
     if (!detail) return NextResponse.json({ error: 'Case not found' }, { status: 404 });
     return NextResponse.json({ case: detail });
   } catch (error) {
@@ -150,7 +126,7 @@ export async function PATCH(request: Request, { params }: Params) {
       if (error) throw error;
     }
 
-    const detail = await loadDetail(caseId);
+    const detail = await loadCaseDetail(caseId);
     if (!detail) return NextResponse.json({ error: 'Case not found' }, { status: 404 });
     const caseRow = { id: detail.id, clientId: detail.accountId, businessId: detail.businessId };
     const service = detail.serviceName ?? 'Case';

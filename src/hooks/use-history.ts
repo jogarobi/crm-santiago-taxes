@@ -6,7 +6,11 @@ export interface HistoryParams {
   businessId?: number;
   caseId?: number;
   taskId?: number;
+  /** ISO timestamps. Together, without another scope: the office's history. */
+  from?: string;
+  to?: string;
   category?: HistoryCategory;
+  limit?: number;
 }
 
 export const historyKeys = {
@@ -26,7 +30,10 @@ async function fetchHistory(
     search.set('businessId', String(params.businessId));
   if (params.caseId !== undefined) search.set('caseId', String(params.caseId));
   if (params.taskId !== undefined) search.set('taskId', String(params.taskId));
+  if (params.from) search.set('from', params.from);
+  if (params.to) search.set('to', params.to);
   if (params.category) search.set('category', params.category);
+  if (params.limit) search.set('limit', String(params.limit));
   if (cursor) search.set('cursor', cursor);
 
   const res = await fetch(`/api/history?${search.toString()}`);
@@ -45,7 +52,8 @@ export function useHistory(params: HistoryParams) {
       params.accountId !== undefined ||
       params.businessId !== undefined ||
       params.caseId !== undefined ||
-      params.taskId !== undefined,
+      params.taskId !== undefined ||
+      (!!params.from && !!params.to),
     staleTime: 30_000,
   });
 }

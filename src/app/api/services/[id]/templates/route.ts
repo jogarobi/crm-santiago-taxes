@@ -25,6 +25,7 @@ export async function GET(_request: Request, { params }: Params) {
       .from('ServiceTaskTemplates')
       .select(TEMPLATE_COLUMNS)
       .eq('serviceId', serviceId)
+      .is('caseId', null)
       .order('position', { ascending: true });
     if (error) throw error;
     return NextResponse.json({ templates: data ?? [] });
@@ -55,10 +56,10 @@ export async function POST(request: Request, { params }: Params) {
     if (stageId !== null) {
       const { data: stage } = await supabaseAdmin
         .from('ServiceStages')
-        .select('serviceId')
+        .select('serviceId, caseId')
         .eq('id', stageId)
         .maybeSingle();
-      if (!stage || stage.serviceId !== serviceId) {
+      if (!stage || stage.serviceId !== serviceId || stage.caseId !== null) {
         return NextResponse.json(
           { error: 'Stage does not belong to this service' },
           { status: 400 }
@@ -69,7 +70,8 @@ export async function POST(request: Request, { params }: Params) {
     const { count } = await supabaseAdmin
       .from('ServiceTaskTemplates')
       .select('id', { count: 'exact', head: true })
-      .eq('serviceId', serviceId);
+      .eq('serviceId', serviceId)
+      .is('caseId', null);
 
     const { data, error } = await supabaseAdmin
       .from('ServiceTaskTemplates')
