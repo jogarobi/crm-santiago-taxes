@@ -56,10 +56,12 @@ export type Database = {
           createdBy: string;
           entity: string | null;
           entityId: number | null;
+          fromStatus: string | null;
           id: number;
           occurredAt: string;
           staffId: number | null;
           title: string;
+          toStatus: string | null;
           typeId: number | null;
           updatedAt: string | null;
           updatedBy: string | null;
@@ -75,10 +77,12 @@ export type Database = {
           createdBy: string;
           entity?: string | null;
           entityId?: number | null;
+          fromStatus?: string | null;
           id?: number;
           occurredAt?: string;
           staffId?: number | null;
           title: string;
+          toStatus?: string | null;
           typeId?: number | null;
           updatedAt?: string | null;
           updatedBy?: string | null;
@@ -93,10 +97,12 @@ export type Database = {
           createdBy?: string;
           entity?: string | null;
           entityId?: number | null;
+          fromStatus?: string | null;
           id?: number;
           occurredAt?: string;
           staffId?: number | null;
           title?: string;
+          toStatus?: string | null;
           typeId?: number | null;
           updatedAt?: string | null;
           updatedBy?: string | null;
@@ -1067,7 +1073,10 @@ export type Database = {
           previousTaskId: number | null;
           recurrenceFreq: string | null;
           recurrenceInterval: number;
+          serviceId: number | null;
           staffId: number;
+          stageChangedAt: string | null;
+          stageId: number | null;
           status: string;
           title: string;
           updatedAt: string | null;
@@ -1091,7 +1100,10 @@ export type Database = {
           previousTaskId?: number | null;
           recurrenceFreq?: string | null;
           recurrenceInterval?: number;
+          serviceId?: number | null;
           staffId: number;
+          stageChangedAt?: string | null;
+          stageId?: number | null;
           status: string;
           title: string;
           updatedAt?: string | null;
@@ -1114,7 +1126,10 @@ export type Database = {
           previousTaskId?: number | null;
           recurrenceFreq?: string | null;
           recurrenceInterval?: number;
+          serviceId?: number | null;
           staffId?: number;
+          stageChangedAt?: string | null;
+          stageId?: number | null;
           status?: string;
           title?: string;
           updatedAt?: string | null;
@@ -1165,10 +1180,24 @@ export type Database = {
             referencedColumns: ['id'];
           },
           {
+            foreignKeyName: 'Tasks_serviceId_fkey';
+            columns: ['serviceId'];
+            isOneToOne: false;
+            referencedRelation: 'Services';
+            referencedColumns: ['id'];
+          },
+          {
             foreignKeyName: 'tasks_staffid_fkey';
             columns: ['staffId'];
             isOneToOne: false;
             referencedRelation: 'Staff';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'Tasks_stageId_fkey';
+            columns: ['stageId'];
+            isOneToOne: false;
+            referencedRelation: 'ServiceStages';
             referencedColumns: ['id'];
           },
         ];
@@ -1224,6 +1253,22 @@ export type Database = {
           was_closed: boolean;
         }[];
       };
+      move_task_stage: {
+        Args: {
+          p_actor_staff: number | null;
+          p_actor_uid: string;
+          p_stage: number;
+          p_task: number;
+          p_update: Json;
+        };
+        Returns: {
+          from_stage: string;
+          is_terminal: boolean;
+          moved: boolean;
+          subitems: number;
+          to_stage: string;
+        }[];
+      };
       open_case: {
         Args: {
           p_actor_staff: number | null;
@@ -1258,7 +1303,58 @@ export type Database = {
           rank: number;
         }[];
       };
+      start_service_item: {
+        Args: {
+          p_actor_staff: number | null;
+          p_actor_uid: string;
+          p_business: number | null;
+          p_client: number | null;
+          p_details: string | null;
+          p_due: string | null;
+          p_service: number;
+          p_staff: number | null;
+          p_title: string;
+        };
+        Returns: {
+          stage_name: string;
+          subitems: number;
+          task_id: number;
+        }[];
+      };
+      task_stage_subitems: {
+        Args: {
+          p_actor_staff: number | null;
+          p_actor_uid: string;
+          p_stage: number | null;
+          p_task: number;
+        };
+        Returns: number;
+      };
       update_case_stage_definition: {
+        Args: {
+          p_actor_uid: string;
+          p_service: number;
+          p_stage: number;
+          p_update: Json;
+        };
+        Returns: {
+          caseId: number | null;
+          createdAt: string;
+          createdBy: string;
+          id: number;
+          isTerminal: boolean;
+          name: string;
+          position: number;
+          serviceId: number;
+        }[];
+        SetofOptions: {
+          from: '*';
+          to: 'ServiceStages';
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
+      update_service_stage: {
         Args: {
           p_actor_uid: string;
           p_service: number;
