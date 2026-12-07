@@ -876,8 +876,8 @@ export type Database = {
       };
       ServiceTaskTemplates: {
         Row: {
-          caseId: number | null;
           assignStaffId: number | null;
+          caseId: number | null;
           createdAt: string;
           createdBy: string;
           id: number;
@@ -889,8 +889,8 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
-          caseId?: number | null;
           assignStaffId?: number | null;
+          caseId?: number | null;
           createdAt?: string;
           createdBy: string;
           id?: number;
@@ -901,8 +901,8 @@ export type Database = {
           title: string;
         };
         Update: {
-          caseId?: number | null;
           assignStaffId?: number | null;
+          caseId?: number | null;
           createdAt?: string;
           createdBy?: string;
           id?: number;
@@ -1190,6 +1190,7 @@ export type Database = {
           p_update: Json;
         };
         Returns: {
+          caseId: number | null;
           createdAt: string;
           createdBy: string;
           id: number;
