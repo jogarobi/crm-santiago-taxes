@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import {actorFromSession, apiRequirePermission} from '@/lib/auth-utils';
+import {
+  linkClientToSquare,
+  SquareLinkError,
+} from '@/lib/server/square-customers';
 
 export async function PATCH(
   request: Request,
@@ -46,16 +50,20 @@ export async function PATCH(
       );
     }
 
-    // If customerId is provided, update the client's squareId.
+    // If customerId is provided, link the client to that Square customer.
+    // A client already linked elsewhere keeps its link; the appointment is
+    // still attached above.
     if (body.customerId) {
-      await supabaseAdmin
-        .from('Clients')
-        .update({
-          squareId: body.customerId,
-          updatedAt: new Date().toISOString(),
-          updatedBy: actor,
-        })
-        .eq('id', body.accountId);
+      try {
+        await linkClientToSquare({
+          clientId: Number(body.accountId),
+          squareCustomerId: String(body.customerId),
+          session,
+          source: 'appointment',
+        });
+      } catch (linkError) {
+        if (!(linkError instanceof SquareLinkError)) throw linkError;
+      }
     }
 
     return NextResponse.json({

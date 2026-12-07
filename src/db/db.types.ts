@@ -950,6 +950,60 @@ export type Database = {
           },
         ];
       };
+      SquareCustomerMatches: {
+        Row: {
+          candidateClientIds: number[];
+          clientId: number | null;
+          createdAt: string;
+          decidedAt: string | null;
+          decidedBy: string | null;
+          id: number;
+          matchedOn: string | null;
+          squareCustomerId: string;
+          squareEmail: string | null;
+          squareName: string;
+          squarePhone: string | null;
+          status: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          candidateClientIds?: number[];
+          clientId?: number | null;
+          createdAt?: string;
+          decidedAt?: string | null;
+          decidedBy?: string | null;
+          id?: never;
+          matchedOn?: string | null;
+          squareCustomerId: string;
+          squareEmail?: string | null;
+          squareName?: string;
+          squarePhone?: string | null;
+          status: string;
+        };
+        Update: {
+          candidateClientIds?: number[];
+          clientId?: number | null;
+          createdAt?: string;
+          decidedAt?: string | null;
+          decidedBy?: string | null;
+          id?: never;
+          matchedOn?: string | null;
+          squareCustomerId?: string;
+          squareEmail?: string | null;
+          squareName?: string;
+          squarePhone?: string | null;
+          status?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'SquareCustomerMatches_clientId_fkey';
+            columns: ['clientId'];
+            isOneToOne: false;
+            referencedRelation: 'Clients';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       Staff: {
         Row: {
           createdAt: string;
