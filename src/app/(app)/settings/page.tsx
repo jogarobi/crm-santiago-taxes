@@ -15,6 +15,8 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { GeneralSettings } from '@/components/settings/GeneralSettings';
+import { SquareCustomers } from '@/components/settings/SquareCustomers';
+import { useCurrentUser } from '@/hooks/use-current-user';
 import type { Action, PermissionCheck, Resource, Role } from '@/lib/auth-utils';
 
 const ROLES: { id: Role; label: string }[] = [
@@ -127,6 +129,7 @@ function PermissionsTable() {
 }
 
 export default function SettingsPage() {
+  const { data: me } = useCurrentUser();
   useEffect(() => {
     document.title = 'Settings | Santiago Taxes CRM';
   }, []);
@@ -143,6 +146,7 @@ export default function SettingsPage() {
         </Link>
       </div>
       <GeneralSettings />
+      {me?.role === 'owner' && <SquareCustomers />}
       <section className='flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-background p-4 sm:p-6'>
         <h2 className='text-lg font-semibold'>Services &amp; stages</h2>
         <Button asChild variant='outline'>

@@ -676,13 +676,13 @@ export function AppointmentDialog({
                 onOpenChange(false);
                 resetForm();
               }}
-              disabled={(createAppointment.isPending || ensureSquare.isPending)}
+              disabled={createAppointment.isPending || ensureSquare.isPending}
             >
               Cancel
             </Button>
             <Button
               type='submit'
-              disabled={(createAppointment.isPending || ensureSquare.isPending)}
+              disabled={createAppointment.isPending || ensureSquare.isPending}
              
             >
               {(createAppointment.isPending || ensureSquare.isPending) ? (

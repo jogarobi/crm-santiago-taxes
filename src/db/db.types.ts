@@ -1178,6 +1178,14 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      apply_square_matches: {
+        Args: { p_actor_staff: number | null; p_actor_uid: string; p_rows: Json };
+        Returns: {
+          ambiguous: number;
+          appointments_linked: number;
+          linked: number;
+        }[];
+      };
       case_template_tasks: {
         Args: {
           p_actor_staff: number | null;
