@@ -351,7 +351,15 @@ export default function PaymentsPage() {
                         {format(new Date(p.createdAt), 'MMM d, h:mm a')}
                       </td>
                       <td className='px-5 py-3'>
-                        {p.customer?.accountId ? (
+                        {p.customer?.businessPath ? (
+                          <Link
+                            href={p.customer.businessPath}
+                            onClick={(e) => e.stopPropagation()}
+                            className='font-medium text-neutral-900 hover:text-purple'
+                          >
+                            {p.customer.name}
+                          </Link>
+                        ) : p.customer?.accountId ? (
                           <Link
                             href={`/clients/${p.customer.accountId}`}
                             onClick={(e) => e.stopPropagation()}
@@ -370,7 +378,9 @@ export default function PaymentsPage() {
                             {p.customer?.name ?? 'No customer'}
                           </span>
                         )}
-                        {p.customer && !p.customer.accountId && (
+                        {p.customer &&
+                          !p.customer.accountId &&
+                          !p.customer.businessId && (
                           <LinkCustomerMenu
                             squareCustomerId={p.customer.squareId}
                             name={p.customer.name}

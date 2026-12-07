@@ -22,6 +22,8 @@ interface CreateBusinessDialogProps {
   onOpenChange: (open: boolean) => void;
   accountId: number;
   onSuccess?: (businessId: number) => void;
+  /** Pre-fills the name, e.g. from a Square customer's company name. */
+  defaultName?: string;
 }
 
 export function CreateBusinessDialog({
@@ -29,6 +31,7 @@ export function CreateBusinessDialog({
   onOpenChange,
   accountId,
   onSuccess,
+  defaultName,
 }: CreateBusinessDialogProps) {
   const createBusiness = useCreateBusiness();
   const { data: businessEntities, isLoading: entitiesLoading } =
@@ -36,7 +39,7 @@ export function CreateBusinessDialog({
   const [error, setError] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
-    registeredName: '',
+    registeredName: defaultName ?? '',
     entityId: '',
     ein: '',
     address: '',

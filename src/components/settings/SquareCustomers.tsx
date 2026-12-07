@@ -100,6 +100,14 @@ function MatchRow({ match }: { match: SquareMatch }) {
         </div>
       ) : (
         <div className='flex items-center gap-3 text-sm'>
+          {match.business && (
+            <Link
+              href={match.business.path}
+              className='text-neutral-800 hover:text-purple'
+            >
+              {match.business.name}
+            </Link>
+          )}
           {match.client && (
             <Link
               href={`/clients/${match.client.id}`}
@@ -166,14 +174,15 @@ export function SquareCustomers() {
             )}
             Check matches
           </Button>
-          {preview && preview.toLink + preview.toReview > 0 && (
-            <Button disabled={run.isPending} onClick={() => run.mutate(true)}>
-              {run.isPending && run.variables === true && (
-                <Loader2 className='animate-spin' />
-              )}
-              Link {preview.toLink.toLocaleString()} clients
-            </Button>
-          )}
+          {preview &&
+            preview.toLink + preview.toReview + preview.businesses > 0 && (
+              <Button disabled={run.isPending} onClick={() => run.mutate(true)}>
+                {run.isPending && run.variables === true && (
+                  <Loader2 className='animate-spin' />
+                )}
+                Link {(preview.toLink + preview.businesses).toLocaleString()}
+              </Button>
+            )}
           {run.isPending && (
             <span className='text-sm text-neutral-500'>
               Reading every Square customer. This takes a minute or two.
@@ -189,6 +198,7 @@ export function SquareCustomers() {
             {preview.squareCustomers.toLocaleString()} Square customers:{' '}
             <strong>{preview.toLink.toLocaleString()}</strong> will link,{' '}
             {preview.toReview.toLocaleString()} need review,{' '}
+            {preview.businesses.toLocaleString()} businesses will link by name,{' '}
             {preview.duplicates.toLocaleString()} are older duplicates in Square
             (skipped), {preview.noMatch.toLocaleString()} match no client,{' '}
             {(preview.alreadyLinked + preview.alreadyDecided).toLocaleString()}{' '}

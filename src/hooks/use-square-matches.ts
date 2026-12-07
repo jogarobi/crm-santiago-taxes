@@ -32,6 +32,7 @@ export type SquareMatch = {
   matchedOn: 'phone' | 'email' | 'both' | null;
   decidedAt: string | null;
   client: SquareMatchClient | null;
+  business: { id: number; name: string; path: string } | null;
   candidates: SquareMatchClient[];
 };
 
@@ -48,6 +49,7 @@ export type SquareMatchSummary = {
   toLink: number;
   toReview: number;
   duplicates: number;
+  businesses: number;
   noMatch: number;
 };
 

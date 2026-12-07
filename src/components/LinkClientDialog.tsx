@@ -24,6 +24,9 @@ interface LinkClientDialogProps {
   onSelect: (accountId: number) => void;
   isLinking?: boolean;
   customerName?: string;
+  /** Overrides the dialog title and the explanation box. */
+  title?: string;
+  description?: string;
 }
 
 export function LinkClientDialog({
@@ -32,6 +35,8 @@ export function LinkClientDialog({
   onSelect,
   isLinking,
   customerName,
+  title,
+  description,
 }: LinkClientDialogProps) {
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -86,7 +91,7 @@ export function LinkClientDialog({
         <DialogContent className='max-w-lg'>
           <DialogHeader>
             <DialogTitle className='text-xl'>
-              Link to Existing Client
+              {title ?? 'Link to Existing Client'}
             </DialogTitle>
           </DialogHeader>
 
@@ -95,8 +100,8 @@ export function LinkClientDialog({
 
             <div>
               <p className='text-sm font-medium text-yellow-600'>
-                By doing this, you are linking customer {customerName} from
-                Square to the selected client on the CRM.
+                {description ??
+                  `By doing this, you are linking customer ${customerName} from Square to the selected client on the CRM.`}
               </p>
             </div>
           </div>

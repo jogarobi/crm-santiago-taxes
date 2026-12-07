@@ -92,6 +92,29 @@ export async function GET(request: Request) {
       }
     }
 
+    const businessIds = rows
+      .map((r) => r.businessId)
+      .filter((id): id is number => id !== null);
+    const businesses = new Map<
+      number,
+      { id: number; name: string; path: string }
+    >();
+    if (businessIds.length > 0) {
+      const { data, error } = await supabaseAdmin
+        .from('Businesses')
+        .select('id, name, ClientBusiness(clientId)')
+        .in('id', businessIds);
+      if (error) throw error;
+      for (const b of data ?? []) {
+        const owner = b.ClientBusiness?.[0]?.clientId;
+        businesses.set(b.id, {
+          id: b.id,
+          name: b.name,
+          path: owner ? `/clients/${owner}/businesses/${b.id}` : '/businesses',
+        });
+      }
+    }
+
     return NextResponse.json({
       success: true,
       total: list.count ?? 0,
@@ -108,6 +131,7 @@ export async function GET(request: Request) {
         matchedOn: r.matchedOn,
         decidedAt: r.decidedAt,
         client: r.clientId ? (clients.get(r.clientId) ?? null) : null,
+        business: r.businessId ? (businesses.get(r.businessId) ?? null) : null,
         candidates: (r.candidateClientIds ?? [])
           .map((id) => clients.get(id))
           .filter(Boolean),

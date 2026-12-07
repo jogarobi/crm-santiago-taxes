@@ -111,6 +111,8 @@ export async function GET(request: Request) {
               squareId: p.customerId,
               accountId: c?.accountId ?? null,
               name: c?.name ?? 'Square customer',
+              businessId: c?.businessId ?? null,
+              businessPath: c?.businessPath ?? null,
             }
           : null,
       };

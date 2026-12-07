@@ -237,6 +237,7 @@ export type Database = {
           id: number;
           name: string;
           reconciledThrough: string | null;
+          squareId: string | null;
           state: string;
           typeId: number;
           updatedAt: string | null;
@@ -254,6 +255,7 @@ export type Database = {
           id?: number;
           name: string;
           reconciledThrough?: string | null;
+          squareId?: string | null;
           state: string;
           typeId: number;
           updatedAt?: string | null;
@@ -270,6 +272,7 @@ export type Database = {
           id?: number;
           name?: string;
           reconciledThrough?: string | null;
+          squareId?: string | null;
           state?: string;
           typeId?: number;
           updatedAt?: string | null;
@@ -958,6 +961,7 @@ export type Database = {
       };
       SquareCustomerMatches: {
         Row: {
+          businessId: number | null;
           candidateClientIds: number[];
           clientId: number | null;
           createdAt: string;
@@ -973,6 +977,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          businessId?: number | null;
           candidateClientIds?: number[];
           clientId?: number | null;
           createdAt?: string;
@@ -987,6 +992,7 @@ export type Database = {
           status: string;
         };
         Update: {
+          businessId?: number | null;
           candidateClientIds?: number[];
           clientId?: number | null;
           createdAt?: string;
@@ -1001,6 +1007,13 @@ export type Database = {
           status?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: 'SquareCustomerMatches_businessId_fkey';
+            columns: ['businessId'];
+            isOneToOne: false;
+            referencedRelation: 'Businesses';
+            referencedColumns: ['id'];
+          },
           {
             foreignKeyName: 'SquareCustomerMatches_clientId_fkey';
             columns: ['clientId'];

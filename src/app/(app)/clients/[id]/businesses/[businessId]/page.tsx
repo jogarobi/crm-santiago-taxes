@@ -50,6 +50,7 @@ import { EditBusinessDialog } from '@/components/EditBusinessDialog';
 import { DeleteBusinessDialog } from '@/components/DeleteBusinessDialog';
 import { LogTouchpointDialog } from '@/components/LogTouchpointDialog';
 import { WorkPanel } from '@/components/tasks/WorkPanel';
+import { BusinessSquareLink } from '@/components/BusinessSquareLink';
 import { CreateTaskDialog } from '@/components/CreateTaskDialog';
 import { TasksList } from '@/components/TasksList';
 import type { Note } from '@/lib/types/note';
@@ -217,6 +218,10 @@ export default function BusinessDetailPage({ params }: Props) {
                 EIN {formatEIN(business.ein)}
               </span>
             )}
+            <BusinessSquareLink
+              businessId={business.id}
+              squareId={business.squareId ?? null}
+            />
           </div>
           <div className='mt-1 flex flex-wrap gap-2'>
             {linkedAccounts && linkedAccounts.length > 0

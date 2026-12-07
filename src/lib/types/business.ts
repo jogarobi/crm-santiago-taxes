@@ -13,6 +13,8 @@ export interface Business {
   registeredName: string;
   establishedDate: string | null;
   ein: string | null;
+  /** Linked Square customer, when payments come from this business. */
+  squareId?: string | null;
   createdAt: string;
   createdBy: string;
   updatedAt: string | null;
