@@ -843,7 +843,6 @@ export type Database = {
       };
       ServiceStages: {
         Row: {
-          caseId: number | null;
           createdAt: string;
           createdBy: string;
           id: number;
@@ -854,7 +853,6 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
-          caseId?: number | null;
           createdAt?: string;
           createdBy: string;
           id?: number;
@@ -864,7 +862,6 @@ export type Database = {
           serviceId: number;
         };
         Update: {
-          caseId?: number | null;
           createdAt?: string;
           createdBy?: string;
           id?: number;
@@ -874,13 +871,6 @@ export type Database = {
           serviceId?: number;
         };
         Relationships: [
-          {
-            foreignKeyName: 'ServiceStages_caseId_fkey';
-            columns: ['caseId'];
-            isOneToOne: false;
-            referencedRelation: 'Cases';
-            referencedColumns: ['id'];
-          },
           {
             foreignKeyName: 'ServiceStages_serviceId_fkey';
             columns: ['serviceId'];
@@ -893,7 +883,6 @@ export type Database = {
       ServiceTaskTemplates: {
         Row: {
           assignStaffId: number | null;
-          caseId: number | null;
           createdAt: string;
           createdBy: string;
           id: number;
@@ -906,7 +895,6 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           assignStaffId?: number | null;
-          caseId?: number | null;
           createdAt?: string;
           createdBy: string;
           id?: number;
@@ -918,7 +906,6 @@ export type Database = {
         };
         Update: {
           assignStaffId?: number | null;
-          caseId?: number | null;
           createdAt?: string;
           createdBy?: string;
           id?: number;
@@ -934,13 +921,6 @@ export type Database = {
             columns: ['assignStaffId'];
             isOneToOne: false;
             referencedRelation: 'Staff';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'ServiceTaskTemplates_caseId_fkey';
-            columns: ['caseId'];
-            isOneToOne: false;
-            referencedRelation: 'Cases';
             referencedColumns: ['id'];
           },
           {
@@ -1228,15 +1208,6 @@ export type Database = {
           linked: number;
         }[];
       };
-      case_template_tasks: {
-        Args: {
-          p_actor_staff: number | null;
-          p_actor_uid: string;
-          p_case: number;
-          p_stage: number | null;
-        };
-        Returns: number;
-      };
       complete_recurring_task: {
         Args: {
           p_expected_updated_at: string | null;
@@ -1245,26 +1216,6 @@ export type Database = {
           p_update: Json;
         };
         Returns: number;
-      };
-      customize_case_stages: {
-        Args: { p_actor_uid: string; p_case: number };
-        Returns: boolean;
-      };
-      move_case_stage: {
-        Args: {
-          p_actor_staff: number | null;
-          p_actor_uid: string;
-          p_case: number;
-          p_stage: number;
-          p_update: Json;
-        };
-        Returns: {
-          is_terminal: boolean;
-          moved: boolean;
-          stage_name: string;
-          tasks_created: number;
-          was_closed: boolean;
-        }[];
       };
       move_task_stage: {
         Args: {
@@ -1281,26 +1232,6 @@ export type Database = {
           subitems: number;
           to_stage: string;
         }[];
-      };
-      open_case: {
-        Args: {
-          p_actor_staff: number | null;
-          p_actor_uid: string;
-          p_business: number | null;
-          p_client: number | null;
-          p_due: string | null;
-          p_next_step: string | null;
-          p_service: number;
-          p_staff: number | null;
-        };
-        Returns: {
-          case_id: number;
-          tasks_created: number;
-        }[];
-      };
-      reset_case_stages: {
-        Args: { p_actor_uid: string; p_case: number };
-        Returns: undefined;
       };
       search_crm: {
         Args: { max_results?: number; q: string };
@@ -1343,30 +1274,6 @@ export type Database = {
         };
         Returns: number;
       };
-      update_case_stage_definition: {
-        Args: {
-          p_actor_uid: string;
-          p_service: number;
-          p_stage: number;
-          p_update: Json;
-        };
-        Returns: {
-          caseId: number | null;
-          createdAt: string;
-          createdBy: string;
-          id: number;
-          isTerminal: boolean;
-          name: string;
-          position: number;
-          serviceId: number;
-        }[];
-        SetofOptions: {
-          from: '*';
-          to: 'ServiceStages';
-          isOneToOne: false;
-          isSetofReturn: true;
-        };
-      };
       update_service_stage: {
         Args: {
           p_actor_uid: string;
@@ -1375,7 +1282,6 @@ export type Database = {
           p_update: Json;
         };
         Returns: {
-          caseId: number | null;
           createdAt: string;
           createdBy: string;
           id: number;
