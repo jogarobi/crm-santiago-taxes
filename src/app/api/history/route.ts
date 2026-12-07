@@ -79,7 +79,7 @@ export async function GET(request: Request) {
     let query = supabaseAdmin
       .from('Activities')
       .select(
-        'id, clientId, businessId, category, title, body, entity, entityId, typeId, staffId, occurredAt, createdAt, fromStatus, toStatus, Staff(firstName, lastName), Clients(firstName, lastName), Businesses(name)',
+        'id, clientId, businessId, category, title, body, entity, entityId, typeId, staffId, occurredAt, createdAt, fromStatus, toStatus, Staff(firstName, lastName), Clients(firstName, lastName), Businesses(name, ClientBusiness(clientId))',
       );
 
     if (accountId) {
@@ -173,7 +173,12 @@ export async function GET(request: Request) {
         firstName: string;
         lastName: string;
       } | null;
-      const business = r.Businesses as { name: string } | null;
+      const business = r.Businesses as {
+        name: string;
+        ClientBusiness: { clientId: number }[] | null;
+      } | null;
+      const businessOwner =
+        r.clientId ?? business?.ClientBusiness?.[0]?.clientId;
       return {
         id: r.id,
         accountId: r.clientId,
@@ -181,6 +186,14 @@ export async function GET(request: Request) {
         partyName:
           business?.name ??
           (client ? `${client.firstName} ${client.lastName}`.trim() : null),
+        partyHref:
+          r.businessId !== null
+            ? businessOwner
+              ? `/clients/${businessOwner}/businesses/${r.businessId}`
+              : null
+            : r.clientId !== null
+              ? `/clients/${r.clientId}`
+              : null,
         fromStatus: r.fromStatus,
         toStatus: r.toStatus,
         category: r.category as HistoryCategory,

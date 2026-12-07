@@ -15,6 +15,8 @@ export interface HistoryEntry {
   businessId: number | null;
   /** Business name, or the client's full name, when the entry has one. */
   partyName: string | null;
+  /** Profile URL of the client or business, when there is one. */
+  partyHref: string | null;
   /** Status log: previous and new stage name or status label. */
   fromStatus: string | null;
   toStatus: string | null;

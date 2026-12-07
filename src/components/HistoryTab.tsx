@@ -40,7 +40,7 @@ const FILTERS: { label: string; value: HistoryCategory | undefined }[] = [
 
 type Look = { icon: React.ReactNode; className: string };
 
-function look(entry: HistoryEntry): Look {
+export function look(entry: HistoryEntry): Look {
   const props = { size: 16, strokeWidth: 2.25 };
   switch (entry.category) {
     case 'work':
@@ -91,7 +91,7 @@ function look(entry: HistoryEntry): Look {
 }
 
 /** "Task completed: Request W-2s" → ["Task completed", "Request W-2s"]. */
-function splitTitle(entry: HistoryEntry): [string | null, string] {
+export function splitTitle(entry: HistoryEntry): [string | null, string] {
   if (entry.category === 'note') return ['Note', entry.body || entry.title];
   if (entry.category === 'contact')
     return [entry.typeName ?? 'Contact', entry.title];
@@ -111,7 +111,7 @@ function when(iso: string): string {
   return format(d, 'MMM d, yyyy');
 }
 
-function toNote(entry: HistoryEntry): Note {
+export function toNote(entry: HistoryEntry): Note {
   return {
     id: entry.id,
     accountId: entry.accountId,

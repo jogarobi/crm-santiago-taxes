@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   addDays,
   addMonths,
@@ -16,13 +17,9 @@ import {
   FileTextIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  CheckSquareIcon,
   DollarSignIcon,
   MessageSquareIcon,
-  PhoneIcon,
   PlusIcon,
-  SettingsIcon,
-  StickyNoteIcon,
   UsersIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -44,7 +41,11 @@ import { Segmented } from '@/components/ui/segmented';
 import { useServiceColor } from '@/hooks/use-service-colors';
 import { StatusBadge } from '@/components/StatusBadge';
 import { useHistory } from '@/hooks/use-history';
-import type { HistoryCategory, HistoryEntry } from '@/lib/types/history';
+import type { HistoryEntry } from '@/lib/types/history';
+import type { Note } from '@/lib/types/note';
+import { look, splitTitle, toNote } from '@/components/HistoryTab';
+import { NoteDetailDialog } from '@/components/NoteDetailDialog';
+import { TaskSheet } from '@/components/tasks/TaskSheet';
 import { cn } from '@/lib/utils';
 import type { AgendaItem, DayStats, DayVisit } from '@/lib/types/dashboard';
 import {
@@ -206,42 +207,50 @@ function Chips({
   );
 }
 
-const ACTIVITY_ICON: Record<HistoryCategory, React.ReactNode> = {
-  work: <CheckSquareIcon size={14} />,
-  contact: <PhoneIcon size={14} />,
-  note: <StickyNoteIcon size={14} />,
-  appointment: <CalendarDaysIcon size={14} />,
-  payment: <DollarSignIcon size={14} />,
-  system: <SettingsIcon size={14} />,
-};
-
 /** Rows shown before "Show more" in the day's activity list. */
 const ACTIVITY_PREVIEW = 6;
 
 /**
  * Everything the office logged that day: calls, notes, task and case work,
  * payments. Appointments are left out because the list above shows them.
+ * Rows open what they're about: the work item, the note, or the profile.
  */
 function DayActivity({ from, to }: { from: string; to: string }) {
+  const router = useRouter();
   const { data, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } =
     useHistory({ from, to, limit: 50 });
   const [expanded, setExpanded] = useState(false);
+  const [taskId, setTaskId] = useState<number | null>(null);
+  const [note, setNote] = useState<Note | null>(null);
   const entries = (data?.pages.flatMap((p) => p.entries) ?? [])
     .filter((e) => e.category !== 'appointment')
     // Read the day in time order, like the appointments above.
     .reverse();
   const shown = expanded ? entries : entries.slice(0, ACTIVITY_PREVIEW);
 
+  const openFor = (e: HistoryEntry): (() => void) | undefined => {
+    if (e.entity === 'task' && e.entityId !== null) {
+      const id = e.entityId;
+      return () => setTaskId(id);
+    }
+    if (e.category === 'note') return () => setNote(toNote(e));
+    if (e.partyHref) {
+      const href = e.partyHref;
+      return () => router.push(href);
+    }
+    return undefined;
+  };
+
   return (
     <section
       aria-label='Activity log'
-      className='flex flex-col gap-2 rounded-lg bg-neutral-50 p-3 sm:p-4'
+      className='flex flex-col gap-1 rounded-lg bg-neutral-50 p-3 sm:p-4'
     >
-      <h3 className='flex items-center gap-2 text-sm font-semibold text-neutral-900'>
+      <h3 className='flex items-center gap-2 px-2 pb-1 text-sm font-semibold text-neutral-900'>
         <MessageSquareIcon className='size-4 text-neutral-400' />
         Activity log
         {entries.length > 0 && (
-          <span className='rounded-full bg-neutral-100 px-1.5 text-xs font-medium text-neutral-600 tabular-nums'>
+          <span className='rounded-full bg-white px-1.5 text-xs font-medium text-neutral-600 tabular-nums ring-1 ring-neutral-200'>
             {entries.length}
             {hasNextPage ? '+' : ''}
           </span>
@@ -250,13 +259,13 @@ function DayActivity({ from, to }: { from: string; to: string }) {
       {isLoading ? (
         <Skeleton className='h-10 w-full' />
       ) : entries.length === 0 ? (
-        <p className='py-2 text-sm text-neutral-500'>
+        <p className='px-2 py-2 text-sm text-neutral-500'>
           Nothing logged this day.
         </p>
       ) : (
-        <ul className='divide-y divide-neutral-100'>
+        <ul className='flex flex-col'>
           {shown.map((e) => (
-            <ActivityRow key={e.id} entry={e} />
+            <ActivityRow key={e.id} entry={e} onOpen={openFor(e)} />
           ))}
         </ul>
       )}
@@ -264,7 +273,7 @@ function DayActivity({ from, to }: { from: string; to: string }) {
         <Button
           variant='ghost'
           size='sm'
-          className='self-start text-neutral-500'
+          className='self-start text-neutral-600'
           disabled={isFetchingNextPage}
           onClick={() => {
             if (expanded && hasNextPage) fetchNextPage();
@@ -278,43 +287,85 @@ function DayActivity({ from, to }: { from: string; to: string }) {
               : 'Show less'}
         </Button>
       )}
+      <TaskSheet taskId={taskId} onOpenChange={(o) => !o && setTaskId(null)} />
+      <NoteDetailDialog
+        open={note !== null}
+        onOpenChange={(o) => !o && setNote(null)}
+        note={note}
+      />
     </section>
   );
 }
 
-function ActivityRow({ entry: e }: { entry: HistoryEntry }) {
-  const party = e.partyName && (
-    <>
-      {e.accountId && !e.businessId ? (
-        <Link
-          href={`/clients/${e.accountId}`}
-          className='font-medium text-neutral-700 hover:text-purple'
-        >
-          {e.partyName}
-        </Link>
-      ) : (
-        <span className='font-medium text-neutral-700'>{e.partyName}</span>
-      )}
-    </>
-  );
+function ActivityRow({
+  entry: e,
+  onOpen,
+}: {
+  entry: HistoryEntry;
+  onOpen?: () => void;
+}) {
+  const { icon, className: iconClass } = look(e);
+  const [verb, rest] = splitTitle(e);
+  const staff = e.staffName?.split(' ')[0];
+
   return (
-    <li className='flex items-start gap-4 py-3'>
-      <span className='w-16 shrink-0 whitespace-nowrap pt-0.5 text-sm text-neutral-500 tabular-nums'>
+    <li
+      className={cn(
+        'group relative flex items-start gap-3 rounded-lg px-2 py-2.5 sm:gap-4',
+        onOpen && 'hover:bg-white focus-within:bg-white',
+      )}
+    >
+      <span className='w-16 shrink-0 pt-1 text-xs whitespace-nowrap text-neutral-500 tabular-nums'>
         {format(new Date(e.occurredAt), 'h:mm a')}
       </span>
-      <span className='mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-neutral-500'>
-        {ACTIVITY_ICON[e.category]}
+      <span
+        className={cn(
+          'flex size-7 shrink-0 items-center justify-center rounded-full [&_svg]:size-3.5',
+          iconClass,
+        )}
+      >
+        {icon}
       </span>
       <div className='min-w-0 flex-1'>
-        <p className='line-clamp-2 text-base font-medium text-neutral-900'>
-          {e.title}
-        </p>
-        <p className='truncate text-sm text-neutral-500'>
-          {party}
-          {party && e.staffName && ' · '}
-          {e.staffName && `by ${e.staffName.split(' ')[0]}`}
+        {onOpen ? (
+          <button
+            type='button'
+            onClick={onOpen}
+            className='line-clamp-2 cursor-pointer text-left text-sm text-neutral-900 after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none group-focus-within:after:ring-2 group-focus-within:after:ring-ring/50'
+          >
+            {verb && <span className='font-semibold'>{verb}: </span>}
+            {rest}
+          </button>
+        ) : (
+          <p className='line-clamp-2 text-sm text-neutral-900'>
+            {verb && <span className='font-semibold'>{verb}: </span>}
+            {rest}
+          </p>
+        )}
+        <p className='mt-0.5 truncate text-xs text-neutral-500'>
+          {e.partyName &&
+            (e.partyHref ? (
+              <Link
+                href={e.partyHref}
+                className='relative z-10 font-medium text-neutral-700 hover:text-purple hover:underline'
+              >
+                {e.partyName}
+              </Link>
+            ) : (
+              <span className='font-medium text-neutral-700'>
+                {e.partyName}
+              </span>
+            ))}
+          {e.partyName && staff && ' · '}
+          {staff && `by ${staff}`}
         </p>
       </div>
+      {onOpen && (
+        <ChevronRightIcon
+          aria-hidden
+          className='mt-1.5 size-4 shrink-0 text-neutral-300 opacity-0 transition-opacity group-hover:opacity-100'
+        />
+      )}
     </li>
   );
 }
