@@ -31,6 +31,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { StageProgress } from '@/components/tasks/StageProgress';
 import { TaskSheet } from '@/components/tasks/TaskSheet';
 import { ServiceBadge } from '@/components/ServiceBadge';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -156,39 +157,50 @@ function RowStatus({ task }: { task: Task }) {
 
   if (task.serviceId) {
     return (
-      <Select
-        value={task.stageId ? String(task.stageId) : ''}
-        onValueChange={(v) => {
-          const stage = stages.find((s) => String(s.id) === v);
-          if (!stage) return;
-          if (
-            stage.isTerminal &&
-            !confirm(`Move to "${stage.name}"? This finishes the item.`)
-          )
-            return;
-          update.mutate({ taskId: task.id, data: { stageId: stage.id } });
-        }}
-      >
-        <SelectTrigger
-          size='sm'
-          className='h-auto w-fit max-w-full min-w-0 border-0 bg-transparent p-0 shadow-none [&>span]:min-w-0'
-          aria-label={`Stage of "${task.title}"`}
-          title={done ? 'Done' : (task.stageName ?? 'Open')}
+      <div className='flex w-full min-w-0 max-w-72 flex-col gap-1.5'>
+        <Select
+          value={task.stageId ? String(task.stageId) : ''}
+          onValueChange={(v) => {
+            const stage = stages.find((s) => String(s.id) === v);
+            if (!stage) return;
+            if (
+              stage.isTerminal &&
+              !confirm(`Move to "${stage.name}"? This finishes the item.`)
+            )
+              return;
+            update.mutate({ taskId: task.id, data: { stageId: stage.id } });
+          }}
         >
-          <StatusBadge
-            kind='case'
-            stage={task.stageName ?? null}
-            closed={done}
-          />
-        </SelectTrigger>
-        <SelectContent>
-          {stages.map((s) => (
-            <SelectItem key={s.id} value={String(s.id)}>
-              {s.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+          <SelectTrigger
+            size='sm'
+            className='h-auto w-fit max-w-full min-w-0 border-0 bg-transparent p-0 shadow-none [&>span]:min-w-0'
+            aria-label={`Stage of "${task.title}"`}
+            aria-description={task.stageName ?? undefined}
+            title={done ? 'Done' : (task.stageName ?? 'Open')}
+          >
+            <StatusBadge
+              kind='case'
+              stage={task.stageName ?? null}
+              closed={done}
+            />
+          </SelectTrigger>
+          <SelectContent
+            align='start'
+            className='max-w-[min(24rem,calc(100vw-2rem))]'
+          >
+            {stages.map((s) => (
+              <SelectItem
+                key={s.id}
+                value={String(s.id)}
+                className='h-auto min-h-9 whitespace-normal [overflow-wrap:anywhere]'
+              >
+                {s.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <StageProgress stages={stages} currentStageId={task.stageId} />
+      </div>
     );
   }
 

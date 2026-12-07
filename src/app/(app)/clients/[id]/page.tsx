@@ -13,6 +13,7 @@ import { ClientSummaryHeader } from '@/components/client-profile/ClientSummaryHe
 import { OverviewTab } from '@/components/client-profile/OverviewTab';
 import { AppointmentsTab } from '@/components/client-profile/AppointmentsTab';
 import { BusinessesTab } from '@/components/client-profile/BusinessesTab';
+import { PaymentsTab } from '@/components/client-profile/PaymentsTab';
 import { TasksTab } from '@/components/client-profile/TasksTab';
 import { RelationshipsTab } from '@/components/client-profile/RelationshipsTab';
 import { WorkPanel } from '@/components/tasks/WorkPanel';
@@ -39,6 +40,7 @@ const TABS = [
   { value: 'businesses', label: 'Businesses' },
   { value: 'tasks', label: 'Work' },
   { value: 'appointments', label: 'Appointments' },
+  { value: 'payments', label: 'Payments' },
   { value: 'relationships', label: 'Relationships' },
 ];
 
@@ -50,7 +52,12 @@ export default function AccountDetailPage({ params }: Props) {
   const { data: businesses } = useBusinesses(accountId);
   const updateAccount = useUpdateAccount();
   const { can } = usePermissions();
-  const tabs = TABS.filter((t) => t.value !== 'logins' || can('login', 'read'));
+  const canReadPayments = can('payment', 'read');
+  const tabs = TABS.filter(
+    (tab) =>
+      (tab.value !== 'logins' || can('login', 'read')) &&
+      (tab.value !== 'payments' || canReadPayments),
+  );
 
   const [activeTab, setActiveTab] = useState('activity-overview');
 
@@ -112,7 +119,11 @@ export default function AccountDetailPage({ params }: Props) {
         onLogCall={() => openLogTouchpoint('Call')}
         onLogContact={() => openLogTouchpoint()}
         onAddNote={() => setCreateNoteDialogOpen(true)}
-        onNewTask={activeTab === 'tasks' ? undefined : () => setCreateTaskDialogOpen(true)}
+        onNewTask={
+          activeTab === 'tasks'
+            ? undefined
+            : () => setCreateTaskDialogOpen(true)
+        }
         onBookAppointment={() => setAppointmentDialogOpen(true)}
         onEdit={() => setEditClientDialogOpen(true)}
         onManageContacts={() => setManageContactsDialogOpen(true)}
@@ -124,11 +135,11 @@ export default function AccountDetailPage({ params }: Props) {
       />
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className='w-full'>
-        <TabsList className='mb-5 h-auto w-full justify-start gap-2 overflow-x-auto p-2'>
+        <TabsList className='mb-3 h-auto w-full justify-start gap-1 overflow-x-auto p-1'>
           {tabs.map((t) => (
             <TabsTrigger
               key={t.value}
-              className='h-10 cursor-pointer'
+              className='h-9 shrink-0 cursor-pointer px-3'
               value={t.value}
             >
               {t.label}
@@ -171,6 +182,11 @@ export default function AccountDetailPage({ params }: Props) {
         <TabsContent value='appointments'>
           <AppointmentsTab accountId={accountId} />
         </TabsContent>
+        {canReadPayments && (
+          <TabsContent value='payments'>
+            <PaymentsTab accountId={accountId} squareId={account.squareId} />
+          </TabsContent>
+        )}
         <TabsContent value='relationships'>
           <RelationshipsTab accountId={accountId} />
         </TabsContent>

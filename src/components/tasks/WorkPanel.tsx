@@ -53,6 +53,7 @@ export function WorkPanel({
   );
 
   if (variant === 'strip') {
+    if (!onStart && !isLoading && !isError && items.length === 0) return null;
     return (
       <div className='flex flex-wrap items-center gap-2 rounded-xl border bg-white px-4 py-3'>
         <span className='flex items-center gap-2 text-sm font-medium text-neutral-700'>

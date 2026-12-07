@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Santiago Taxes CRM | User flows</title>
+<style>
+  :root { color-scheme: light; --ink: #142b2a; --muted: #4b6260; --accent: #006357; --line: #cddbd5; --paper: #f8faf6; }
+  * { box-sizing: border-box; }
+  html { scroll-padding-top: 1rem; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+  header { background: #123531; color: #f4fff8; padding: 3rem max(1.25rem, calc((100% - 73rem)/2)); }
+  header p { max-width: 65ch; margin-bottom: 0; }
+  h1, h2 { font-family: Georgia, serif; line-height: 1.12; }
+  h1 { font-size: clamp(2.4rem, 6vw, 4.4rem); margin: .25rem 0 1rem; }
+  h2 { font-size: 2rem; margin: 0 0 1rem; }
+  h3 { line-height: 1.3; }
+  main { max-width: 75.5rem; margin: auto; padding: 1.5rem 1.25rem 4rem; }
+  nav { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+  section { border-top: 1px solid var(--line); margin-top: 2rem; padding-top: 1.75rem; }
+  a { color: var(--accent); text-underline-offset: .18em; }
+  code { font-size: .92em; overflow-wrap: anywhere; }
+  pre { padding: 1rem; background: #e7f0e9; overflow: auto; }
+  pre code { overflow-wrap: normal; }
+  .flow { display: grid; grid-template-columns: repeat(auto-fit,minmax(12rem,1fr)); gap: .75rem; padding-left: 0; list-style: none; }
+  .flow li, details { padding: .85rem 1rem; border: 1px solid var(--line); background: white; border-radius: .4rem; }
+  .flow strong { display: block; }
+  .flow p { margin: .3rem 0 0; }
+  .table-wrap { overflow: auto; }
+  table { width: 100%; border-collapse: collapse; text-align: left; }
+  caption { color: var(--muted); text-align: left; padding-bottom: .5rem; }
+  th, td { padding: .6rem .7rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  thead th { background: #e7f0e9; }
+  li + li { margin-top: .3rem; }
+  .flow li + li { margin-top: 0; }
+  details { margin-top: .6rem; }
+  summary { cursor: pointer; font-weight: 650; }
+  @media print { header { background: white; color: black; padding: 0; } main { padding: 0; } nav { display: none; } }
+
+  .start { display: inline-block; background: #123531; color: white; padding: .65rem 1rem; border-radius: .4rem; }
+  .branches { margin: 0 0 1rem 1rem; padding: .75rem 0 0 1.15rem; border-left: 2px solid #789e91; }
+  .branch { position: relative; display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr) 1.25rem minmax(0, 2fr); align-items: center; gap: .55rem; margin: 0 0 .5rem; }
+  .branch::before { content: ""; position: absolute; left: -1.15rem; width: .9rem; height: 2px; background: #789e91; top: 50%; }
+  .choice { color: var(--accent); line-height: 1.3; }
+  .step { background: white; border: 1px solid var(--line); border-radius: .4rem; padding: .55rem .75rem; }
+  .outcome { background: #e7f0e9; }
+  .arrow { text-align: center; color: var(--accent); }
+  .sources { font-size: .9rem; }
+  @media(max-width: 720px) {
+    .branch { grid-template-columns: 1fr; gap: .25rem; margin-bottom: 1rem; }
+    .branch::before { top: .65rem; }
+    .arrow { transform: rotate(90deg); }
+  }
+  @media print { .branch { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<header><p>Santiago Taxes CRM</p><h1>User flows</h1><p>Current staff journeys for the UX audit, traced from source at <code>93d255a</code>.</p></header>
+<main>
+<p><a href="project-map.html">Back to project map</a></p>
+<nav aria-label="Flow diagrams">
+<a href="#access">Sign-in and session</a>
+<a href="#home">Home and navigation</a>
+<a href="#search">Global search</a>
+<a href="#clients">Client records and profile</a>
+<a href="#people">Contacts and relationships</a>
+<a href="#business">Businesses and client links</a>
+<a href="#history">History, notes, and contact</a>
+<a href="#logins">Stored portal credentials</a>
+<a href="#cases">Case delivery</a>
+<a href="#services">Services and task templates</a>
+<a href="#tasks">Tasks and recurring work</a>
+<a href="#bookkeeping">Bookkeeping reconciliation</a>
+<a href="#appointments">Appointments and Square sync</a>
+<a href="#payments">Payments, receipts, and export</a>
+<a href="#reports">Sales and activity reports</a>
+<a href="#staff">Staff administration</a>
+<a href="#settings">General settings and personal security</a>
+</nav>
+<p>Read each branch from its entry point through the action to the shaded outcome. Paths in each diagram are alternatives. Permissions, linked records, and external services can change which actions succeed.</p>
+<p>For each journey, check the loading, empty, error, and permission-denied states alongside the successful path. Labels and transitions come from code inspection. Authenticated screen behavior still needs live validation.</p>
+<section id="access" aria-labelledby="access-title">
+<h2 id="access-title">Sign-in and session</h2>
+<div class="start">Open CRM or a protected URL</div>
+<div class="branches" role="list" aria-label="Available paths">
+<div class="branch" role="listitem"><strong class="choice">No session</strong><span class="step">Sign in with email and password</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Invalid credentials → correct and retry</span></div>
+<div class="branch" role="listitem"><strong class="choice">Authenticator enrolled</strong><span class="step">Enter the current authenticator code</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Verified → Home; invalid code → retry</span></div>
+<div class="branch" role="listitem"><strong class="choice">First sign-in or after an owner reset</strong><span class="step">Set up authenticator → scan QR or enter setup key</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Verify first code → Home; cancel → sign out</span></div>
+<div class="branch" role="listitem"><strong class="choice">Already authenticated</strong><span class="step">Continue to requested page</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Access denied on guarded page → 403 → Back to dashboard</span></div>
+<div class="branch" role="listitem"><strong class="choice">Sign out</strong><span class="step">Use the sidebar account controls</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Return to Login</span></div>
+</div>
+<p class="sources">Source · <a href="../src/app/%28auth%29/login/page.tsx">login/page.tsx</a> · <a href="../src/app/%28auth%29/setup-2fa/page.tsx">setup-2fa/page.tsx</a> · <a href="../src/lib/supabase/middleware.ts">middleware.ts</a></p>
+</section>
+<section id="home" aria-labelledby="home-title">
+<h2 id="home-title">Home and navigation</h2>
+<div class="start">Home or app shell</div>
+<div class="branches" role="list" aria-label="Available paths">
+<div class="branch" role="listitem"><strong class="choice">Browse</strong><span class="step">Use General or Management navigation</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Open the selected workspace</span></div>
+<div class="branch" role="listitem"><strong class="choice">Review the day</strong><span class="step">Choose day, week, month, or year → move period or return to today</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Review schedule and visits, collections, and activity</span></div>
+<div class="branch" role="listitem"><strong class="choice">Act from Home</strong><span class="step">Choose Client, Appointment, Log contact, or Payments</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Open creation or contact dialog, or go to Payments</span></div>
+<div class="branch" role="listitem"><strong class="choice">Work queue</strong><span class="step">Create or select a task, or select a stalled case</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Open task form, task sheet, or case drawer</span></div>
+</div>
+<p class="sources">Source · <a href="../src/app/%28app%29/page.tsx">(app)/page.tsx</a> · <a href="../src/components/Sidebar.tsx">Sidebar.tsx</a> · <a href="../src/components/home/DayOverview.tsx">DayOverview.tsx</a></p>
+</section>
+<section id="search" aria-labelledby="search-title">
+<h2 id="search-title">Global search</h2>
+<div class="start">Search trigger or Ctrl/Cmd+K</div>
+<div class="branches" role="list" aria-label="Available paths">
+<div class="branch" role="listitem"><strong class="choice">Find a client</strong><span class="step">Enter at least two characters → choose client result</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Client profile</span></div>
+<div class="branch" role="listitem"><strong class="choice">Find a business</strong><span class="step">Search by business name or EIN → choose business result</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Business profile when linked to a client; otherwise Businesses</span></div>
+<div class="branch" role="listitem"><strong class="choice">No matches or error</strong><span class="step">Change the search or dismiss</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Return to results or underlying screen</span></div>
+</div>
+<p class="sources">Source · <a href="../src/components/CommandPalette.tsx">CommandPalette.tsx</a></p>
+</section>
+<section id="clients" aria-labelledby="clients-title">
+<h2 id="clients-title">Client records and profile</h2>
+<div class="start">Clients directory, Home, or search</div>
+<div class="branches" role="list" aria-label="Available paths">
+<div class="branch" role="listitem"><strong class="choice">Find an existing client</strong><span class="step">Search, sort, or page directory → select client</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Overview and summary</span></div>
+<div class="branch" role="listitem"><strong class="choice">Create client</strong><span class="step">New client → enter details → save</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Directory refreshes; Home takes you to the created profile</span></div>
+<div class="branch" role="listitem"><strong class="choice">Manage profile</strong><span class="step">Edit details, set or remove flag, or confirm deletion</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Updated profile or return to Clients after deletion</span></div>
+<div class="branch" role="listitem"><strong class="choice">Find related work</strong><span class="step">Choose History, Cases, Logins, Businesses, Tasks, Appointments, or Relationships</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Open the corresponding profile workflow</span></div>
+</div>
+<p class="sources">Source · <a href="../src/app/%28app%29/clients/page.tsx">clients/page.tsx</a> · <a href="../src/app/%28app%29/clients/%5Bid%5D/page.tsx">[id]/page.tsx</a> · <a href="../src/components/client-profile/ClientSummaryHeader.tsx">ClientSummaryHeader.tsx</a></p>
+</section>
+<section id="people" aria-labelledby="people-title">
+<h2 id="people-title">Contacts and relationships</h2>
+<div class="start">Client profile</div>
+<div class="branches" role="list" aria-label="Available paths">
+<div class="branch" role="listitem"><strong class="choice">Contacts</strong><span class="step">Manage contacts → add or edit contact details, or remove a contact</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Updated contact list</span></div>
+<div class="branch" role="listitem"><strong class="choice">Relationships</strong><span class="step">Relationships → add, edit, or confirm removal</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Updated relationships list</span></div>
+<div class="branch" role="listitem"><strong class="choice">Follow a relationship</strong><span class="step">Select a linked person</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Open related client profile</span></div>
+</div>
+<p class="sources">Source · <a href="../src/components/ManageContactsDialog.tsx">ManageContactsDialog.tsx</a> · <a href="../src/components/client-profile/RelationshipsTab.tsx">RelationshipsTab.tsx</a></p>
+</section>
+<section id="business" aria-labelledby="business-title">
+<h2 id="business-title">Businesses and client links</h2>
+<div class="start">Businesses directory or client Businesses tab</div>
+<div class="branches" role="list" aria-label="Available paths">
+<div class="branch" role="listitem"><strong class="choice">Find business</strong><span class="step">Search, sort, or page directory → select business; or select from client tab</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Business Overview in client context</span></div>
+<div class="branch" role="listitem"><strong class="choice">Create business</strong><span class="step">Client Businesses tab → add business → enter details and save</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">New business linked to that client</span></div>
+<div class="branch" role="listitem"><strong class="choice">Maintain business</strong><span class="step">Edit or confirm deletion from business actions</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Updated profile or list</span></div>
+<div class="branch" role="listitem"><strong class="choice">Manage client links</strong><span class="step">Business Overview → link an account and enter relationship details, or remove a link</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Updated linked clients; select a linked client to open their profile</span></div>
+<div class="branch" role="listitem"><strong class="choice">Find related work</strong><span class="step">Choose History, Cases, Logins, or Tasks</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Open the corresponding business workflow</span></div>
+</div>
+<p class="sources">Source · <a href="../src/app/%28app%29/businesses/page.tsx">businesses/page.tsx</a> · <a href="../src/app/%28app%29/clients/%5Bid%5D/businesses/%5BbusinessId%5D/page.tsx">[businessId]/page.tsx</a> · <a href="../src/components/client-profile/BusinessesTab.tsx">BusinessesTab.tsx</a></p>
+</section>
+<section id="history" aria-labelledby="history-title">
+<h2 id="history-title">History, notes, and contact</h2>
+<div class="start">Client or business History, profile actions, or Home Log contact</div>
+<div class="branches" role="list" aria-label="Available paths">
+<div class="branch" role="listitem"><strong class="choice">Review history</strong><span class="step">Filter by category → expand an entry or load more</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Timeline of work, contact, notes, appointments, payments, and system events</span></div>
+<div class="branch" role="listitem"><strong class="choice">Log contact</strong><span class="step">Choose context if prompted → choose type → add details and optional service → save</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Contact appears in history; a business-profile entry also appears in the current client&#x27;s history</span></div>
+<div class="branch" role="listitem"><strong class="choice">Log call shortcut</strong><span class="step">Client header → Log call</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Contact dialog with Call preselected</span></div>
+<div class="branch" role="listitem"><strong class="choice">Create note</strong><span class="step">Add note → enter note → save</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">New note in history</span></div>
+<div class="branch" role="listitem"><strong class="choice">Maintain note</strong><span class="step">Open note → edit and save, or confirm delete</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Updated history</span></div>
+</div>
+<p class="sources">Source · <a href="../src/components/HistoryTab.tsx">HistoryTab.tsx</a> · <a href="../src/components/LogTouchpointDialog.tsx">LogTouchpointDialog.tsx</a> · <a href="../src/components/NoteDetailDialog.tsx">NoteDetailDialog.tsx</a></p>
+</section>
+<section id="logins" aria-labelledby="logins-title">
+<h2 id="logins-title">Stored portal credentials</h2>
+<div class="start">Client or business Logins tab</div>
+<div class="branches" role="list" aria-label="Available paths">
+<div class="branch" role="listitem"><strong class="choice">Browse or open website</strong><span class="step">Read login metadata → follow website link if present</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Portal opens separately</span></div>
+<div class="branch" role="listitem"><strong class="choice">Create credential</strong><span class="step">Add Login → pick client or linked business where offered → enter details and save</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Updated login lists</span></div>
+<div class="branch" role="listitem"><strong class="choice">Maintain credential</strong><span class="step">Edit Login or confirm Delete Login</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Updated login lists across relevant profiles</span></div>
+<div class="branch" role="listitem"><strong class="choice">Reveal password</strong><span class="step">Owner or admin → reveal → confirm current CRM password</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Verified → show or copy password and record reveal in history; failure → no reveal</span></div>
+</div>
+<p class="sources">Source · <a href="../src/components/LoginsTab.tsx">LoginsTab.tsx</a> · <a href="../src/lib/server/logins.ts">logins.ts</a></p>
+</section>
+<section id="cases" aria-labelledby="cases-title">
+<h2 id="cases-title">Case delivery</h2>
+<div class="start">Client or business profile, or Home stalled-case card for an existing case</div>
+<div class="branches" role="list" aria-label="Available paths">
+<div class="branch" role="listitem"><strong class="choice">Open case</strong><span class="step">Select a service with stages → enter case details → save</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">First stage and applicable opening and first-stage tasks</span></div>
+<div class="branch" role="listitem"><strong class="choice">Work a case</strong><span class="step">Select case → review Tasks and History, or update owner, due date, and next step</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Autosaved details; save error remains in drawer</span></div>
+<div class="branch" role="listitem"><strong class="choice">Advance or close</strong><span class="step">Select target stage</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Stage changes and eligible tasks are generated; terminal stage closes the case</span></div>
+<div class="branch" role="listitem"><strong class="choice">Customize stages</strong><span class="step">Customize stages → copy shared workflow → add, rename, reorder, mark terminal, or remove case stages</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Subsequent moves use the case workflow</span></div>
+<div class="branch" role="listitem"><strong class="choice">Reset stages</strong><span class="step">Use shared service workflow again → confirm</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Discard case customization; match stage by name or use first shared stage</span></div>
+<div class="branch" role="listitem"><strong class="choice">Delete case</strong><span class="step">Confirm removal with case delete permission</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Case removed; tasks and history remain unlinked</span></div>
+</div>
+<p class="sources">Source · <a href="../src/components/cases/OpenCaseDialog.tsx">OpenCaseDialog.tsx</a> · <a href="../src/components/cases/CasesPanel.tsx">CasesPanel.tsx</a> · <a href="../src/components/cases/CaseDrawer.tsx">CaseDrawer.tsx</a></p>
+</section>
+<section id="services" aria-labelledby="services-title">
+<h2 id="services-title">Services and task templates</h2>
+<div class="start">Services list or Settings shortcut</div>
+<div class="branches" role="list" aria-label="Available paths">
+<div class="branch" role="listitem"><strong class="choice">Browse catalog</strong><span class="step">Search CRM services</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Find matching services</span></div>
+<div class="branch" role="listitem"><strong class="choice">Manage service</strong><span class="step">Create, edit, or confirm deletion with service permissions</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Service list refreshes; blocked mutations surface errors</span></div>
+<div class="branch" role="listitem"><strong class="choice">Configure workflow</strong><span class="step">Stages → choose color and add, rename, reorder, mark terminal, or remove shared stages</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Shared workflow available for case delivery</span></div>
+<div class="branch" role="listitem"><strong class="choice">Configure tasks</strong><span class="step">Add opening or stage task template → set details, assignee and due offset as applicable; remove templates from list</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Future case openings or stage transitions use configured templates</span></div>
+</div>
+<p class="sources">Source · <a href="../src/app/%28app%29/services/page.tsx">services/page.tsx</a> · <a href="../src/components/services/ServiceStagesEditor.tsx">ServiceStagesEditor.tsx</a></p>
+</section>
+<section id="tasks" aria-labelledby="tasks-title">
+<h2 id="tasks-title">Tasks and recurring work</h2>
+<div class="start">Tasks, Home, client or business profile, or case drawer</div>
+<div class="branches" role="list" aria-label="Available paths">
+<div class="branch" role="listitem"><strong class="choice">Find work</strong><span class="step">Choose scope and use available filters for party, assignee, service or due date; expand Done</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Open task sheet from results</span></div>
+<div class="branch" role="listitem"><strong class="choice">Create task</strong><span class="step">Enter title and details → choose assignee, context, due date and recurrence as applicable → save</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Task appears in scoped lists</span></div>
+<div class="branch" role="listitem"><strong class="choice">Update task</strong><span class="step">Open sheet → edit details, status, due date or waiting-on information</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Updated task and context</span></div>
+<div class="branch" role="listitem"><strong class="choice">Finish task</strong><span class="step">Set Done</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Recurring task creates its next occurrence; one-off task moves to Done</span></div>
+<div class="branch" role="listitem"><strong class="choice">Delete task</strong><span class="step">Confirm with delete permission</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Task removed</span></div>
+</div>
+<p class="sources">Source · <a href="../src/app/%28app%29/tasks/page.tsx">tasks/page.tsx</a> · <a href="../src/components/TasksList.tsx">TasksList.tsx</a> · <a href="../src/components/tasks/TaskSheet.tsx">TaskSheet.tsx</a> · <a href="../src/components/CreateTaskDialog.tsx">CreateTaskDialog.tsx</a></p>
+</section>
+<section id="bookkeeping" aria-labelledby="bookkeeping-title">
+<h2 id="bookkeeping-title">Bookkeeping reconciliation</h2>
+<div class="start">Bookkeeping board</div>
+<div class="branches" role="list" aria-label="Available paths">
+<div class="branch" role="listitem"><strong class="choice">Review queue</strong><span class="step">Read target month, months behind, owner, and last activity</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Open business profile when a client link is available</span></div>
+<div class="branch" role="listitem"><strong class="choice">Update reconciliation</strong><span class="step">Choose or clear Reconciled through month</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Autosave with case update permission → board re-ranks; update error shown inline</span></div>
+<div class="branch" role="listitem"><strong class="choice">Empty board</strong><span class="step">No open Bookkeeping cases</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Open a Bookkeeping case from a business profile</span></div>
+</div>
+<p class="sources">Source · <a href="../src/app/%28app%29/bookkeeping/page.tsx">bookkeeping/page.tsx</a> · <a href="../src/app/api/businesses/%5BbusinessId%5D/reconciled/route.ts">reconciled/route.ts</a></p>
+</section>
+<section id="appointments" aria-labelledby="appointments-title">
+<h2 id="appointments-title">Appointments and Square sync</h2>
+<div class="start">Appointments, Home booking, or client profile</div>
+<div class="branches" role="list" aria-label="Available paths">
+<div class="branch" role="listitem"><strong class="choice">Browse</strong><span class="step">Choose calendar or list and navigate date range → select appointment or day</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">View appointment details; direct detail route also available</span></div>
+<div class="branch" role="listitem"><strong class="choice">Book</strong><span class="step">Choose client, bookable services, staff and date → search availability</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Choose slot → submit booking; no slots → change search criteria</span></div>
+<div class="branch" role="listitem"><strong class="choice">Sync bookings</strong><span class="step">Sync with Square for the visible date range</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Updated local appointment list</span></div>
+<div class="branch" role="listitem"><strong class="choice">Resolve unsynced client</strong><span class="step">Appointment details → Sync client → create client or link existing client</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Linked appointment can open client profile</span></div>
+<div class="branch" role="listitem"><strong class="choice">Cancel booking</strong><span class="step">Open active appointment → Cancel Appointment → confirm with cancel permission</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Square cancellation and refreshed status; failure may surface in the dialog</span></div>
+</div>
+<p class="sources">Source · <a href="../src/app/%28app%29/appointments/page.tsx">appointments/page.tsx</a> · <a href="../src/app/%28app%29/appointments/%5Bid%5D/page.tsx">[id]/page.tsx</a> · <a href="../src/components/AppointmentDialog.tsx">AppointmentDialog.tsx</a> · <a href="../src/components/CancelAppointmentDialog.tsx">CancelAppointmentDialog.tsx</a></p>
+</section>
+<section id="payments" aria-labelledby="payments-title">
+<h2 id="payments-title">Payments, receipts, and export</h2>
+<div class="start">Payments or Home quick action</div>
+<div class="branches" role="list" aria-label="Available paths">
+<div class="branch" role="listitem"><strong class="choice">Find payment</strong><span class="step">Set date range, filter by status or method, search, and page results</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Review list and payment totals</span></div>
+<div class="branch" role="listitem"><strong class="choice">Inspect payment</strong><span class="step">Select row → read payment sheet</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Open linked CRM client or Square receipt when available</span></div>
+<div class="branch" role="listitem"><strong class="choice">Export payments</strong><span class="step">Choose CSV export with report export permission</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Download for selected filters</span></div>
+</div>
+<p class="sources">Source · <a href="../src/app/%28app%29/payments/page.tsx">payments/page.tsx</a> · <a href="../src/components/payments/PaymentSheet.tsx">PaymentSheet.tsx</a></p>
+</section>
+<section id="reports" aria-labelledby="reports-title">
+<h2 id="reports-title">Sales and activity reports</h2>
+<div class="start">Reports</div>
+<div class="branches" role="list" aria-label="Available paths">
+<div class="branch" role="listitem"><strong class="choice">Sales</strong><span class="step">Choose date range → review sales trends, service breakdowns, and customers</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Open linked client or export sales CSV where permitted</span></div>
+<div class="branch" role="listitem"><strong class="choice">Activity</strong><span class="step">Choose date range → review operational activity and tables</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Open Clients or business profile, or export eligible activity tables where permitted</span></div>
+</div>
+<p class="sources">Source · <a href="../src/app/%28app%29/reports/page.tsx">reports/page.tsx</a> · <a href="../src/components/reports/SalesReport.tsx">SalesReport.tsx</a> · <a href="../src/components/reports/ActivityReport.tsx">ActivityReport.tsx</a></p>
+</section>
+<section id="staff" aria-labelledby="staff-title">
+<h2 id="staff-title">Staff administration</h2>
+<div class="start">Staff</div>
+<div class="branches" role="list" aria-label="Available paths">
+<div class="branch" role="listitem"><strong class="choice">Find staff</strong><span class="step">Search or page through staff records</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Select the relevant staff action</span></div>
+<div class="branch" role="listitem"><strong class="choice">Provision access</strong><span class="step">New Staff Member → enter details, role, and credentials → save</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Staff record and linked sign-in</span></div>
+<div class="branch" role="listitem"><strong class="choice">Manage staff</strong><span class="step">Edit details or role → save, or confirm deletion</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Updated staff directory</span></div>
+<div class="branch" role="listitem"><strong class="choice">Change password</strong><span class="step">Edit staff member → password section → submit new password when allowed</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Password updated or error shown</span></div>
+<div class="branch" role="listitem"><strong class="choice">Reset authenticator</strong><span class="step">Owner selects Reset 2FA for linked user → confirm</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Staff member enrolls a new authenticator at next sign-in</span></div>
+</div>
+<p class="sources">Source · <a href="../src/app/%28app%29/staff/page.tsx">staff/page.tsx</a> · <a href="../src/components/CreateStaffDialog.tsx">CreateStaffDialog.tsx</a> · <a href="../src/components/EditStaffDialog.tsx">EditStaffDialog.tsx</a></p>
+</section>
+<section id="settings" aria-labelledby="settings-title">
+<h2 id="settings-title">General settings and personal security</h2>
+<div class="start">Settings</div>
+<div class="branches" role="list" aria-label="Available paths">
+<div class="branch" role="listitem"><strong class="choice">General</strong><span class="step">Change stalled-case threshold → save</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Owner or admin sees save confirmation; failure shown inline</span></div>
+<div class="branch" role="listitem"><strong class="choice">Role permissions</strong><span class="step">Review role matrix</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Read-only</span></div>
+<div class="branch" role="listitem"><strong class="choice">Service setup</strong><span class="step">Follow Services shortcut</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">Services and Stages editor</span></div>
+<div class="branch" role="listitem"><strong class="choice">Personal security</strong><span class="step">Open two-step login settings → replace authenticator → scan and verify code</span><span class="arrow" aria-hidden="true">→</span><span class="step outcome">New authenticator verified; cancel leaves replacement flow</span></div>
+</div>
+<p class="sources">Source · <a href="../src/app/%28app%29/settings/page.tsx">settings/page.tsx</a> · <a href="../src/components/settings/GeneralSettings.tsx">GeneralSettings.tsx</a> · <a href="../src/app/%28app%29/settings/security/page.tsx">security/page.tsx</a></p>
+</section>
+</main>
+</body>
+</html>
