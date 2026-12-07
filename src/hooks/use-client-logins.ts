@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import type {
   ClientLogin,
   CreateClientLoginInput,
@@ -90,6 +95,10 @@ export function useClientLogins(owner: LoginOwner) {
   });
 }
 
+function invalidateAllLogins(queryClient: QueryClient) {
+  return () => queryClient.invalidateQueries({ queryKey: loginKeys.all });
+}
+
 export function useCreateClientLogin() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -100,9 +109,9 @@ export function useCreateClientLogin() {
       owner: LoginOwner;
       data: CreateClientLoginInput;
     }) => createLogin(owner, data),
-    onSuccess: (_, { owner }) => {
-      queryClient.invalidateQueries({ queryKey: loginKeys.list(owner) });
-    },
+    // A business login is also listed on its linked people's tabs, so
+    // refresh every login list, not just the owner's.
+    onSuccess: invalidateAllLogins(queryClient),
   });
 }
 
@@ -118,9 +127,9 @@ export function useUpdateClientLogin() {
       loginId: number;
       data: UpdateClientLoginInput;
     }) => updateLogin(owner, loginId, data),
-    onSuccess: (_, { owner }) => {
-      queryClient.invalidateQueries({ queryKey: loginKeys.list(owner) });
-    },
+    // A business login is also listed on its linked people's tabs, so
+    // refresh every login list, not just the owner's.
+    onSuccess: invalidateAllLogins(queryClient),
   });
 }
 
@@ -129,9 +138,9 @@ export function useDeleteClientLogin() {
   return useMutation({
     mutationFn: ({ owner, loginId }: { owner: LoginOwner; loginId: number }) =>
       deleteLogin(owner, loginId),
-    onSuccess: (_, { owner }) => {
-      queryClient.invalidateQueries({ queryKey: loginKeys.list(owner) });
-    },
+    // A business login is also listed on its linked people's tabs, so
+    // refresh every login list, not just the owner's.
+    onSuccess: invalidateAllLogins(queryClient),
   });
 }
 
