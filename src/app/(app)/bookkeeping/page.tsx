@@ -86,7 +86,7 @@ export default function BookkeepingPage() {
       <div>
         <h1 className='text-2xl font-semibold tracking-tight'>Bookkeeping</h1>
         <p className='mt-1 text-sm text-neutral-600'>
-          Businesses with an open Bookkeeping case. Books should be reconciled
+          Businesses with open Bookkeeping work. Books should be reconciled
           through {format(targetMonth(), 'MMMM yyyy')}.
         </p>
       </div>
@@ -117,7 +117,7 @@ export default function BookkeepingPage() {
             </TableHeader>
             <TableBody>
               {rows.map((row) => (
-                <TableRow key={row.caseId}>
+                <TableRow key={row.taskId}>
                   <TableCell className='p-4'>
                     {row.accountId ? (
                       <Link

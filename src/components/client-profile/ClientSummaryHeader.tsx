@@ -349,7 +349,7 @@ export function ClientSummaryHeader({
               <MessageSquarePlusIcon /> Log contact
             </Button>
             <Button className='cursor-pointer' onClick={onOpenCase}>
-              <PlusIcon /> Open case
+              <PlusIcon /> Start service
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

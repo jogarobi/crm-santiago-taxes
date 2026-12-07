@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ServiceStage, ServiceTaskTemplate } from '@/lib/types/case';
+import type { ServiceStage, ServiceTaskTemplate } from '@/lib/types/service-stage';
 
 export const serviceStageKeys = {
   all: ['service-stages'] as const,

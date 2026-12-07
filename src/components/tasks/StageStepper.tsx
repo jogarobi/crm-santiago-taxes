@@ -2,13 +2,13 @@
 
 import { CheckIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { ServiceStage } from '@/lib/types/case';
+import type { ServiceStage } from '@/lib/types/service-stage';
 
 /**
  * Horizontal stage stepper. Earlier stages show as done, the current one is
  * highlighted. Clicking another stage calls onMove (omit it for read-only).
  */
-export function CaseStageStepper({
+export function StageStepper({
   stages,
   currentStageId,
   onMove,

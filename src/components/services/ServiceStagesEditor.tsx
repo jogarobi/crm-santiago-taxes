@@ -41,7 +41,7 @@ import {
 } from '@/components/ui/sheet';
 import type { Service } from '@/lib/types/service';
 import { cn } from '@/lib/utils';
-import type { ServiceStage, ServiceTaskTemplate } from '@/lib/types/case';
+import type { ServiceStage, ServiceTaskTemplate } from '@/lib/types/service-stage';
 
 const CASE_OWNER = 'owner';
 
@@ -458,7 +458,7 @@ function StagesPanel({ serviceId }: { serviceId: number }) {
   return (
     <div className='flex flex-col gap-5'>
       <section className='flex flex-col gap-2'>
-        <h4 className='text-sm font-semibold'>Tasks when a case opens</h4>
+        <h4 className='text-sm font-semibold'>Sub-items when work starts</h4>
         <TemplateList
           serviceId={serviceId}
           stageId={null}
@@ -470,9 +470,9 @@ function StagesPanel({ serviceId }: { serviceId: number }) {
         <h4 className='text-sm font-semibold'>Stages</h4>
         {list.length === 0 && (
           <p className='text-sm text-neutral-500'>
-            No stages yet. Cases can&apos;t be opened for this service until it
-            has at least one. Mark the last one as final: moving a case there
-            closes it.
+            No stages yet. Work can&apos;t be started for this service until it
+            has at least one. Mark the last one as final: moving an item there
+            finishes it.
           </p>
         )}
         <ol
@@ -547,7 +547,7 @@ export function ServiceStagesEditor({ service }: { service: Service }) {
         <SheetHeader className='border-b px-4 pr-12 sm:px-6'>
           <SheetTitle className='text-lg'>{service.name}</SheetTitle>
           <SheetDescription>
-            The base stages and tasks every case of this service starts with. A single case can have its own stages: use Customize stages on the case.
+            The stages every work item for this service moves through, and the sub-items each stage adds.
           </SheetDescription>
         </SheetHeader>
         <div className='min-h-0 flex-1 space-y-6 overflow-y-auto p-4 sm:p-6'>

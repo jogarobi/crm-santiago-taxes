@@ -8,7 +8,6 @@ import {
 import { useState } from 'react';
 import { historyKeys } from '@/hooks/use-history';
 import { accountSummaryKeys } from '@/hooks/use-account-summary';
-import { caseKeys } from '@/hooks/use-cases';
 
 export function QueryProvider({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(() => {
@@ -20,8 +19,6 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
         onSuccess: () => {
           client.invalidateQueries({ queryKey: historyKeys.all });
           client.invalidateQueries({ queryKey: accountSummaryKeys.all });
-          // Case cards show open-task counts, which task mutations change.
-          client.invalidateQueries({ queryKey: caseKeys.all });
         },
       }),
       defaultOptions: {

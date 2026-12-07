@@ -21,8 +21,17 @@ export type Task = {
   status: TaskStatus;
   assignedTo: string | null;
   assigneeName?: string | null;
-  caseId?: number | null;
-  caseServiceName?: string | null;
+  /** Set for service work items, which move through the service's stages. */
+  serviceId?: number | null;
+  serviceName?: string | null;
+  serviceColor?: string | null;
+  stageId?: number | null;
+  stageName?: string | null;
+  stagePosition?: number | null;
+  isTerminalStage?: boolean;
+  stageChangedAt?: string | null;
+  /** Sub-items (child tasks) of this item, when the list asked for counts. */
+  subitems?: { total: number; done: number };
   dueAt?: string | null;
   waitingOn?: string | null;
   recurrence?: TaskRecurrence | null;
@@ -41,7 +50,10 @@ export type Task = {
 export type CreateTaskInput = {
   accountId?: number;
   businessId?: number;
-  caseId?: number;
+  /** Starts a service work item at the service's first stage. */
+  serviceId?: number;
+  /** Creates a sub-item of this work item. */
+  parentTaskId?: number;
   title?: string;
   details?: string | null;
   /** Legacy: first line becomes the title, the rest the details. */
@@ -54,6 +66,8 @@ export type CreateTaskInput = {
 };
 
 export type UpdateTaskInput = {
+  /** Moves a service item (or links a general item) to this stage. */
+  stageId?: number;
   title?: string;
   details?: string | null;
   content?: string;

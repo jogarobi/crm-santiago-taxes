@@ -38,13 +38,12 @@ export async function PATCH(request: Request, { params }: Params) {
       .select('id')
       .eq('id', parsed.stageId)
       .eq('serviceId', parsed.serviceId)
-      .is('caseId', null)
       .maybeSingle();
     if (templateError) throw templateError;
     if (!template) return NextResponse.json({ error: 'Stage not found' }, { status: 404 });
 
     const { data, error } = await supabaseAdmin
-      .rpc('update_case_stage_definition', {
+      .rpc('update_service_stage', {
         p_service: parsed.serviceId,
         p_stage: parsed.stageId,
         p_actor_uid: auth.session.user.id,
@@ -62,7 +61,7 @@ export async function PATCH(request: Request, { params }: Params) {
   }
 }
 
-/** DELETE — refused with 409 while any case is in this stage. */
+/** DELETE — refused with 409 while any work item is in this stage. */
 export async function DELETE(_request: Request, { params }: Params) {
   try {
     const auth = await apiRequirePermission({ service: ['update'] });
@@ -71,14 +70,14 @@ export async function DELETE(_request: Request, { params }: Params) {
     if (!parsed) return NextResponse.json({ error: 'Invalid ID' }, { status: 400 });
 
     const { count, error: countError } = await supabaseAdmin
-      .from('Cases')
+      .from('Tasks')
       .select('id', { count: 'exact', head: true })
       .eq('stageId', parsed.stageId);
     if (countError) throw countError;
     if ((count ?? 0) > 0) {
       return NextResponse.json(
         {
-          error: `${count} case${count === 1 ? ' is' : 's are'} in this stage. Move ${count === 1 ? 'it' : 'them'} first.`,
+          error: `${count} work item${count === 1 ? ' is' : 's are'} in this stage. Move ${count === 1 ? 'it' : 'them'} first.`,
         },
         { status: 409 }
       );
@@ -89,7 +88,6 @@ export async function DELETE(_request: Request, { params }: Params) {
       .delete()
       .eq('id', parsed.stageId)
       .eq('serviceId', parsed.serviceId)
-      .is('caseId', null)
       .select('id');
     if (error) throw error;
     if (!data || data.length === 0) {

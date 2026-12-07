@@ -4,7 +4,6 @@ import type { HistoryCategory, HistoryPage } from '@/lib/types/history';
 export interface HistoryParams {
   accountId?: number;
   businessId?: number;
-  caseId?: number;
   taskId?: number;
   /** ISO timestamps. Together, without another scope: the office's history. */
   from?: string;
@@ -28,7 +27,6 @@ async function fetchHistory(
     search.set('accountId', String(params.accountId));
   if (params.businessId !== undefined)
     search.set('businessId', String(params.businessId));
-  if (params.caseId !== undefined) search.set('caseId', String(params.caseId));
   if (params.taskId !== undefined) search.set('taskId', String(params.taskId));
   if (params.from) search.set('from', params.from);
   if (params.to) search.set('to', params.to);
@@ -51,7 +49,6 @@ export function useHistory(params: HistoryParams) {
     enabled:
       params.accountId !== undefined ||
       params.businessId !== undefined ||
-      params.caseId !== undefined ||
       params.taskId !== undefined ||
       (!!params.from && !!params.to),
     staleTime: 30_000,

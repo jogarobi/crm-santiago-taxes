@@ -101,10 +101,12 @@ export async function GET(request: Request) {
         .order('startAt', { ascending: true })
         .limit(10000),
       supabaseAdmin
-        .from('Cases')
+        .from('Tasks')
         .select('id', { count: 'exact', head: true })
-        .gte('closedAt', fromIso)
-        .lte('closedAt', toIso),
+        .not('serviceId', 'is', null)
+        .is('parentTaskId', null)
+        .gte('completedAt', fromIso)
+        .lte('completedAt', toIso),
       supabaseAdmin.from('Staff').select('id, firstName, lastName'),
       // Every client created in the period, visit or not (imports excluded).
       supabaseAdmin
@@ -120,12 +122,12 @@ export async function GET(request: Request) {
       (staff.data ?? []).map((s) => [s.id, fullName(s)]),
     );
 
-    // Case details (service, stage, closed) for cases touched today.
+    // Service work items (service, stage, finished) touched in the period.
     const caseIds = Array.from(
       new Set(
         (acts.data ?? [])
-          .map((a) => a.caseId)
-          .filter((id): id is number => id !== null),
+          .filter((a) => a.entity === 'task' && a.entityId !== null)
+          .map((a) => a.entityId as number),
       ),
     );
     const cases = new Map<
@@ -134,18 +136,21 @@ export async function GET(request: Request) {
     >();
     if (caseIds.length) {
       const { data, error } = await supabaseAdmin
-        .from('Cases')
+        .from('Tasks')
         .select(
-          'id, closedAt, Services(name), ServiceStages!Cases_stageId_fkey(name)',
+          'id, completedAt, Services!Tasks_serviceId_fkey(name), ServiceStages!Tasks_stageId_fkey(name)',
         )
-        .in('id', caseIds);
+        .in('id', caseIds)
+        .not('serviceId', 'is', null);
       if (error) throw error;
       for (const c of data ?? []) {
         cases.set(c.id, {
           service: (c.Services as { name: string | null } | null)?.name ?? null,
           stage: (c.ServiceStages as { name: string } | null)?.name ?? null,
           closedToday:
-            !!c.closedAt && c.closedAt >= fromIso && c.closedAt <= toIso,
+            !!c.completedAt &&
+            c.completedAt >= fromIso &&
+            c.completedAt <= toIso,
         });
       }
     }
@@ -175,7 +180,10 @@ export async function GET(request: Request) {
     for (const a of acts.data ?? []) {
       const clientId = a.clientId as number;
       const client = a.Clients as (Person & { createdAt: string }) | null;
-      const c = a.caseId !== null ? cases.get(a.caseId) : undefined;
+      const c =
+        a.entity === 'task' && a.entityId !== null
+          ? cases.get(a.entityId)
+          : undefined;
       const existing = visits.get(clientId);
       const service =
         c?.service ??

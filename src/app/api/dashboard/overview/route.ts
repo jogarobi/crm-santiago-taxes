@@ -62,10 +62,11 @@ export async function GET(request: Request) {
         .limit(10000),
       returnServiceIds.length
         ? supabaseAdmin
-            .from('Cases')
-            .select('id, ServiceStages!Cases_stageId_fkey(name)')
+            .from('Tasks')
+            .select('id, ServiceStages!Tasks_stageId_fkey(name)')
             .in('serviceId', returnServiceIds)
-            .is('closedAt', null)
+            .is('completedAt', null)
+            .is('parentTaskId', null)
         : Promise.resolve({ data: [], error: null }),
     ]);
     for (const r of [total, newInMonth, served, returns])

@@ -1,5 +1,6 @@
 export interface BookkeepingRow {
-  caseId: number;
+  /** The Bookkeeping work item. */
+  taskId: number;
   businessId: number;
   businessName: string;
   /** Owning client, for the business profile link. */

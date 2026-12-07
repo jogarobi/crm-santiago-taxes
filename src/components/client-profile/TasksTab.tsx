@@ -15,9 +15,9 @@ export function TasksTab({
   return (
     <div className='rounded-xl border bg-white p-6'>
       <div className='mb-6 flex items-center justify-between'>
-        <h3 className='text-lg font-semibold'>Tasks</h3>
+        <h3 className='text-lg font-semibold'>Work</h3>
         <Button className='cursor-pointer' onClick={onNewTask}>
-          <span>New Task</span>
+          <span>New work item</span>
           <PlusIcon />
         </Button>
       </div>

@@ -12,6 +12,7 @@ import {
   UserXIcon,
   XIcon,
   type LucideIcon,
+  HourglassIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -32,6 +33,7 @@ type Spec = { label: string; tone: Tone; icon: LucideIcon };
 const TASK: Record<string, Spec> = {
   todo: { label: 'To do', tone: 'neutral', icon: CircleDashedIcon },
   in_progress: { label: 'In progress', tone: 'info', icon: LoaderIcon },
+  waiting: { label: 'Waiting', tone: 'warning', icon: HourglassIcon },
   done: { label: 'Done', tone: 'good', icon: CheckIcon },
   delayed: { label: 'Delayed', tone: 'warning', icon: ClockIcon },
   abandoned: { label: 'Abandoned', tone: 'neutral', icon: XIcon },
@@ -68,7 +70,7 @@ export type StatusBadgeProps =
   | { kind: 'task'; status: string }
   | { kind: 'appointment'; status: string }
   | { kind: 'payment'; status: string; refunded?: boolean }
-  /** An open case shows its stage name; a closed one shows Done. */
+  /** An open service item shows its stage name; a finished one shows Done. */
   | { kind: 'case'; stage: string | null; closed: boolean }
   | { kind: 'visit'; status: 'finished' | 'appointment' | 'contact' };
 

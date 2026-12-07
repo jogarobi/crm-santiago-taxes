@@ -1,6 +1,7 @@
 import Sidebar from '@/components/Sidebar';
 import { AppHeader } from '@/components/AppHeader';
 import { CommandPalette } from '@/components/CommandPalette';
+import { WhatsNewWorkItems } from '@/components/WhatsNewWorkItems';
 import { requireAuth } from '@/lib/auth-utils';
 
 export default async function AppLayout({
@@ -19,6 +20,7 @@ export default async function AppLayout({
       </main>
 
       <CommandPalette />
+      <WhatsNewWorkItems />
     </>
   );
 }

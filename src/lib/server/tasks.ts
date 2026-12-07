@@ -1,12 +1,13 @@
 import 'server-only';
 import { addDays, addMonths, addWeeks, addYears } from 'date-fns';
 import type { Database } from '@/db/db.types';
+import { supabaseAdmin } from '@/lib/supabase/admin';
 import type { RecurrenceFreq, Task, TaskRecurrence } from '@/lib/types/task';
 
 type TaskRow = Database['public']['Tables']['Tasks']['Row'];
 
 export const TASK_SELECT =
-  '*, Clients(firstName, lastName), Businesses(name, ClientBusiness(clientId)), Staff!tasks_staffid_fkey(firstName, lastName), Cases(Services(name))';
+  '*, Clients(firstName, lastName), Businesses(name, ClientBusiness(clientId)), Staff!tasks_staffid_fkey(firstName, lastName), Services!Tasks_serviceId_fkey(name, color), ServiceStages!Tasks_stageId_fkey(name, position, isTerminal)';
 
 type TaskRowWithJoins = TaskRow & {
   Clients?: { firstName: string; lastName: string } | null;
@@ -15,8 +16,27 @@ type TaskRowWithJoins = TaskRow & {
     ClientBusiness?: { clientId: number }[] | null;
   } | null;
   Staff?: { firstName: string; lastName: string } | null;
-  Cases?: { Services: { name: string | null } | null } | null;
+  Services?: { name: string | null; color: string | null } | null;
+  ServiceStages?: {
+    name: string;
+    position: number;
+    isTerminal: boolean;
+  } | null;
 };
+
+/** Status labels for the status log of general (non-service) items. */
+export const STATUS_LABELS: Record<string, string> = {
+  todo: 'To do',
+  in_progress: 'In progress',
+  waiting: 'Waiting',
+  done: 'Done',
+};
+
+/** The label shown in the status log for a general item's state. */
+export function statusLabel(status: string, waitingOn?: string | null) {
+  if (status !== 'done' && waitingOn) return STATUS_LABELS.waiting;
+  return STATUS_LABELS[status] ?? status;
+}
 
 export const RECURRENCE_FREQS: RecurrenceFreq[] = [
   'daily',
@@ -38,8 +58,14 @@ export function mapTask(r: TaskRowWithJoins): Task {
     assigneeName: r.Staff
       ? `${r.Staff.firstName} ${r.Staff.lastName}`.trim()
       : null,
-    caseId: r.caseId,
-    caseServiceName: r.Cases?.Services?.name ?? null,
+    serviceId: r.serviceId,
+    serviceName: r.Services?.name ?? null,
+    serviceColor: r.Services?.color ?? null,
+    stageId: r.stageId,
+    stageName: r.ServiceStages?.name ?? null,
+    stagePosition: r.ServiceStages?.position ?? null,
+    isTerminalStage: r.ServiceStages?.isTerminal ?? false,
+    stageChangedAt: r.stageChangedAt,
     dueAt: r.dueAt,
     waitingOn: r.waitingOn,
     recurrence: r.recurrenceFreq
@@ -106,3 +132,33 @@ export function nextDueDate(from: Date, recurrence: TaskRecurrence): Date {
   if (freq === 'monthly') return addMonths(from, interval);
   return addYears(from, interval);
 }
+
+/** Adds sub-item counts (total / done) to each task in the list. */
+export async function withSubitemCounts(tasks: Task[]): Promise<Task[]> {
+  const ids = tasks.map((t) => t.id);
+  if (ids.length === 0) return tasks;
+  const { data, error } = await supabaseAdmin
+    .from('Tasks')
+    .select('parentTaskId, status')
+    .in('parentTaskId', ids);
+  if (error) throw error;
+  const counts = new Map<number, { total: number; done: number }>();
+  for (const r of data ?? []) {
+    if (r.parentTaskId === null) continue;
+    const c = counts.get(r.parentTaskId) ?? { total: 0, done: 0 };
+    c.total++;
+    if (r.status === 'done') c.done++;
+    counts.set(r.parentTaskId, c);
+  }
+  return tasks.map((t) =>
+    counts.has(t.id) ? { ...t, subitems: counts.get(t.id) } : t,
+  );
+}
+
+/** Errors raised by the work-item functions, as HTTP responses. */
+export const STAGE_ERRORS: Record<string, { status: number; message: string }> = {
+  NO_STAGES: { status: 400, message: 'This service has no stages yet. Add them on the Services page.' },
+  NO_ASSIGNEE: { status: 400, message: 'Pick who this item is assigned to.' },
+  TASK_NOT_FOUND: { status: 404, message: 'Work item not found' },
+  STAGE_NOT_IN_SERVICE: { status: 400, message: "That stage isn't part of this item's service." },
+};

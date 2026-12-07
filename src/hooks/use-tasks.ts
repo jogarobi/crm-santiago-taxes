@@ -21,7 +21,16 @@ export const taskKeys = {
 export interface FetchTasksParams {
   accountId?: number;
   businessId?: number;
-  caseId?: number;
+  serviceId?: number;
+  stageId?: number;
+  /** Sub-items of this work item. */
+  parentTaskId?: number;
+  /** service = linked to a service; general = no service. */
+  kind?: 'service' | 'general';
+  /** Hide sub-items. */
+  topLevel?: boolean;
+  /** Open service items with no movement for the stalled setting. */
+  stalled?: boolean;
   /** 'open' = anything not done. */
   status?: TaskStatus | 'open';
   scope?: TaskScope;
@@ -62,9 +71,12 @@ async function fetchTasks(
   if (params?.businessId !== undefined) {
     urlParams.append('businessId', params.businessId.toString());
   }
-  if (params?.caseId !== undefined) {
-    urlParams.append('caseId', params.caseId.toString());
+  for (const key of ['serviceId', 'stageId', 'parentTaskId'] as const) {
+    if (params?.[key] !== undefined) urlParams.append(key, String(params[key]));
   }
+  if (params?.kind) urlParams.append('kind', params.kind);
+  if (params?.topLevel) urlParams.append('topLevel', 'true');
+  if (params?.stalled) urlParams.append('stalled', 'true');
   if (params?.scope) {
     urlParams.append('scope', params.scope);
   }

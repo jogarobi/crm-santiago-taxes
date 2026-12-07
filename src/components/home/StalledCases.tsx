@@ -3,22 +3,27 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Loader2 } from 'lucide-react';
-import { CaseCard } from '@/components/cases/CaseCard';
-import { CaseDrawer } from '@/components/cases/CaseDrawer';
-import { useCases } from '@/hooks/use-cases';
+import { TaskSheet } from '@/components/tasks/TaskSheet';
+import { WorkCard } from '@/components/tasks/WorkCard';
+import { useTasks } from '@/hooks/use-tasks';
 import { useStalledCaseDays } from '@/hooks/use-settings';
 import { Card } from '@/components/home/ui';
 
-/** Open cases with no stage change and no history for N days (Settings). */
+/** Open service work with no stage change and no history for N days. */
 export function StalledCases() {
   const days = useStalledCaseDays();
-  const { data: cases, isLoading } = useCases({ stalled: true });
+  const { data, isLoading } = useTasks({
+    stalled: true,
+    topLevel: true,
+    limit: 50,
+  });
+  const items = data?.tasks ?? [];
   const [selected, setSelected] = useState<number | null>(null);
 
   return (
     <Card className='flex flex-col gap-3'>
       <div className='flex items-center justify-between'>
-        <h2 className='font-semibold text-neutral-900'>Stalled cases</h2>
+        <h2 className='font-semibold text-neutral-900'>Stalled work</h2>
         <Link
           href='/settings'
           className='text-xs text-neutral-500 hover:underline'
@@ -28,27 +33,27 @@ export function StalledCases() {
       </div>
       {isLoading ? (
         <Loader2 className='size-4 animate-spin text-purple' />
-      ) : !cases || cases.length === 0 ? (
+      ) : items.length === 0 ? (
         <p className='py-4 text-sm text-neutral-500'>Nothing stalled.</p>
       ) : (
         <div className='flex flex-col gap-2'>
-          {cases.slice(0, 4).map((c) => (
-            <CaseCard
-              key={c.id}
-              c={c}
+          {items.slice(0, 4).map((item) => (
+            <WorkCard
+              key={item.id}
+              item={item}
               showParty
-              onClick={() => setSelected(c.id)}
+              onClick={() => setSelected(item.id)}
             />
           ))}
-          {cases.length > 4 && (
+          {items.length > 4 && (
             <p className='text-xs text-neutral-500'>
-              and {cases.length - 4} more
+              and {items.length - 4} more
             </p>
           )}
         </div>
       )}
-      <CaseDrawer
-        caseId={selected}
+      <TaskSheet
+        taskId={selected}
         onOpenChange={(o) => !o && setSelected(null)}
       />
     </Card>
