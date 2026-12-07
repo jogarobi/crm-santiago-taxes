@@ -274,7 +274,7 @@ export function ClientSummaryHeader({
         </div>
       )}
 
-      <div className='flex flex-col gap-4 rounded-xl border bg-background p-4 sm:p-5'>
+      <div className='flex flex-col gap-4 rounded-xl border bg-white p-4 sm:p-6'>
         <div className='flex flex-wrap items-start gap-4'>
           <div className='flex size-12 shrink-0 items-center justify-center rounded-full bg-purple/10 text-lg font-semibold text-purple sm:size-14 sm:text-xl'>
             {(account.firstName[0] ?? '') + (account.lastName[0] ?? '')}

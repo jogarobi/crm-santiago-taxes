@@ -135,11 +135,11 @@ export default function AccountDetailPage({ params }: Props) {
       />
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className='w-full'>
-        <TabsList className='mb-3 h-auto w-full justify-start gap-1 overflow-x-auto p-1'>
+        <TabsList className='mb-4 h-auto w-full justify-start gap-1 overflow-x-auto rounded-none border-0 border-b bg-transparent p-0'>
           {tabs.map((t) => (
             <TabsTrigger
               key={t.value}
-              className='h-9 shrink-0 cursor-pointer px-3'
+              className='-mb-px h-10 flex-none shrink-0 cursor-pointer rounded-none border-b-2 border-transparent px-3 text-neutral-500 hover:text-neutral-900 data-[state=active]:border-brand data-[state=active]:bg-transparent data-[state=active]:text-neutral-900'
               value={t.value}
             >
               {t.label}
@@ -147,9 +147,14 @@ export default function AccountDetailPage({ params }: Props) {
           ))}
         </TabsList>
 
-        <TabsContent value='activity-overview' className='space-y-4'>
+        <TabsContent value='activity-overview' className='space-y-6'>
           <WorkPanel accountId={accountId} variant='strip' />
-          <OverviewTab account={account} contacts={contacts} />
+          <OverviewTab
+            account={account}
+            contacts={contacts}
+            onEdit={() => setEditClientDialogOpen(true)}
+            onManageContacts={() => setManageContactsDialogOpen(true)}
+          />
         </TabsContent>
         <TabsContent value='history'>
           <HistoryTab

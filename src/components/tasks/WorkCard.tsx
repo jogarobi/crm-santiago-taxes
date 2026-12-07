@@ -1,6 +1,6 @@
 'use client';
 
-import { formatDistanceToNowStrict } from 'date-fns';
+import { differenceInCalendarDays } from 'date-fns';
 import {
   AlertTriangleIcon,
   ArrowRightIcon,
@@ -52,9 +52,17 @@ function StageBar({ item, color }: { item: Task; color: string }) {
   );
 }
 
+function ago(iso: string): string {
+  const days = differenceInCalendarDays(new Date(), new Date(iso));
+  if (days <= 0) return 'today';
+  if (days === 1) return 'yesterday';
+  return `${days} days ago`;
+}
+
 /**
- * A service work item: service, stage, assignee, age, stage progress and
- * details, with Overdue / Stalled flags and sub-item progress.
+ * A work item: title, assignee, age, status and next step, with Overdue /
+ * Stalled flags and sub-item progress. Service items also show their stage
+ * progress.
  */
 export function WorkCard({
   item,
@@ -71,7 +79,7 @@ export function WorkCard({
   const overdue = isOverdue(item);
   const stalled = isStalled(item, stalledDays);
   const colorFor = useServiceColor();
-  const color = colorFor(item.serviceName ?? null);
+  const color = item.serviceId ? colorFor(item.serviceName ?? null) : '#a3a3a3';
   const party = item.businessName ?? item.accountName;
 
   return (
@@ -79,7 +87,7 @@ export function WorkCard({
       type='button'
       onClick={onClick}
       className={cn(
-        'flex w-full cursor-pointer flex-col gap-3 rounded-2xl border border-neutral-200/80 bg-white p-5 text-left shadow-xs transition-all hover:-translate-y-px hover:shadow-sm',
+        'flex w-full cursor-pointer flex-col gap-3 rounded-xl border bg-white p-5 text-left transition-colors hover:border-brand/40 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none',
         (overdue || stalled) && 'border-rose-200',
         done && 'opacity-75',
       )}
@@ -97,14 +105,25 @@ export function WorkCard({
             {showParty && party && (
               <span className='text-neutral-700'>{party} · </span>
             )}
-            {item.assigneeName?.split(' ')[0] ?? 'Unassigned'}
+            {item.assigneeName
+              ? `Assigned to ${item.assigneeName.split(' ')[0]}`
+              : 'Unassigned'}
             {' · '}
             {done && item.completedAt
               ? `finished ${fmtDate(item.completedAt)}`
-              : `started ${formatDistanceToNowStrict(new Date(item.createdAt), { addSuffix: true })}`}
+              : `opened ${ago(item.createdAt)}`}
+            {!done && item.waitingOn && ` · waiting on ${item.waitingOn}`}
           </p>
         </div>
-        <StatusBadge kind='case' stage={item.stageName ?? null} closed={done} />
+        {item.serviceId ? (
+          <StatusBadge
+            kind='case'
+            stage={item.stageName ?? null}
+            closed={done}
+          />
+        ) : (
+          <StatusBadge kind='task' status={item.status} />
+        )}
       </div>
 
       <StageBar item={item} color={color} />

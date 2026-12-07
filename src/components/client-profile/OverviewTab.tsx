@@ -1,7 +1,14 @@
 'use client';
 
-import { useState } from 'react';
-import { BriefcaseIcon, ChevronDownIcon, PlusIcon, XIcon } from 'lucide-react';
+import { ChevronDownIcon, PencilIcon, PlusIcon, XIcon } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { ServiceBadge } from '@/components/ServiceBadge';
 import { StaffName } from '@/components/StaffName';
 import {
   useAddClientService,
@@ -14,249 +21,251 @@ import { formatPhoneNumber } from '@/lib/utils/phone';
 import type { Account } from '@/lib/types/account';
 import type { AccountContact } from '@/lib/types/account-contact';
 
-/** Client details and the services assigned to the client. */
-export function OverviewTab({
+function Missing({ children = 'Not on file' }: { children?: string }) {
+  return <span className='font-normal text-neutral-400'>{children}</span>;
+}
+
+/** One label / value row of the details list. */
+function Row({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className='grid gap-0.5 py-2.5 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-4'>
+      <dt className='text-sm text-neutral-500'>{label}</dt>
+      <dd className='min-w-0 text-sm font-medium break-words text-neutral-900'>
+        {children}
+      </dd>
+    </div>
+  );
+}
+
+function ClientDetails({
   account,
   contacts,
+  onEdit,
+  onManageContacts,
 }: {
   account: Account;
   contacts: AccountContact[] | undefined;
+  onEdit?: () => void;
+  onManageContacts?: () => void;
 }) {
-  const accountId = account.id;
+  const ofType = (kind: string) =>
+    (contacts ?? []).filter((c) => c.contactType.toLowerCase().includes(kind));
+  const phones = ofType('phone');
+  const emails = ofType('email');
+  // padStart guard: legacy rows stored zip as a number, dropping the leading
+  // zero ("2746"). Remove once the DB backfill lands.
+  const zip = account.zipCode ? String(account.zipCode).padStart(5, '0') : '';
+  const cityLine = [
+    [account.city, account.state].filter(Boolean).join(', '),
+    zip,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const updated = account.updatedAt && account.updatedAt !== account.createdAt;
+
+  return (
+    <section className='flex min-w-0 flex-col rounded-xl border bg-white p-5 sm:p-6'>
+      <div className='flex items-center justify-between gap-2'>
+        <h3 className='text-base font-semibold'>Client details</h3>
+        {onEdit && (
+          <Button
+            variant='ghost'
+            size='sm'
+            className='cursor-pointer text-neutral-600'
+            onClick={onEdit}
+          >
+            <PencilIcon /> Edit
+          </Button>
+        )}
+      </div>
+
+      <dl className='mt-2 divide-y divide-neutral-100'>
+        <Row label={phones.length > 1 ? 'Phones' : 'Phone'}>
+          {phones.length ? (
+            phones.map((c) => (
+              <a
+                key={c.id}
+                href={`tel:${c.contactValue.replace(/[^\d+]/g, '')}`}
+                className='block hover:text-purple hover:underline'
+              >
+                {formatPhoneNumber(c.contactValue)}
+              </a>
+            ))
+          ) : (
+            <Missing />
+          )}
+        </Row>
+        <Row label={emails.length > 1 ? 'Emails' : 'Email'}>
+          {emails.length ? (
+            emails.map((c) => (
+              <a
+                key={c.id}
+                href={`mailto:${c.contactValue}`}
+                className='block break-all hover:text-purple hover:underline'
+              >
+                {c.contactValue}
+              </a>
+            ))
+          ) : (
+            <Missing />
+          )}
+        </Row>
+        <Row label='Address'>
+          {account.address || cityLine ? (
+            <>
+              {account.address && (
+                <span className='block'>{account.address}</span>
+              )}
+              {cityLine && <span className='block'>{cityLine}</span>}
+            </>
+          ) : (
+            <Missing />
+          )}
+        </Row>
+        <Row label='Date of birth'>
+          {account.dateOfBirth ? fmtDate(account.dateOfBirth) : <Missing />}
+        </Row>
+        <Row label='SSN'>
+          {account.ssnLastFour ? (
+            <span className='tabular-nums'>•••–••–{account.ssnLastFour}</span>
+          ) : (
+            <Missing />
+          )}
+        </Row>
+      </dl>
+
+      {onManageContacts && (
+        <button
+          type='button'
+          className='mt-1 cursor-pointer self-start text-sm text-purple hover:underline'
+          onClick={onManageContacts}
+        >
+          Manage phones and emails
+        </button>
+      )}
+
+      <p className='mt-4 border-t pt-3 text-xs text-neutral-500'>
+        Added {fmtDate(account.createdAt)} by{' '}
+        <StaffName id={account.createdBy} />
+        {updated && (
+          <>
+            {' · '}Updated {fmtDate(account.updatedAt)}
+            {account.updatedBy && (
+              <>
+                {' '}
+                by <StaffName id={account.updatedBy} />
+              </>
+            )}
+          </>
+        )}
+      </p>
+    </section>
+  );
+}
+
+function ClientServices({ accountId }: { accountId: number }) {
   const { data: clientServices } = useClientServices(accountId);
   const { data: allServicesData } = useServices({ isActive: true, limit: 100 });
   const addClientService = useAddClientService();
   const removeClientService = useRemoveClientService();
-  const [serviceDropdownOpen, setServiceDropdownOpen] = useState(false);
+  const available =
+    allServicesData?.services.filter(
+      (s) => !clientServices?.some((cs) => cs.serviceId === s.id),
+    ) ?? [];
 
   return (
-    <div className='grid items-start gap-4 lg:grid-cols-2'>
-      {/* Left — Client details */}
-      <div className='bg-white border rounded-xl p-6 flex flex-col gap-6 min-w-0 overflow-hidden'>
-        <h3 className='text-lg font-semibold'>Client details</h3>
-        <div className='grid grid-cols-1 gap-6 sm:grid-cols-2'>
-          {account.address && (
-            <div className='min-w-0'>
-              <div className='text-sm text-neutral-500 flex items-center gap-1 mb-1'>
-                <span>Address Line</span>
-              </div>
-              <p className='font-medium text-[15px] break-words'>
-                {account.address}
+    <section className='flex min-w-0 flex-col gap-3 rounded-xl border bg-white p-5 sm:p-6'>
+      <div className='flex items-center justify-between gap-2'>
+        <h3 className='text-base font-semibold'>Services</h3>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant='outline' size='sm' className='cursor-pointer'>
+              <PlusIcon /> Add <ChevronDownIcon className='opacity-60' />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align='end' className='max-h-72 w-64'>
+            {available.length === 0 ? (
+              <p className='px-2 py-1.5 text-sm text-neutral-500'>
+                All services assigned
               </p>
-            </div>
-          )}
-
-          {account.city && (
-            <div className='min-w-0'>
-              <label className='text-sm text-neutral-500'>City</label>
-              <p className='font-medium text-[15px] break-words'>
-                {account.city}
-              </p>
-            </div>
-          )}
-
-          {account.state && (
-            <div className='min-w-0'>
-              <label className='text-sm text-neutral-500'>State</label>
-              <p className='font-medium text-[15px] break-words'>
-                {account.state}
-              </p>
-            </div>
-          )}
-
-          {account.zipCode && (
-            <div className='min-w-0'>
-              <label className='text-sm text-neutral-500'>Zip Code</label>
-              {/* padStart guard: legacy rows stored zip as a number, dropping
-                  the leading zero ("2746"). Remove once the DB backfill lands. */}
-              <p className='font-medium text-[15px] break-words'>
-                {String(account.zipCode).padStart(5, '0')}
-              </p>
-            </div>
-          )}
-
-          {account.ssnLastFour && (
-            <div className='min-w-0'>
-              <label className='text-sm text-neutral-500'>SSN (Last 4)</label>
-              <p className='font-medium text-[15px] break-words'>
-                {account.ssnLastFour}
-              </p>
-            </div>
-          )}
-
-          {contacts &&
-            contacts.filter((c) =>
-              c.contactType.toLowerCase().includes('email'),
-            ).length > 0 && (
-              <div className='min-w-0'>
-                <label className='text-sm text-neutral-500'>
-                  Email
-                  {contacts.filter((c) =>
-                    c.contactType.toLowerCase().includes('email'),
-                  ).length > 1
-                    ? 's'
-                    : ''}
-                </label>
-                {contacts
-                  .filter((c) => c.contactType.toLowerCase().includes('email'))
-                  .map((c) => (
-                    <p key={c.id} className='font-medium text-[15px] break-all'>
-                      {c.contactValue}
-                    </p>
-                  ))}
-              </div>
-            )}
-
-          {contacts &&
-            contacts.filter((c) =>
-              c.contactType.toLowerCase().includes('phone'),
-            ).length > 0 && (
-              <div className='min-w-0'>
-                <label className='text-sm text-neutral-500'>
-                  Phone
-                  {contacts.filter((c) =>
-                    c.contactType.toLowerCase().includes('phone'),
-                  ).length > 1
-                    ? 's'
-                    : ''}
-                </label>
-                {contacts
-                  .filter((c) => c.contactType.toLowerCase().includes('phone'))
-                  .map((c) => (
-                    <p
-                      key={c.id}
-                      className='font-medium text-[15px] break-words'
-                    >
-                      {formatPhoneNumber(c.contactValue)}
-                    </p>
-                  ))}
-              </div>
-            )}
-
-          <div className='min-w-0'>
-            <label className='text-sm text-neutral-500'>Date of Birth</label>
-            <p className='font-medium text-[15px] break-words'>
-              {fmtDate(account.dateOfBirth)}
-            </p>
-          </div>
-
-          <div className='min-w-0'>
-            <label className='text-sm text-neutral-500'>Created At</label>
-            <p className='font-medium text-[15px] break-words'>
-              {fmtDate(account.createdAt)}
-            </p>
-          </div>
-
-          <div className='min-w-0'>
-            <label className='text-sm text-neutral-500'>Created By</label>
-            <p className='font-medium text-[15px] break-words'>
-              <StaffName id={account.createdBy} />
-            </p>
-          </div>
-
-          {account.updatedAt && (
-            <div className='min-w-0'>
-              <label className='text-sm text-neutral-500'>Updated At</label>
-              <p className='font-medium text-[15px] break-words'>
-                {fmtDate(account.updatedAt)}
-              </p>
-            </div>
-          )}
-
-          {account.updatedBy && (
-            <div className='min-w-0'>
-              <label className='text-sm text-neutral-500'>Updated By</label>
-              <p className='font-medium text-[15px] break-words'>
-                <StaffName id={account.updatedBy} />
-              </p>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Right — Services */}
-      <div className='bg-white border rounded-xl p-6 flex flex-col gap-4'>
-        <div className='flex items-center justify-between'>
-          <div className='flex items-center gap-2'>
-            <BriefcaseIcon size={16} className='text-neutral-500' />
-            <h3 className='text-lg font-semibold'>Services</h3>
-          </div>
-          <div className='relative'>
-            <button
-              onClick={() => setServiceDropdownOpen((v) => !v)}
-              className='flex items-center gap-1.5 text-sm text-purple border border-purple/30 rounded-lg px-3 py-1.5 hover:bg-purple/5 transition-colors cursor-pointer'
-            >
-              <PlusIcon size={13} />
-              <span>Add</span>
-              <ChevronDownIcon size={13} />
-            </button>
-            {serviceDropdownOpen && (
-              <>
-                <div
-                  className='fixed inset-0 z-10'
-                  onClick={() => setServiceDropdownOpen(false)}
-                />
-                <div className='absolute right-0 top-full mt-1 z-20 bg-white border rounded-xl shadow-lg py-1 w-64 max-h-72 overflow-y-auto'>
-                  {allServicesData?.services
-                    .filter(
-                      (s) =>
-                        !clientServices?.some((cs) => cs.serviceId === s.id),
-                    )
-                    .map((s) => (
-                      <button
-                        key={s.id}
-                        className='w-full text-left px-4 py-2.5 text-sm hover:bg-purple/5 hover:text-purple transition-colors cursor-pointer'
-                        onClick={() => {
-                          addClientService.mutate({
-                            accountId,
-                            serviceId: s.id,
-                          });
-                          setServiceDropdownOpen(false);
-                        }}
-                      >
-                        {s.name}
-                      </button>
-                    ))}
-                  {allServicesData?.services.filter(
-                    (s) => !clientServices?.some((cs) => cs.serviceId === s.id),
-                  ).length === 0 && (
-                    <p className='px-4 py-3 text-sm text-neutral-400'>
-                      All services assigned
-                    </p>
-                  )}
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-
-        {clientServices && clientServices.length > 0 ? (
-          <div className='flex flex-col gap-2'>
-            {clientServices.map((cs) => (
-              <div
-                key={cs.id}
-                className='flex items-center justify-between rounded-lg border px-4 py-2.5 group'
-              >
-                <span className='text-sm font-medium'>{cs.service.name}</span>
-                <button
-                  className='text-neutral-300 hover:text-red-500 transition-colors'
-                  title='Remove service'
+            ) : (
+              available.map((s) => (
+                <DropdownMenuItem
+                  key={s.id}
+                  className='cursor-pointer'
                   onClick={() =>
-                    removeClientService.mutate({
-                      accountId,
-                      serviceId: cs.serviceId,
-                    })
+                    addClientService.mutate({ accountId, serviceId: s.id })
                   }
                 >
-                  <XIcon size={14} />
-                </button>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className='text-sm text-neutral-600'>No services assigned yet.</p>
-        )}
+                  <ServiceBadge name={s.name} variant='dot' />
+                </DropdownMenuItem>
+              ))
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
+
+      {clientServices && clientServices.length > 0 ? (
+        <ul className='flex flex-wrap gap-2'>
+          {clientServices.map((cs) => (
+            <li
+              key={cs.id}
+              className='inline-flex max-w-full items-center gap-0.5'
+            >
+              <ServiceBadge name={cs.service.name} className='text-sm' />
+              <button
+                type='button'
+                className='cursor-pointer rounded-full p-1 text-neutral-400 hover:bg-neutral-100 hover:text-red-600'
+                aria-label={`Remove ${cs.service.name}`}
+                title='Remove service'
+                onClick={() =>
+                  removeClientService.mutate({
+                    accountId,
+                    serviceId: cs.serviceId,
+                  })
+                }
+              >
+                <XIcon size={13} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className='text-sm text-neutral-500'>
+          No services yet. Add the ones this client uses.
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** Client details and the services assigned to the client. */
+export function OverviewTab({
+  account,
+  contacts,
+  onEdit,
+  onManageContacts,
+}: {
+  account: Account;
+  contacts: AccountContact[] | undefined;
+  onEdit?: () => void;
+  onManageContacts?: () => void;
+}) {
+  return (
+    <div className='grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]'>
+      <ClientDetails
+        account={account}
+        contacts={contacts}
+        onEdit={onEdit}
+        onManageContacts={onManageContacts}
+      />
+      <ClientServices accountId={account.id} />
     </div>
   );
 }

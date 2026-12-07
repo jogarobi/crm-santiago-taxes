@@ -1,67 +1,19 @@
 'use client';
 
 import { useState } from 'react';
-import { BriefcaseIcon, Loader2, PlusIcon } from 'lucide-react';
+import { Loader2, PlusIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Segmented } from '@/components/ui/segmented';
-import { StageProgress } from '@/components/tasks/StageProgress';
 import { TaskSheet } from '@/components/tasks/TaskSheet';
 import { WorkCard } from '@/components/tasks/WorkCard';
 import { useTasks } from '@/hooks/use-tasks';
-import { useServiceStages } from '@/hooks/use-service-stages';
-import { useServiceColor } from '@/hooks/use-service-colors';
-import { daysInStage } from '@/lib/work';
 import { cn } from '@/lib/utils';
-import type { Task } from '@/lib/types/task';
 
 type Filter = 'open' | 'done' | 'all';
 
-function WorkSummaryItem({
-  item,
-  color,
-  onOpen,
-}: {
-  item: Task;
-  color: string;
-  onOpen: () => void;
-}) {
-  const { data: stages = [] } = useServiceStages(item.serviceId ?? null);
-
-  return (
-    <div className='relative flex w-full min-w-0 flex-col gap-1.5 rounded-lg border px-3 py-2 hover:border-brand focus-within:ring-2 focus-within:ring-ring/50 sm:w-80'>
-      <button
-        type='button'
-        onClick={onOpen}
-        className='min-w-0 cursor-pointer text-left text-sm focus-visible:outline-none after:absolute after:inset-0 after:rounded-lg'
-        title={
-          item.stageName ? `${item.title} · ${item.stageName}` : item.title
-        }
-      >
-        <span className='flex min-w-0 items-center gap-2 font-medium text-neutral-900'>
-          <span
-            className='size-2 shrink-0 rounded-full'
-            style={{ backgroundColor: color }}
-          />
-          <span className='truncate'>{item.serviceName ?? item.title}</span>
-        </span>
-        <span className='mt-0.5 flex min-w-0 items-center justify-between gap-2 pl-4 text-neutral-600'>
-          <span className='truncate'>{item.stageName ?? 'Open'}</span>
-          <span
-            className='shrink-0 text-xs tabular-nums'
-            title='Days in this stage'
-          >
-            {daysInStage(item)}d
-          </span>
-        </span>
-      </button>
-      <StageProgress stages={stages} currentStageId={item.stageId} />
-    </div>
-  );
-}
-
 /**
- * Service work for one client or business. `strip`: compact summaries with
- * the current stage and progress. `full`: cards
+ * Work for one client or business. `strip`: "Where things stand", every open
+ * top-level item as a card (service items first). `full`: service work cards
  * with an open / finished / all filter.
  */
 export function WorkPanel({
@@ -78,18 +30,22 @@ export function WorkPanel({
 )) {
   const [filter, setFilter] = useState<Filter>('open');
   const [selected, setSelected] = useState<number | null>(null);
-  const colorFor = useServiceColor();
   const effective: Filter = variant === 'strip' ? 'open' : filter;
   const { data, isLoading, isError, refetch } = useTasks({
     accountId,
     businessId,
-    kind: 'service',
+    kind: variant === 'strip' ? undefined : 'service',
     topLevel: true,
     status:
       effective === 'open' ? 'open' : effective === 'done' ? 'done' : undefined,
     limit: 100,
   });
   const items = data?.tasks ?? [];
+  // Service items first; the list keeps its own order within each group.
+  const stripItems = [
+    ...items.filter((t) => t.serviceId),
+    ...items.filter((t) => !t.serviceId),
+  ];
 
   const sheet = (
     <TaskSheet
@@ -101,46 +57,52 @@ export function WorkPanel({
   if (variant === 'strip') {
     if (!onStart && !isLoading && !isError && items.length === 0) return null;
     return (
-      <div className='flex flex-wrap items-center gap-2 rounded-xl border bg-white px-4 py-3'>
-        <span className='flex items-center gap-2 text-sm font-medium text-neutral-700'>
-          <BriefcaseIcon size={15} /> Work
-        </span>
+      <section className='flex flex-col gap-3' aria-labelledby='work-strip'>
+        <div className='flex items-center justify-between gap-2'>
+          <h3 id='work-strip' className='text-base font-semibold'>
+            Where things stand
+          </h3>
+          {onStart && (
+            <Button
+              variant='outline'
+              size='sm'
+              className='cursor-pointer'
+              onClick={onStart}
+            >
+              <PlusIcon /> Start service
+            </Button>
+          )}
+        </div>
         {isError ? (
-          <button
-            type='button'
-            className='cursor-pointer text-sm text-red-600 hover:underline'
-            onClick={() => refetch()}
-          >
-            Couldn&apos;t load. Retry
-          </button>
+          <p className='rounded-xl border bg-white px-4 py-3 text-sm text-neutral-500'>
+            Couldn&apos;t load work.{' '}
+            <button
+              type='button'
+              className='cursor-pointer text-purple hover:underline'
+              onClick={() => refetch()}
+            >
+              Retry
+            </button>
+          </p>
         ) : isLoading ? (
           <Loader2 className='size-4 animate-spin text-purple' />
         ) : items.length === 0 ? (
-          <span className='text-sm text-neutral-500'>
-            No open service work.
-          </span>
+          <p className='rounded-xl border bg-white px-4 py-3 text-sm text-neutral-500'>
+            No open work.
+          </p>
         ) : (
-          items.map((item) => (
-            <WorkSummaryItem
-              key={item.id}
-              item={item}
-              color={colorFor(item.serviceName ?? null)}
-              onOpen={() => setSelected(item.id)}
-            />
-          ))
-        )}
-        {onStart && (
-          <Button
-            variant='ghost'
-            size='sm'
-            className='ml-auto cursor-pointer text-purple'
-            onClick={onStart}
-          >
-            <PlusIcon /> Start service
-          </Button>
+          <div className='flex flex-col gap-3'>
+            {stripItems.map((item) => (
+              <WorkCard
+                key={item.id}
+                item={item}
+                onClick={() => setSelected(item.id)}
+              />
+            ))}
+          </div>
         )}
         {sheet}
-      </div>
+      </section>
     );
   }
 
