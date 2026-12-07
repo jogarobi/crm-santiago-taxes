@@ -271,3 +271,71 @@ export async function ensureSquareCustomer(
   });
   return { squareId, created: true };
 }
+
+/**
+ * Adds a phone or email from Square to the client's contacts when the client
+ * doesn't have it yet. Never changes or removes existing contacts. History
+ * shows only the last 4 phone digits or the email domain.
+ */
+export async function addSquareContacts(
+  clientId: number,
+  { phone, email }: { phone?: string | null; email?: string | null },
+): Promise<number> {
+  const { data: contacts, error } = await supabaseAdmin
+    .from('Contacts')
+    .select('contactType, contactValue')
+    .eq('clientId', clientId);
+  if (error) throw error;
+
+  const phones = new Set<string>();
+  const emails = new Set<string>();
+  for (const c of contacts ?? []) {
+    const type = c.contactType.toLowerCase();
+    if (type.includes('phone')) {
+      const digits = phoneDigits(c.contactValue);
+      if (digits) phones.add(digits);
+    } else if (type.includes('email')) {
+      emails.add(c.contactValue.trim().toLowerCase());
+    }
+  }
+
+  const now = new Date().toISOString();
+  const added: { contactType: string; contactValue: string; note: string }[] =
+    [];
+  const digits = phoneDigits(phone);
+  if (digits && !phones.has(digits)) {
+    added.push({
+      contactType: 'phone',
+      contactValue: digits,
+      note: `phone ending ${digits.slice(-4)}`,
+    });
+  }
+  const mail = email?.trim().toLowerCase();
+  if (mail && mail.includes('@') && !emails.has(mail)) {
+    added.push({
+      contactType: 'email',
+      contactValue: mail,
+      note: `email at ${mail.split('@')[1]}`,
+    });
+  }
+  if (added.length === 0) return 0;
+
+  const { error: insertError } = await supabaseAdmin.from('Contacts').insert(
+    added.map((a) => ({
+      clientId,
+      contactType: a.contactType,
+      contactValue: a.contactValue,
+      createdAt: now,
+      createdBy: 'square',
+    })),
+  );
+  if (insertError) throw insertError;
+
+  await logHistory({
+    clientId,
+    category: 'system',
+    title: `Square added ${added.map((a) => a.note).join(' and ')}`,
+    createdBy: 'square',
+  });
+  return added.length;
+}

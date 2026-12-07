@@ -3,6 +3,10 @@ import { square } from '@/app/api/clients';
 import { WebhooksHelper } from 'square';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { logHistory } from '@/lib/history';
+import {
+  addSquareContacts,
+  unlinkClientFromSquare,
+} from '@/lib/server/square-customers';
 
 type SquareWebhookEvent = {
   merchant_id: string;
@@ -340,25 +344,47 @@ async function handleBookingEvent(event: SquareWebhookEvent) {
   }
 }
 
+/**
+ * Linked customers only. customer.updated adds a new phone or email to the
+ * client's contacts (never overwrites); customer.deleted (also sent when
+ * Square merges duplicates) removes the link. customer.created is ignored:
+ * the Settings match job links new customers.
+ */
 async function handleCustomerEvent(event: SquareWebhookEvent) {
-  console.log(`Processing customer event: ${event.type}`, {
-    eventId: event.event_id,
-    customerId: event.data.id,
-  });
-
-  switch (event.type) {
-    case 'customer.created':
-      console.log('New customer created:', event.data.id);
-      break;
-    case 'customer.updated':
-      console.log('Customer updated:', event.data.id);
-      break;
-    case 'customer.deleted':
-      console.log('Customer deleted:', event.data.id);
-      break;
-    default:
-      console.log(`Unhandled customer event type: ${event.type}`);
+  const customerId = event.data.id;
+  if (event.type !== 'customer.updated' && event.type !== 'customer.deleted') {
+    return;
   }
+
+  const { data: client, error } = await supabaseAdmin
+    .from('Clients')
+    .select('id')
+    .eq('squareId', customerId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!client) return;
+
+  if (event.type === 'customer.deleted') {
+    await unlinkClientFromSquare({
+      clientId: client.id,
+      reason: 'Square customer deleted or merged; unlinked',
+    });
+    return;
+  }
+
+  // The payload carries the customer in snake_case; fall back to the API.
+  const fromEvent = (event.data.object?.customer ?? null) as {
+    phone_number?: string;
+    email_address?: string;
+  } | null;
+  let phone = fromEvent?.phone_number ?? null;
+  let email = fromEvent?.email_address ?? null;
+  if (!fromEvent) {
+    const res = await square.customers.get({ customerId });
+    phone = res.customer?.phoneNumber ?? null;
+    email = res.customer?.emailAddress ?? null;
+  }
+  await addSquareContacts(client.id, { phone, email });
 }
 
 async function writeLog(
