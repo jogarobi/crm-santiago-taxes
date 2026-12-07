@@ -31,6 +31,7 @@ import {
 import { Card, IconBadge, money, type Tone } from '@/components/home/ui';
 import { MethodBar } from '@/components/payments/MethodBar';
 import { PaymentSheet } from '@/components/payments/PaymentSheet';
+import { LinkCustomerMenu } from '@/components/payments/LinkCustomerMenu';
 import { methodColor, statusPill } from '@/components/payments/shared';
 import { csvUrl, usePayments } from '@/hooks/use-payments';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -368,6 +369,12 @@ export default function PaymentsPage() {
                           >
                             {p.customer?.name ?? 'No customer'}
                           </span>
+                        )}
+                        {p.customer && !p.customer.accountId && (
+                          <LinkCustomerMenu
+                            squareCustomerId={p.customer.squareId}
+                            name={p.customer.name}
+                          />
                         )}
                       </td>
                       <td className='px-5 py-3 whitespace-nowrap text-neutral-700'>

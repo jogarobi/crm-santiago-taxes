@@ -73,6 +73,9 @@ import { useCreateAccount } from '@/hooks/use-accounts';
 import { useCreateAccountContact } from '@/hooks/use-account-contact';
 import { useCustomer } from '@/hooks/use-customer';
 import { useEnsureSquareCustomer } from '@/hooks/use-square-customers';
+import { useQueryClient } from '@tanstack/react-query';
+import { paymentKeys } from '@/hooks/use-payments';
+import { appointmentKeys } from '@/hooks/use-appointments';
 
 interface CreateClientDialogProps {
   open: boolean;
@@ -92,6 +95,7 @@ export function CreateClientDialog({
   const createAccount = useCreateAccount();
   const createContact = useCreateAccountContact();
   const ensureSquare = useEnsureSquareCustomer();
+  const queryClient = useQueryClient();
   // Also create (or link) a Square customer. Not shown when this client is
   // being created from an existing Square customer.
   const [alsoSquare, setAlsoSquare] = useState(true);
@@ -199,6 +203,13 @@ export function CreateClientDialog({
         } catch (contactErr) {
           console.error('Error creating client contacts:', contactErr);
         }
+      }
+
+      // Created from a Square customer: payments and appointments for that
+      // customer now belong to this client.
+      if (customerId) {
+        queryClient.invalidateQueries({ queryKey: paymentKeys.all });
+        queryClient.invalidateQueries({ queryKey: appointmentKeys.all });
       }
 
       // Create or link the Square customer after contacts exist, so Square
