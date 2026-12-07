@@ -1,19 +1,43 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ClientLogin, CreateClientLoginInput, UpdateClientLoginInput } from '@/lib/types/client-login';
+import type {
+  ClientLogin,
+  CreateClientLoginInput,
+  LoginOwner,
+  UpdateClientLoginInput,
+} from '@/lib/types/client-login';
+
+function ownerKey(owner: LoginOwner) {
+  return 'accountId' in owner
+    ? (['account', owner.accountId] as const)
+    : (['business', owner.businessId] as const);
+}
+
+function ownerId(owner: LoginOwner) {
+  return 'accountId' in owner ? owner.accountId : owner.businessId;
+}
+
+function baseUrl(owner: LoginOwner) {
+  return 'accountId' in owner
+    ? `/api/accounts/${owner.accountId}/logins`
+    : `/api/businesses/${owner.businessId}/logins`;
+}
 
 export const loginKeys = {
   all: ['client-logins'] as const,
-  list: (accountId: number) => [...loginKeys.all, accountId] as const,
+  list: (owner: LoginOwner) => [...loginKeys.all, ...ownerKey(owner)] as const,
 };
 
-async function fetchLogins(accountId: number): Promise<ClientLogin[]> {
-  const res = await fetch(`/api/accounts/${accountId}/logins`);
+async function fetchLogins(owner: LoginOwner): Promise<ClientLogin[]> {
+  const res = await fetch(baseUrl(owner));
   if (!res.ok) throw new Error('Failed to fetch logins');
   return res.json();
 }
 
-async function createLogin(accountId: number, data: CreateClientLoginInput): Promise<ClientLogin> {
-  const res = await fetch(`/api/accounts/${accountId}/logins`, {
+async function createLogin(
+  owner: LoginOwner,
+  data: CreateClientLoginInput,
+): Promise<ClientLogin> {
+  const res = await fetch(baseUrl(owner), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
@@ -23,11 +47,11 @@ async function createLogin(accountId: number, data: CreateClientLoginInput): Pro
 }
 
 async function updateLogin(
-  accountId: number,
+  owner: LoginOwner,
   loginId: number,
-  data: UpdateClientLoginInput
+  data: UpdateClientLoginInput,
 ): Promise<ClientLogin> {
-  const res = await fetch(`/api/accounts/${accountId}/logins/${loginId}`, {
+  const res = await fetch(`${baseUrl(owner)}/${loginId}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
@@ -36,19 +60,19 @@ async function updateLogin(
   return res.json();
 }
 
-async function deleteLogin(accountId: number, loginId: number): Promise<void> {
-  const res = await fetch(`/api/accounts/${accountId}/logins/${loginId}`, {
+async function deleteLogin(owner: LoginOwner, loginId: number): Promise<void> {
+  const res = await fetch(`${baseUrl(owner)}/${loginId}`, {
     method: 'DELETE',
   });
   if (!res.ok) throw new Error('Failed to delete login');
 }
 
 async function revealPassword(
-  accountId: number,
+  owner: LoginOwner,
   loginId: number,
-  userPassword: string
+  userPassword: string,
 ): Promise<string> {
-  const res = await fetch(`/api/accounts/${accountId}/logins/${loginId}/reveal`, {
+  const res = await fetch(`${baseUrl(owner)}/${loginId}/reveal`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ password: userPassword }),
@@ -58,21 +82,26 @@ async function revealPassword(
   return data.password;
 }
 
-export function useClientLogins(accountId: number) {
+export function useClientLogins(owner: LoginOwner) {
   return useQuery({
-    queryKey: loginKeys.list(accountId),
-    queryFn: () => fetchLogins(accountId),
-    enabled: !!accountId,
+    queryKey: loginKeys.list(owner),
+    queryFn: () => fetchLogins(owner),
+    enabled: !!ownerId(owner),
   });
 }
 
 export function useCreateClientLogin() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ accountId, data }: { accountId: number; data: CreateClientLoginInput }) =>
-      createLogin(accountId, data),
-    onSuccess: (_, { accountId }) => {
-      queryClient.invalidateQueries({ queryKey: loginKeys.list(accountId) });
+    mutationFn: ({
+      owner,
+      data,
+    }: {
+      owner: LoginOwner;
+      data: CreateClientLoginInput;
+    }) => createLogin(owner, data),
+    onSuccess: (_, { owner }) => {
+      queryClient.invalidateQueries({ queryKey: loginKeys.list(owner) });
     },
   });
 }
@@ -81,16 +110,16 @@ export function useUpdateClientLogin() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({
-      accountId,
+      owner,
       loginId,
       data,
     }: {
-      accountId: number;
+      owner: LoginOwner;
       loginId: number;
       data: UpdateClientLoginInput;
-    }) => updateLogin(accountId, loginId, data),
-    onSuccess: (_, { accountId }) => {
-      queryClient.invalidateQueries({ queryKey: loginKeys.list(accountId) });
+    }) => updateLogin(owner, loginId, data),
+    onSuccess: (_, { owner }) => {
+      queryClient.invalidateQueries({ queryKey: loginKeys.list(owner) });
     },
   });
 }
@@ -98,10 +127,10 @@ export function useUpdateClientLogin() {
 export function useDeleteClientLogin() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ accountId, loginId }: { accountId: number; loginId: number }) =>
-      deleteLogin(accountId, loginId),
-    onSuccess: (_, { accountId }) => {
-      queryClient.invalidateQueries({ queryKey: loginKeys.list(accountId) });
+    mutationFn: ({ owner, loginId }: { owner: LoginOwner; loginId: number }) =>
+      deleteLogin(owner, loginId),
+    onSuccess: (_, { owner }) => {
+      queryClient.invalidateQueries({ queryKey: loginKeys.list(owner) });
     },
   });
 }
@@ -109,13 +138,13 @@ export function useDeleteClientLogin() {
 export function useRevealLoginPassword() {
   return useMutation({
     mutationFn: ({
-      accountId,
+      owner,
       loginId,
       userPassword,
     }: {
-      accountId: number;
+      owner: LoginOwner;
       loginId: number;
       userPassword: string;
-    }) => revealPassword(accountId, loginId, userPassword),
+    }) => revealPassword(owner, loginId, userPassword),
   });
 }

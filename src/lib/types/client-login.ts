@@ -1,6 +1,11 @@
 export interface ClientLogin {
   id: number;
-  accountId: number;
+  /** Set when the login belongs to a client. */
+  accountId: number | null;
+  /** Set when the login belongs to a business. */
+  businessId: number | null;
+  /** Name of the owning business, when there is one. */
+  businessName: string | null;
   label: string;
   username: string;
   url: string | null;
@@ -10,6 +15,9 @@ export interface ClientLogin {
   updatedAt: string | null;
   updatedBy: string | null;
 }
+
+/** Who a stored login belongs to: a client or a business. */
+export type LoginOwner = { accountId: number } | { businessId: number };
 
 export interface CreateClientLoginInput {
   label: string;
