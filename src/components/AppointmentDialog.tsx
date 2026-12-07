@@ -30,6 +30,7 @@ import {
 import { useCatalogList } from '@/hooks/use-catalog';
 import { useTeamMembers } from '@/hooks/use-team';
 import { useCurrentStaff } from '@/hooks/use-staff';
+import { useEnsureSquareCustomer } from '@/hooks/use-square-customers';
 import type { Account } from '@/lib/types/account';
 import {
   bookableServices,
@@ -153,7 +154,7 @@ export function AppointmentDialog({
 
   const { data: accountsData, isLoading: isAccountsLoading } = useAccounts(
     debouncedAccountSearch
-      ? { search: debouncedAccountSearch, onlyWithSquareId: true }
+      ? { search: debouncedAccountSearch }
       : undefined,
   );
   const { data: catalogItems, isLoading: isCatalogLoading } = useCatalogList();
@@ -204,6 +205,7 @@ export function AppointmentDialog({
   );
 
   const createAppointment = useCreateAppointment();
+  const ensureSquare = useEnsureSquareCustomer();
 
   const handleAccountSelect = (account: Account) => {
     setSelectedAccount(account);
@@ -276,9 +278,18 @@ export function AppointmentDialog({
         .map((s) => s.serviceName)
         .join(', ');
 
+      // Clients not yet in Square get a Square customer first (an existing
+      // one with the same phone or email is linked instead).
+      let customerId = accountId;
+      if (selectedAccount && !customerId) {
+        const square = await ensureSquare.mutateAsync(selectedAccount.id);
+        customerId = square.squareId;
+        setAccountId(customerId);
+      }
+
       await createAppointment.mutateAsync({
         startAt: selectedTime,
-        customerId: accountId || undefined,
+        customerId: customerId || undefined,
         customerNote: undefined,
         serviceName: serviceNames,
         appointmentSegments: selectedSegments.map((s) => ({
@@ -502,6 +513,12 @@ export function AppointmentDialog({
                       L4 SSN: {selectedAccount.ssnLastFour}
                     </Badge>
                   )}
+                  {!accountId && (
+                    <p className='mt-1 text-xs text-neutral-500'>
+                      Not in Square yet. A Square customer will be created
+                      when you book.
+                    </p>
+                  )}
                 </div>
                 <Button
                   type='button'
@@ -659,16 +676,16 @@ export function AppointmentDialog({
                 onOpenChange(false);
                 resetForm();
               }}
-              disabled={createAppointment.isPending}
+              disabled={createAppointment.isPending || ensureSquare.isPending}
             >
               Cancel
             </Button>
             <Button
               type='submit'
-              disabled={createAppointment.isPending}
+              disabled={createAppointment.isPending || ensureSquare.isPending}
              
             >
-              {createAppointment.isPending ? (
+              {(createAppointment.isPending || ensureSquare.isPending) ? (
                 <>
                   <Loader2 className='w-4 h-4 mr-2 animate-spin' />
                   Creating...

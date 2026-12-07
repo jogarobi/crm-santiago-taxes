@@ -14,6 +14,7 @@ import {
   SelectValue,
 } from './ui/select';
 import { Loader2, InfoIcon } from 'lucide-react';
+import { Checkbox } from './ui/checkbox';
 
 const US_STATES = [
   { value: 'AL', label: 'Alabama' },
@@ -71,6 +72,10 @@ const US_STATES = [
 import { useCreateAccount } from '@/hooks/use-accounts';
 import { useCreateAccountContact } from '@/hooks/use-account-contact';
 import { useCustomer } from '@/hooks/use-customer';
+import { useEnsureSquareCustomer } from '@/hooks/use-square-customers';
+import { useQueryClient } from '@tanstack/react-query';
+import { paymentKeys } from '@/hooks/use-payments';
+import { appointmentKeys } from '@/hooks/use-appointments';
 
 interface CreateClientDialogProps {
   open: boolean;
@@ -89,6 +94,11 @@ export function CreateClientDialog({
 }: CreateClientDialogProps) {
   const createAccount = useCreateAccount();
   const createContact = useCreateAccountContact();
+  const ensureSquare = useEnsureSquareCustomer();
+  const queryClient = useQueryClient();
+  // Also create (or link) a Square customer. Not shown when this client is
+  // being created from an existing Square customer.
+  const [alsoSquare, setAlsoSquare] = useState(true);
   const { data: customer, isLoading: isLoadingCustomer } = useCustomer(
     customerId || ''
   ); // Pass empty string if undefined to avoid query running or handle in hook if possible, but hook likely expects string.
@@ -192,6 +202,27 @@ export function CreateClientDialog({
           );
         } catch (contactErr) {
           console.error('Error creating client contacts:', contactErr);
+        }
+      }
+
+      // Created from a Square customer: payments and appointments for that
+      // customer now belong to this client.
+      if (customerId) {
+        queryClient.invalidateQueries({ queryKey: paymentKeys.all });
+        queryClient.invalidateQueries({ queryKey: appointmentKeys.all });
+      }
+
+      // Create or link the Square customer after contacts exist, so Square
+      // gets the phone and email. A failure doesn't block the new client:
+      // the profile offers "Create in Square" again.
+      if (!customerId && alsoSquare && newAccount.id) {
+        try {
+          await ensureSquare.mutateAsync(newAccount.id);
+        } catch (squareErr) {
+          console.error(
+            'Error creating Square customer:',
+            squareErr instanceof Error ? squareErr.message : squareErr,
+          );
         }
       }
 
@@ -447,21 +478,32 @@ export function CreateClientDialog({
               </div>
             </div>
 
+            {!customerId && (
+              <label className='flex cursor-pointer items-center gap-2 text-sm text-neutral-700'>
+                <Checkbox
+                  checked={alsoSquare}
+                  onCheckedChange={(v) => setAlsoSquare(v === true)}
+                />
+                Also create in Square (links an existing Square customer with
+                the same phone or email instead)
+              </label>
+            )}
+
             <div className='flex gap-3 justify-end mt-4 pt-4 border-t'>
               <Button
                 type='button'
                 variant='outline'
                 onClick={() => onOpenChange(false)}
-                disabled={createAccount.isPending}
+                disabled={createAccount.isPending || ensureSquare.isPending}
               >
                 Cancel
               </Button>
               <Button
                 type='submit'
                 className='cursor-pointer'
-                disabled={createAccount.isPending}
+                disabled={createAccount.isPending || ensureSquare.isPending}
               >
-                {createAccount.isPending ? (
+                {createAccount.isPending || ensureSquare.isPending ? (
                   <>
                     <Loader2 className='w-4 h-4 animate-spin mr-2' />
                     Creating...

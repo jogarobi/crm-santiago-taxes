@@ -36,9 +36,15 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { IconBadge, type Tone } from '@/components/home/ui';
 import { useAccountSummary } from '@/hooks/use-account-summary';
+import { usePermissions } from '@/hooks/use-permissions';
+import {
+  useEnsureSquareCustomer,
+  useUnlinkSquareCustomer,
+} from '@/hooks/use-square-customers';
 import { fmtDate, fmtDateTime } from '@/lib/dates';
 import { formatPhoneNumber } from '@/lib/utils/phone';
 import { toTitleCase } from '@/lib/utils/string';
+import { cn } from '@/lib/utils';
 import type { Account } from '@/lib/types/account';
 import type { AccountContact } from '@/lib/types/account-contact';
 import type { Business } from '@/lib/types/business';
@@ -95,6 +101,83 @@ function CopyValue({
       >
         {copied ? <CheckIcon size={13} /> : <CopyIcon size={13} />}
       </button>
+    </span>
+  );
+}
+
+/** Create, link or unlink the client's Square customer. */
+function SquareLinkAction({ account }: { account: Account }) {
+  const { can } = usePermissions();
+  const ensure = useEnsureSquareCustomer();
+  const unlink = useUnlinkSquareCustomer();
+  const [confirming, setConfirming] = useState(false);
+  if (!can('client', 'update')) return null;
+
+  const busy = ensure.isPending || unlink.isPending;
+  const error = ensure.error ?? unlink.error;
+  const linkClass =
+    'cursor-pointer text-xs font-normal text-purple hover:underline disabled:cursor-wait disabled:opacity-60';
+
+  if (!account.squareId) {
+    return (
+      <span className='block'>
+        <button
+          type='button'
+          className={linkClass}
+          disabled={busy}
+          onClick={() => ensure.mutate(account.id)}
+          title='Links an existing Square customer with the same phone or email, or creates one'
+        >
+          {ensure.isPending ? 'Creating in Square…' : 'Create in Square'}
+        </button>
+        {error && (
+          <span className='block text-xs font-normal text-red-600'>
+            {error.message}
+          </span>
+        )}
+      </span>
+    );
+  }
+
+  return (
+    <span className='block'>
+      {confirming ? (
+        <span className='text-xs font-normal text-neutral-600'>
+          Unlink from Square?{' '}
+          <button
+            type='button'
+            className={linkClass}
+            disabled={busy}
+            onClick={() =>
+              unlink.mutate(account.id, {
+                onSettled: () => setConfirming(false),
+              })
+            }
+          >
+            Yes
+          </button>{' '}
+          <button
+            type='button'
+            className={linkClass}
+            onClick={() => setConfirming(false)}
+          >
+            No
+          </button>
+        </span>
+      ) : (
+        <button
+          type='button'
+          className={cn(linkClass, 'text-neutral-500')}
+          onClick={() => setConfirming(true)}
+        >
+          Unlink Square
+        </button>
+      )}
+      {error && (
+        <span className='block text-xs font-normal text-red-600'>
+          {error.message}
+        </span>
+      )}
     </span>
   );
 }
@@ -336,6 +419,7 @@ export function ClientSummaryHeader({
               : account.squareId
                 ? 'None found'
                 : 'Not linked to Square'}
+            <SquareLinkAction account={account} />
           </Stat>
           <Stat
             loading={isLoading}

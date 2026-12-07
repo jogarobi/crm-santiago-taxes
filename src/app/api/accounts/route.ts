@@ -2,6 +2,10 @@ import { NextResponse } from 'next/server';
 import { apiRequirePermission } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { searchTerms } from '@/lib/server/search-terms';
+import {
+  linkClientToSquare,
+  SquareLinkError,
+} from '@/lib/server/square-customers';
 
 // Collects the set of client ids that are linked to at least one business.
 async function getBusinessClientIds(): Promise<number[]> {
@@ -218,12 +222,31 @@ export async function POST(request: Request) {
         zipCode: body.zipCode != null ? Number(body.zipCode) : 0,
         createdBy: session.user.id,
         createdAt: new Date().toISOString(),
-        squareId: body.squareId ?? null,
       })
       .select()
       .single();
 
     if (error) throw error;
+
+    // Created from a Square customer: link through the shared helper so the
+    // customer's appointments are attached too.
+    if (body.squareId) {
+      try {
+        await linkClientToSquare({
+          clientId: data.id,
+          squareCustomerId: String(body.squareId),
+          session,
+          source: 'created from Square customer',
+        });
+        data.squareId = String(body.squareId);
+      } catch (linkError) {
+        if (!(linkError instanceof SquareLinkError)) throw linkError;
+        return NextResponse.json(
+          { ...data, warning: linkError.message },
+          { status: 201 },
+        );
+      }
+    }
 
     return NextResponse.json(data, { status: 201 });
   } catch (error) {
