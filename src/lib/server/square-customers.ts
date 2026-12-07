@@ -1,4 +1,5 @@
 import 'server-only';
+import type { Square } from 'square';
 import { square } from '@/app/api/clients';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { logHistory } from '@/lib/history';
@@ -156,36 +157,34 @@ export async function unlinkClientFromSquare({
 }
 
 /**
- * The single Square customer with this exact phone, else this exact email.
- * Returns null when there is none or more than one.
+ * Square customers with this exact phone (or, if none, this exact email),
+ * most recently updated first. Square often has duplicates of one person.
  */
-export async function findSquareCustomer({
+export async function findSquareCustomers({
   phone,
   email,
 }: {
   phone?: string | null;
   email?: string | null;
-}): Promise<string | null> {
+}): Promise<string[]> {
+  const search = async (filter: Square.CustomerFilter) => {
+    const res = await square.customers.search({
+      limit: BigInt(10),
+      query: { filter, sort: { field: 'DEFAULT', order: 'DESC' } },
+    });
+    return (res.customers ?? [])
+      .filter((c) => c.id)
+      .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))
+      .map((c) => c.id as string);
+  };
   const e164 = toE164(phone);
   if (e164) {
-    const res = await square.customers.search({
-      limit: BigInt(2),
-      query: { filter: { phoneNumber: { exact: e164 } } },
-    });
-    const found = res.customers ?? [];
-    if (found.length === 1 && found[0].id) return found[0].id;
-    if (found.length > 1) return null;
+    const ids = await search({ phoneNumber: { exact: e164 } });
+    if (ids.length > 0) return ids;
   }
   const mail = email?.trim().toLowerCase();
-  if (mail) {
-    const res = await square.customers.search({
-      limit: BigInt(2),
-      query: { filter: { emailAddress: { exact: mail } } },
-    });
-    const found = res.customers ?? [];
-    if (found.length === 1 && found[0].id) return found[0].id;
-  }
-  return null;
+  if (mail) return search({ emailAddress: { exact: mail } });
+  return [];
 }
 
 /**
@@ -222,14 +221,18 @@ export async function ensureSquareCustomer(
       .find((c) => c.contactType.toLowerCase().includes('email'))
       ?.contactValue.trim() || null;
 
-  const existing = await findSquareCustomer({ phone, email });
-  if (existing) {
-    const { data: taken } = await supabaseAdmin
+  // Reuse the most recently updated Square customer with this phone or
+  // email that no other client has, rather than adding another duplicate.
+  const found = await findSquareCustomers({ phone, email });
+  if (found.length > 0) {
+    const { data: taken, error: takenError } = await supabaseAdmin
       .from('Clients')
-      .select('id')
-      .eq('squareId', existing)
-      .maybeSingle();
-    if (!taken) {
+      .select('squareId')
+      .in('squareId', found);
+    if (takenError) throw takenError;
+    const used = new Set((taken ?? []).map((c) => c.squareId));
+    const existing = found.find((id) => !used.has(id));
+    if (existing) {
       await linkClientToSquare({
         clientId,
         squareCustomerId: existing,
