@@ -26,9 +26,10 @@ export function WorkPanel({
 }: {
   accountId?: number;
   businessId?: number;
-  variant: 'strip' | 'full';
-  onStart: () => void;
-}) {
+} & (
+  | { variant: 'strip'; onStart?: () => void }
+  | { variant: 'full'; onStart: () => void }
+)) {
   const [filter, setFilter] = useState<Filter>('open');
   const [selected, setSelected] = useState<number | null>(null);
   const colorFor = useServiceColor();
@@ -52,6 +53,7 @@ export function WorkPanel({
   );
 
   if (variant === 'strip') {
+    if (!onStart && !isLoading && !isError && items.length === 0) return null;
     return (
       <div className='flex flex-wrap items-center gap-2 rounded-xl border bg-white px-4 py-3'>
         <span className='flex items-center gap-2 text-sm font-medium text-neutral-700'>
@@ -77,30 +79,32 @@ export function WorkPanel({
               key={item.id}
               type='button'
               onClick={() => setSelected(item.id)}
-              className='flex cursor-pointer items-center gap-2 rounded-full border bg-white px-3 py-1 text-sm hover:border-purple'
+              className='flex max-w-full min-w-0 cursor-pointer flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border bg-white px-3 py-1 text-left text-sm hover:border-purple'
               title={`${item.title}: ${item.stageName ?? ''}`}
             >
               <span
-                className='size-2 rounded-full'
+                className='size-2 shrink-0 rounded-full'
                 style={{ backgroundColor: colorFor(item.serviceName ?? null) }}
               />
-              <span className='font-medium text-neutral-900'>
+              <span className='min-w-0 break-words font-medium text-neutral-900'>
                 {item.serviceName ?? item.title}
               </span>
-              <span className='text-neutral-500'>
+              <span className='min-w-0 break-words text-neutral-500'>
                 · {item.stageName ?? '—'} · {daysInStage(item)}d
               </span>
             </button>
           ))
         )}
-        <Button
-          variant='ghost'
-          size='sm'
-          className='ml-auto cursor-pointer text-purple'
-          onClick={onStart}
-        >
-          <PlusIcon /> Start service
-        </Button>
+        {onStart && (
+          <Button
+            variant='ghost'
+            size='sm'
+            className='ml-auto cursor-pointer text-purple'
+            onClick={onStart}
+          >
+            <PlusIcon /> Start service
+          </Button>
+        )}
         {sheet}
       </div>
     );

@@ -14,7 +14,6 @@ import {
   Edit2Icon,
   FlagIcon,
   IdCardIcon,
-  ListTodoIcon,
   MailIcon,
   MessageSquarePlusIcon,
   MoreHorizontalIcon,
@@ -70,24 +69,20 @@ function CopyValue({
   href?: string;
 }) {
   const [copied, setCopied] = useState(false);
-  if (!value) {
-    return (
-      <span className='flex items-center gap-1.5 text-neutral-400'>
-        {icon}
-        Not available
-      </span>
-    );
-  }
+  if (!value) return null;
   const copy = async () => {
     await navigator.clipboard.writeText(value);
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };
   return (
-    <span className='group flex items-center gap-1.5'>
-      <span className='text-neutral-400'>{icon}</span>
+    <span className='group flex min-w-0 items-center gap-1.5'>
+      <span className='shrink-0 text-neutral-500'>{icon}</span>
       {href ? (
-        <a href={href} className='hover:text-purple hover:underline'>
+        <a
+          href={href}
+          className='min-w-0 break-all hover:text-purple hover:underline'
+        >
           {display ?? value}
         </a>
       ) : (
@@ -97,7 +92,7 @@ function CopyValue({
         type='button'
         onClick={copy}
         title='Copy'
-        className='cursor-pointer text-neutral-400 opacity-0 transition-opacity group-hover:opacity-100 hover:text-purple focus:opacity-100'
+        className='shrink-0 cursor-pointer text-neutral-500 hover:text-purple sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100'
       >
         {copied ? <CheckIcon size={13} /> : <CopyIcon size={13} />}
       </button>
@@ -196,18 +191,16 @@ function Stat({
   children: React.ReactNode;
 }) {
   return (
-    <div className='flex min-w-0 items-center gap-3 rounded-xl bg-neutral-50 px-3.5 py-3'>
+    <div className='flex min-w-0 items-start gap-2.5'>
       <IconBadge tone={tone} size='sm'>
         {icon}
       </IconBadge>
       <div className='min-w-0'>
         <p className='text-xs text-neutral-500'>{label}</p>
         {loading ? (
-          <Skeleton className='mt-1 h-4 w-24' />
+          <Skeleton className='mt-1 h-4 w-20 max-w-full' />
         ) : (
-          <div className='truncate text-sm font-medium text-neutral-800'>
-            {children}
-          </div>
+          <div className='text-sm font-medium text-neutral-800'>{children}</div>
         )}
       </div>
     </div>
@@ -232,7 +225,6 @@ export function ClientSummaryHeader({
   onLogContact,
   onAddNote,
   onNewTask,
-  onOpenCase,
   onBookAppointment,
   onEdit,
   onManageContacts,
@@ -247,8 +239,7 @@ export function ClientSummaryHeader({
   /** Opens the contact dialog without a preset type. */
   onLogContact: () => void;
   onAddNote: () => void;
-  onNewTask: () => void;
-  onOpenCase: () => void;
+  onNewTask?: () => void;
   onBookAppointment: () => void;
   onEdit: () => void;
   onManageContacts: () => void;
@@ -283,15 +274,15 @@ export function ClientSummaryHeader({
         </div>
       )}
 
-      <div className='flex flex-col gap-5 rounded-2xl border border-neutral-200/80 bg-white p-6 shadow-xs'>
+      <div className='flex flex-col gap-4 rounded-xl border bg-background p-4 sm:p-5'>
         <div className='flex flex-wrap items-start gap-4'>
-          <div className='flex size-12 shrink-0 items-center justify-center rounded-full bg-purple/10 text-lg font-semibold text-purple sm:size-16 sm:text-xl'>
+          <div className='flex size-12 shrink-0 items-center justify-center rounded-full bg-purple/10 text-lg font-semibold text-purple sm:size-14 sm:text-xl'>
             {(account.firstName[0] ?? '') + (account.lastName[0] ?? '')}
           </div>
 
-          <div className='flex min-w-0 flex-1 basis-56 flex-col gap-1.5'>
+          <div className='flex min-w-0 flex-1 basis-44 flex-col gap-1.5'>
             <div className='flex items-center gap-2'>
-              <h1 className='truncate text-2xl font-semibold tracking-tight text-neutral-900'>
+              <h1 className='min-w-0 break-words text-2xl font-semibold tracking-tight text-neutral-900'>
                 {name}
               </h1>
               {account.flag && (
@@ -340,7 +331,7 @@ export function ClientSummaryHeader({
             )}
           </div>
 
-          <div className='flex shrink-0 items-center gap-2'>
+          <div className='flex w-full flex-wrap items-center gap-2 md:w-auto'>
             <Button
               variant='outline'
               className='cursor-pointer'
@@ -348,9 +339,11 @@ export function ClientSummaryHeader({
             >
               <MessageSquarePlusIcon /> Log contact
             </Button>
-            <Button className='cursor-pointer' onClick={onOpenCase}>
-              <PlusIcon /> Start service
-            </Button>
+            {onNewTask && (
+              <Button className='cursor-pointer' onClick={onNewTask}>
+                <PlusIcon /> New work item
+              </Button>
+            )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant='outline' size='icon' aria-label='More actions'>
@@ -358,6 +351,16 @@ export function ClientSummaryHeader({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align='end'>
+                <DropdownMenuItem onClick={onLogCall}>
+                  <PhoneCallIcon /> Log call
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={onAddNote}>
+                  <StickyNoteIcon /> Add note
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={onBookAppointment}>
+                  <CalendarPlusIcon /> Book appointment
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
                 <DropdownMenuItem className='cursor-pointer' onClick={onEdit}>
                   <Edit2Icon /> Edit client
                 </DropdownMenuItem>
@@ -382,19 +385,19 @@ export function ClientSummaryHeader({
           </div>
         </div>
 
-        <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4'>
+        <div className='grid grid-cols-2 gap-x-3 gap-y-4 border-t pt-4 xl:grid-cols-4'>
           <Stat
             loading={isLoading}
             tone='purple'
             icon={<UsersIcon size={14} />}
-            label='Working on it'
+            label='Assigned to'
           >
             {summary && summary.workingOn.length > 0
               ? summary.workingOn.map((s) => s.name.split(' ')[0]).join(', ')
               : 'No one assigned'}
             {summary && summary.openTasks > 0 && (
               <span className='ml-1 font-normal text-neutral-500'>
-                · {summary.openTasks} task{summary.openTasks === 1 ? '' : 's'}
+                · {summary.openTasks} open
               </span>
             )}
           </Stat>
@@ -431,41 +434,6 @@ export function ClientSummaryHeader({
               ? fmtDateTime(summary.lastContactAt)
               : 'Never'}
           </Stat>
-        </div>
-
-        <div className='flex flex-wrap gap-2'>
-          <Button
-            variant='outline'
-            size='sm'
-            className='cursor-pointer'
-            onClick={onLogCall}
-          >
-            <PhoneCallIcon /> Log call
-          </Button>
-          <Button
-            variant='outline'
-            size='sm'
-            className='cursor-pointer'
-            onClick={onAddNote}
-          >
-            <StickyNoteIcon /> Add note
-          </Button>
-          <Button
-            variant='outline'
-            size='sm'
-            className='cursor-pointer'
-            onClick={onNewTask}
-          >
-            <ListTodoIcon /> New task
-          </Button>
-          <Button
-            variant='outline'
-            size='sm'
-            className='cursor-pointer'
-            onClick={onBookAppointment}
-          >
-            <CalendarPlusIcon /> Book appointment
-          </Button>
         </div>
       </div>
     </div>

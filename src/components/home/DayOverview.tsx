@@ -58,6 +58,7 @@ import {
 
 type Row = {
   key: string;
+  kind: 'appointment' | 'activity';
   time: string;
   accountId: number | null;
   name: string;
@@ -79,33 +80,30 @@ function visitPill(v: DayVisit) {
   );
 }
 
-/**
- * One list for the day: appointments (with their booking status) plus anyone
- * else seen (walk-ins, calls, case work). A client with both shows once, at
- * the appointment time, with the more informative status.
- */
+// Keep appointment times and booking statuses distinct from logged activity.
 function buildRows(data: DayStats): Row[] {
   const visits = new Map(data.visits.map((v) => [v.accountId, v]));
   const used = new Set<number>();
   const rows: Row[] = data.agenda.map((a: AgendaItem) => {
     const v = a.accountId !== null ? visits.get(a.accountId) : undefined;
     if (a.accountId !== null) used.add(a.accountId);
-    const worked = v && v.statusKind !== 'appointment';
     return {
       key: `a-${a.id}`,
+      kind: 'appointment',
       time: a.startAt,
       accountId: a.accountId,
       name: a.accountName,
       isNew: v?.isNewClient ?? false,
-      service: a.service ?? v?.service ?? null,
-      staffName: a.staffName ?? v?.staffName ?? null,
-      status: worked ? visitPill(v) : appointmentPill(a.status),
+      service: a.service,
+      staffName: a.staffName,
+      status: appointmentPill(a.status),
     };
   });
   for (const v of data.visits) {
     if (used.has(v.accountId)) continue;
     rows.push({
       key: `v-${v.accountId}`,
+      kind: 'activity',
       time: v.time,
       accountId: v.accountId,
       name: v.accountName,
@@ -235,10 +233,13 @@ function DayActivity({ from, to }: { from: string; to: string }) {
   const shown = expanded ? entries : entries.slice(0, ACTIVITY_PREVIEW);
 
   return (
-    <section className='flex flex-col gap-2 border-t pt-4'>
+    <section
+      aria-label='Activity log'
+      className='flex flex-col gap-2 rounded-lg bg-neutral-50 p-3 sm:p-4'
+    >
       <h3 className='flex items-center gap-2 text-sm font-semibold text-neutral-900'>
         <MessageSquareIcon className='size-4 text-neutral-400' />
-        Activity
+        Activity log
         {entries.length > 0 && (
           <span className='rounded-full bg-neutral-100 px-1.5 text-xs font-medium text-neutral-600 tabular-nums'>
             {entries.length}
@@ -305,7 +306,9 @@ function ActivityRow({ entry: e }: { entry: HistoryEntry }) {
         {ACTIVITY_ICON[e.category]}
       </span>
       <div className='min-w-0 flex-1'>
-        <p className='line-clamp-2 text-base font-medium text-neutral-900'>{e.title}</p>
+        <p className='line-clamp-2 text-base font-medium text-neutral-900'>
+          {e.title}
+        </p>
         <p className='truncate text-sm text-neutral-500'>
           {party}
           {party && e.staffName && ' · '}
@@ -389,8 +392,15 @@ export function DayOverview({
   const current = start <= now && now <= end;
   const title = periodTitle(day, period, current);
   const isDay = period === 'day';
-  // A day reads in time order; longer periods show the latest first.
-  const shown = isDay ? rows : [...rows].reverse().slice(0, MAX_ROWS);
+  const appointments = rows.filter((row) => row.kind === 'appointment');
+  const otherActivity = rows.filter((row) => row.kind === 'activity');
+  // Daily logged events have their own feed. Longer periods show a client summary.
+  const sections = [
+    { label: 'Scheduled appointments', rows: appointments },
+    ...(!isDay && otherActivity.length > 0
+      ? [{ label: 'Clients without appointments', rows: otherActivity }]
+      : []),
+  ];
   const periodWord = isDay
     ? isToday(day)
       ? 'today'
@@ -589,56 +599,75 @@ export function DayOverview({
             <Skeleton key={i} className='h-12 w-full' />
           ))}
         </div>
-      ) : rows.length === 0 ? (
-        <p className='py-6 text-center text-sm text-neutral-500'>
-          No appointments or visits {periodWord}.
-        </p>
       ) : (
-        <ul className='divide-y divide-neutral-100'>
-          {!isDay && rows.length > MAX_ROWS && (
-            <li className='pb-2 text-xs text-neutral-500'>
-              The {MAX_ROWS} most recent of {rows.length.toLocaleString()}{' '}
-              appointments and visits {periodWord}
-            </li>
-          )}
-          {shown.map((r) => (
-            <li key={r.key} className='flex items-center gap-4 py-3'>
-              <span className='w-16 shrink-0 whitespace-nowrap text-sm text-neutral-500 tabular-nums'>
-                {format(new Date(r.time), isDay ? 'h:mm a' : 'MMM d')}
-              </span>
-              <span
-                className='h-9 w-1 shrink-0 rounded-full'
-                style={{ backgroundColor: colorFor(r.service) }}
-              />
-              <div className='min-w-0 flex-1'>
-                <div className='flex items-center gap-2'>
-                  {r.accountId ? (
-                    <Link
-                      href={`/clients/${r.accountId}`}
-                      className='truncate font-medium text-neutral-900 hover:text-purple'
-                    >
-                      {r.name}
-                    </Link>
-                  ) : (
-                    <span className='truncate font-medium text-neutral-900'>
-                      {r.name}
-                    </span>
-                  )}
-                  {r.isNew && <Pill tone='blue'>New</Pill>}
-                </div>
-                <span className='block truncate text-sm text-neutral-500'>
-                  {[
-                    r.service,
-                    r.staffName && `with ${r.staffName.split(' ')[0]}`,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ') || '—'}
+        sections.map((section) => {
+          const shown = isDay
+            ? section.rows
+            : section.rows.slice(-MAX_ROWS).reverse();
+          return (
+            <section key={section.label} aria-label={section.label}>
+              <h3 className='flex items-center gap-2 border-b pb-2 text-sm font-semibold'>
+                {section.label}
+                <span className='rounded-full bg-neutral-100 px-1.5 text-xs font-medium text-neutral-600 tabular-nums'>
+                  {section.rows.length}
                 </span>
-              </div>
-              {r.status}
-            </li>
-          ))}
-        </ul>
+              </h3>
+              {shown.length === 0 ? (
+                <p className='py-4 text-sm text-neutral-600'>
+                  No appointments {periodWord}.
+                </p>
+              ) : (
+                <ul className='divide-y divide-neutral-100'>
+                  {!isDay && section.rows.length > MAX_ROWS && (
+                    <li className='py-2 text-xs text-neutral-600'>
+                      Showing the {MAX_ROWS} most recent
+                    </li>
+                  )}
+                  {shown.map((r) => (
+                    <li
+                      key={r.key}
+                      className='flex items-center gap-2 py-3 sm:gap-3'
+                    >
+                      <span className='w-16 shrink-0 whitespace-nowrap text-sm text-neutral-500 tabular-nums'>
+                        {format(new Date(r.time), isDay ? 'h:mm a' : 'MMM d')}
+                      </span>
+                      <span
+                        className='h-9 w-1 shrink-0 rounded-full'
+                        style={{ backgroundColor: colorFor(r.service) }}
+                      />
+                      <div className='min-w-0 flex-1'>
+                        <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
+                          {r.accountId ? (
+                            <Link
+                              href={`/clients/${r.accountId}`}
+                              className='truncate font-medium text-neutral-900 hover:text-purple'
+                            >
+                              {r.name}
+                            </Link>
+                          ) : (
+                            <span className='truncate font-medium text-neutral-900'>
+                              {r.name}
+                            </span>
+                          )}
+                          {r.isNew && <Pill tone='blue'>New</Pill>}
+                        </div>
+                        <span className='block truncate text-sm text-neutral-500'>
+                          {[
+                            r.service,
+                            r.staffName && `with ${r.staffName.split(' ')[0]}`,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ') || '—'}
+                        </span>
+                      </div>
+                      {r.status}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          );
+        })
       )}
 
       {isDay && (

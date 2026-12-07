@@ -13,15 +13,13 @@ export function TasksTab({
   onNewTask: () => void;
 }) {
   return (
-    <div className='rounded-xl border bg-white p-6'>
-      <div className='mb-6 flex items-center justify-between'>
-        <h3 className='text-lg font-semibold'>Work</h3>
-        <Button className='cursor-pointer' onClick={onNewTask}>
-          <span>New work item</span>
-          <PlusIcon />
+    <TasksList
+      accountId={accountId}
+      action={
+        <Button className='h-9 cursor-pointer' onClick={onNewTask}>
+          <PlusIcon /> New work item
         </Button>
-      </div>
-      <TasksList accountId={accountId} />
-    </div>
+      }
+    />
   );
 }

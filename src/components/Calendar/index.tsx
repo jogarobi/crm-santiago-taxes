@@ -1,13 +1,12 @@
 'use client';
 
-import { Fragment } from 'react/jsx-runtime';
 import { useMemo } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, PlusIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Segmented } from '@/components/ui/segmented';
 import { CalendarEvent, CalendarProps } from './types';
-import { startOfWeek } from 'date-fns';
+import { addDays, differenceInCalendarDays, startOfWeek } from 'date-fns';
 
 /** `#rrggbb` at an alpha, for tinted event fills. */
 function tint(hex: string, alpha: number) {
@@ -30,11 +29,13 @@ function EventChip({
   onClick,
   className,
   style,
+  compact,
 }: {
   event: CalendarEvent;
   onClick?: (event: CalendarEvent) => void;
   className?: string;
   style?: React.CSSProperties;
+  compact?: boolean;
 }) {
   const color = event.color || '#5b4bc4';
   return (
@@ -42,10 +43,12 @@ function EventChip({
       type='button'
       className={cn(
         'flex w-full cursor-pointer flex-col items-start overflow-hidden rounded-md border px-2 py-1 text-left text-xs transition-[filter] hover:brightness-95 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
+        compact && 'justify-center px-1 py-0',
         className,
       )}
+      title={`${event.title} · ${timeLabel(event.startDate)}–${timeLabel(event.endDate)}`}
       style={{
-        backgroundColor: tint(color, 0.12),
+        backgroundColor: `color-mix(in srgb, ${color} 13%, white)`,
         borderColor: tint(color, 0.35),
         ...style,
       }}
@@ -61,9 +64,11 @@ function EventChip({
         />
         <span className='truncate leading-tight'>{event.title}</span>
       </span>
-      <span className='truncate pl-3 leading-tight text-neutral-600 tabular-nums'>
-        {timeLabel(event.startDate)}
-      </span>
+      {!compact && (
+        <span className='w-full truncate pl-3 leading-tight text-neutral-600 tabular-nums'>
+          {timeLabel(event.startDate)}
+        </span>
+      )}
     </button>
   );
 }
@@ -76,14 +81,57 @@ const rule = (minute: number) =>
       ? 'border-t border-dashed border-neutral-100'
       : '';
 
-const slotState = (unavailable: boolean, hasEvents: boolean) =>
-  hasEvents
-    ? cn('cursor-pointer', unavailable && 'bg-neutral-100/70')
-    : unavailable
-      ? 'cursor-not-allowed bg-neutral-100/70'
-      : 'cursor-pointer hover:bg-brand-soft/60';
-
 const QUARTER_HOUR = 15 * 60 * 1000;
+const FIRST_MINUTE = 6 * 60;
+const LAST_MINUTE = 21 * 60;
+const SLOT_HEIGHT = 18;
+const SLOTS = Array.from(
+  { length: (LAST_MINUTE - FIRST_MINUTE) / 15 },
+  (_, index) => FIRST_MINUTE + index * 15,
+);
+
+function minuteOnDay(date: Date, day: Date) {
+  return (
+    differenceInCalendarDays(date, day) * 1440 +
+    date.getHours() * 60 +
+    date.getMinutes() +
+    date.getSeconds() / 60
+  );
+}
+
+function positionEvents(events: CalendarEvent[], day: Date) {
+  const blocks = events
+    .map((event) => ({
+      event,
+      start: Math.max(FIRST_MINUTE, minuteOnDay(event.startDate, day)),
+      end: Math.min(LAST_MINUTE, minuteOnDay(event.endDate, day)),
+      lane: 0,
+      columns: 1,
+    }))
+    .filter(({ start, end }) => end > start)
+    .sort((a, b) => a.start - b.start || b.end - a.end);
+
+  let clusterStart = 0;
+  let laneEnds: number[] = [];
+  let clusterEnd = 0;
+
+  for (const [index, block] of blocks.entries()) {
+    if (block.start >= clusterEnd) {
+      for (const previous of blocks.slice(clusterStart, index)) {
+        previous.columns = laneEnds.length;
+      }
+      clusterStart = index;
+      laneEnds = [];
+    }
+    const freeLane = laneEnds.findIndex((end) => end <= block.start);
+    block.lane = freeLane < 0 ? laneEnds.length : freeLane;
+    laneEnds[block.lane] = block.end;
+    clusterEnd = Math.max(clusterEnd, block.end);
+  }
+  for (const block of blocks.slice(clusterStart))
+    block.columns = laneEnds.length;
+  return blocks;
+}
 
 const Calendar: React.FC<CalendarProps> = ({
   events = [],
@@ -98,7 +146,8 @@ const Calendar: React.FC<CalendarProps> = ({
   className,
   headerActions,
 }) => {
-  const today = new Date();
+  const now = new Date();
+  const today = new Date(now);
   today.setHours(0, 0, 0, 0);
 
   // Earliest available start in each 15-minute cell, keyed by cell index.
@@ -174,264 +223,116 @@ const Calendar: React.FC<CalendarProps> = ({
     });
   };
 
-  const renderDayView = () => {
-    const dayEvents = events.filter((event) => {
-      const eventDate = new Date(event.startDate);
-      return eventDate.toDateString() === currentDate.toDateString();
-    });
-
-    const hours = Array.from({ length: 15 }, (_, i) => i + 6);
-    const timeSlots = [];
-
-    for (const hour of hours) {
-      for (let minute = 0; minute < 60; minute += 15) {
-        timeSlots.push({ hour, minute });
-      }
-    }
-
-    const getEventsForSlot = (hour: number, minute: number) => {
-      return dayEvents.filter((event) => {
-        const eventStart = event.startDate;
-        const eventHour = eventStart.getHours();
-        const eventMinute = eventStart.getMinutes();
-
-        return (
-          eventHour === hour &&
-          eventMinute >= minute &&
-          eventMinute < minute + 15
-        );
-      });
-    };
+  const renderTimeGrid = () => {
+    const week = view === 'week';
+    const start = startOfWeek(currentDate);
+    const days = week
+      ? Array.from({ length: 7 }, (_, index) => addDays(start, index))
+      : [currentDate];
+    const columns = week
+      ? 'grid-cols-[3.75rem_repeat(7,minmax(0,1fr))] min-w-[49rem]'
+      : 'grid-cols-[3.75rem_minmax(0,1fr)]';
 
     return (
-      <div className='flex-1 overflow-y-auto'>
-        <div className='grid grid-cols-[60px_1fr] gap-0'>
-          {timeSlots.map(({ hour, minute }) => {
-            const slotEvents = getEventsForSlot(hour, minute);
-            const isHourStart = minute === 0;
+      <div className='min-h-0 flex-1 overflow-auto'>
+        <div className={cn('grid', columns)}>
+          {week && (
+            <div className='sticky top-0 z-20 col-span-full grid grid-cols-subgrid border-b bg-background'>
+              <div />
+              {days.map((day) => {
+                const isToday = day.toDateString() === today.toDateString();
+                return (
+                  <div
+                    key={day.toDateString()}
+                    className='flex items-center justify-center gap-2 border-l px-2 py-2'
+                  >
+                    <span className='text-xs font-medium text-neutral-600'>
+                      {day.toLocaleDateString('en-US', { weekday: 'short' })}
+                    </span>
+                    <time
+                      aria-current={isToday ? 'date' : undefined}
+                      className={cn(
+                        'grid size-7 place-items-center rounded-full text-sm font-semibold tabular-nums',
+                        isToday && 'bg-brand text-brand-foreground',
+                      )}
+                    >
+                      {day.getDate()}
+                    </time>
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
-            const slotDateTime = new Date(currentDate);
-            slotDateTime.setHours(hour, minute, 0, 0);
-            // A cell is bookable only when a Square slot starts inside it.
-            const slotStart = slotIn(slotDateTime);
-            const isUnavailable =
-              !slotStart || slotStart.getTime() < Date.now();
-
-            return (
-              <Fragment key={`${hour}-${minute}`}>
-                <div className='min-h-[15px] border-r pr-2 text-right text-[11px] leading-none text-neutral-400 tabular-nums'>
-                  {isHourStart && (
-                    <>
-                      {hour === 0
-                        ? '12 AM'
-                        : hour <= 12
-                          ? `${hour} ${hour === 12 ? 'PM' : 'AM'}`
-                          : `${hour - 12} PM`}
-                    </>
-                  )}
-                </div>
-                <div
-                  className={cn(
-                    'relative min-h-[15px] p-1 transition-colors',
-                    rule(minute),
-                    slotState(isUnavailable, slotEvents.length > 0),
-                  )}
-                  onClick={() => {
-                    if (
-                      onTimeSlotClick &&
-                      slotEvents.length === 0 &&
-                      slotStart &&
-                      !isUnavailable
-                    ) {
-                      onTimeSlotClick(slotStart);
-                    }
-                  }}
-                >
-                  {slotEvents.map((event) => {
-                    const durationMinutes = Math.round(
-                      (event.endDate.getTime() - event.startDate.getTime()) /
-                        (1000 * 60),
-                    );
-                    const height = Math.max(
-                      Math.round(durationMinutes / 15) * 15,
-                      60,
-                    );
-
+          <div aria-hidden='true'>
+            {SLOTS.map((minute) => (
+              <div
+                key={minute}
+                className='pr-2 pt-0.5 text-right text-xs text-neutral-600 tabular-nums'
+                style={{ height: SLOT_HEIGHT }}
+              >
+                {minute % 60 === 0 &&
+                  `${(minute / 60) % 12 || 12} ${minute < 720 ? 'AM' : 'PM'}`}
+              </div>
+            ))}
+          </div>
+          {days.map((day) => (
+            <div key={day.toDateString()} className='relative min-w-0 border-l'>
+              {SLOTS.map((minute) => {
+                const cell = new Date(day);
+                cell.setHours(0, minute, 0, 0);
+                const slot = slotIn(cell);
+                const bookable =
+                  slot && slot >= now && onTimeSlotClick;
+                const className = cn('block w-full', rule(minute % 60));
+                const style = { height: SLOT_HEIGHT };
+                return bookable ? (
+                  <button
+                    key={minute}
+                    type='button'
+                    aria-label={`Book ${day.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })} at ${timeLabel(slot)}`}
+                    className={cn(
+                      className,
+                      'flex cursor-pointer items-center justify-end pr-1 text-brand/80 hover:bg-brand-soft focus-visible:bg-brand-soft focus-visible:outline-ring focus-visible:outline-offset-[-2px]',
+                    )}
+                    style={style}
+                    onClick={() => {
+                      if (slot.getTime() >= Date.now()) bookable(slot);
+                    }}
+                  >
+                    <PlusIcon aria-hidden='true' className='size-3' />
+                  </button>
+                ) : (
+                  <div key={minute} className={className} style={style} />
+                );
+              })}
+              <div className='pointer-events-none absolute inset-y-0 right-5 left-0.5'>
+                {positionEvents(events, day).map(
+                  ({ event, start, end, lane, columns }) => {
+                    const height = ((end - start) / 15) * SLOT_HEIGHT;
                     return (
                       <EventChip
                         key={event.id}
                         event={event}
                         onClick={onEventClick}
-                        className='absolute right-1 left-1 z-10 w-auto'
-                        style={{ height: `${height}px` }}
+                        compact={height < 33}
+                        className={cn(
+                        'pointer-events-auto absolute z-10 w-auto',
+                        columns > 1 && 'px-1 [&>span:last-child]:pl-0',
+                      )}
+                        style={{
+                          top: ((start - FIRST_MINUTE) / 15) * SLOT_HEIGHT,
+                          height,
+                          left: `calc(${(lane / columns) * 100}% + 1px)`,
+                          width: `calc(${100 / columns}% - 2px)`,
+                        }}
                       />
                     );
-                  })}
-                </div>
-              </Fragment>
-            );
-          })}
-        </div>
-      </div>
-    );
-  };
-
-  const renderWeekView = () => {
-    const weekStart = startOfWeek(currentDate);
-
-    const weekDays = Array.from({ length: 7 }, (_, i) => {
-      const day = new Date(weekStart);
-      day.setDate(weekStart.getDate() + i);
-      return day;
-    });
-
-    return (
-      <div className='flex-1 flex flex-col'>
-        <div className='bg-white border-b sticky top-0 z-20'>
-          <div className='grid grid-cols-8 gap-0'>
-            <div className='border-r border-b p-2'></div>
-            {weekDays.map((day, dayIndex) => {
-              const dayHasEvents = events.some((event) => {
-                const eventDate = new Date(event.startDate);
-                return eventDate.toDateString() === day.toDateString();
-              });
-
-              return (
-                <div
-                  key={day.toDateString()}
-                  className={cn(
-                    'p-2 text-center flex flex-col items-center relative',
-                    dayIndex < 6 && 'border-r',
-                  )}
-                >
-                  <div className='text-[11px] font-medium tracking-wide text-neutral-500 uppercase'>
-                    {day.toLocaleDateString('en-US', { weekday: 'short' })}
-                  </div>
-                  <div
-                    className={cn(
-                      'mt-0.5 grid size-8 place-items-center rounded-full text-base font-semibold text-neutral-900 tabular-nums',
-                      day.toDateString() === today.toDateString() &&
-                        'bg-purple text-white',
-                    )}
-                  >
-                    {day.getDate()}
-                  </div>
-                  {dayHasEvents &&
-                    day.toDateString() !== today.toDateString() && (
-                      <div className='w-1.5 h-1.5 bg-purple rounded-full mt-1'></div>
-                    )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        <div>
-          <div className='grid grid-cols-8 gap-0'>
-            {(() => {
-              const hours = Array.from({ length: 15 }, (_, i) => i + 6);
-              const timeSlots = [];
-
-              for (const hour of hours) {
-                for (let minute = 0; minute < 60; minute += 15) {
-                  timeSlots.push({ hour, minute });
-                }
-              }
-
-              return timeSlots.map(({ hour, minute }) => {
-                const isHourStart = minute === 0;
-
-                return (
-                  <Fragment key={`${hour}-${minute}`}>
-                    <div
-                      className={cn(
-                        'min-h-[15px] border-r pr-2 text-right text-[11px] leading-none text-neutral-400 tabular-nums',
-                      )}
-                    >
-                      {isHourStart && (
-                        <>
-                          {hour === 0
-                            ? '12 AM'
-                            : hour <= 12
-                              ? `${hour} ${hour === 12 ? 'PM' : 'AM'}`
-                              : `${hour - 12} PM`}
-                        </>
-                      )}
-                    </div>
-
-                    {weekDays.map((day, dayIndex) => {
-                      const dayEvents = events.filter((event) => {
-                        const eventDate = new Date(event.startDate);
-                        const eventHour = eventDate.getHours();
-                        const eventMinute = eventDate.getMinutes();
-
-                        return (
-                          eventDate.toDateString() === day.toDateString() &&
-                          eventHour === hour &&
-                          eventMinute >= minute &&
-                          eventMinute < minute + 15
-                        );
-                      });
-
-                      const isRightEdge = dayIndex === 6;
-                      const slotDateTime = new Date(day);
-
-                      slotDateTime.setHours(hour, minute, 0, 0);
-
-                      // Bookable only when a Square slot starts in this cell.
-                      const slotStart = slotIn(slotDateTime);
-                      const isUnavailable =
-                        !slotStart || slotStart.getTime() < Date.now();
-
-                      return (
-                        <div
-                          key={`${day.toDateString()}-${hour}-${minute}`}
-                          className={cn(
-                            'relative min-h-[15px] p-1 transition-colors',
-                            rule(minute),
-                            !isRightEdge && 'border-r border-r-neutral-100',
-                            slotState(isUnavailable, dayEvents.length > 0),
-                          )}
-                          onClick={() => {
-                            if (
-                              onTimeSlotClick &&
-                              dayEvents.length === 0 &&
-                              slotStart &&
-                              !isUnavailable
-                            ) {
-                              onTimeSlotClick(slotStart);
-                            }
-                          }}
-                        >
-                          {dayEvents.map((event) => {
-                            const durationMinutes = Math.round(
-                              (event.endDate.getTime() -
-                                event.startDate.getTime()) /
-                                (1000 * 60),
-                            );
-                            const height = Math.max(
-                              Math.round(durationMinutes / 15) * 15,
-                              45,
-                            );
-
-                            return (
-                              <EventChip
-                                key={event.id}
-                                event={event}
-                                onClick={onEventClick}
-                                className='absolute right-1 left-1 z-10 w-auto'
-                                style={{ height: `${height}px` }}
-                              />
-                            );
-                          })}
-                        </div>
-                      );
-                    })}
-                  </Fragment>
-                );
-              });
-            })()}
-          </div>
+                  },
+                )}
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     );
@@ -527,7 +428,7 @@ const Calendar: React.FC<CalendarProps> = ({
   return (
     <div
       className={cn(
-        'flex h-full flex-col overflow-y-auto rounded-2xl border border-neutral-200/80 bg-white shadow-xs',
+        'flex h-full flex-col overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-xs',
         className,
       )}
     >
@@ -570,6 +471,12 @@ const Calendar: React.FC<CalendarProps> = ({
 
         <div className='flex flex-wrap items-center gap-2'>
           {headerActions}
+          {view !== 'month' && onTimeSlotClick && (
+            <span className='flex items-center gap-1 text-xs text-neutral-600'>
+              <PlusIcon className='size-3 text-brand' aria-hidden='true' />{' '}
+              Available start
+            </span>
+          )}
           <Segmented
             label='Calendar view'
             value={view}
@@ -583,9 +490,10 @@ const Calendar: React.FC<CalendarProps> = ({
         </div>
       </div>
 
-      {view === 'day' && renderDayView()}
-      {view === 'week' && renderWeekView()}
-      {view === 'month' && renderMonthView()}
+      {view !== 'month' && renderTimeGrid()}
+      {view === 'month' && (
+        <div className='min-h-0 flex-1 overflow-auto'>{renderMonthView()}</div>
+      )}
     </div>
   );
 };
