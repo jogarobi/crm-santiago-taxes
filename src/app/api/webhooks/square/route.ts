@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { square } from '@/app/api/clients';
+import { WebhooksHelper } from 'square';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { logHistory } from '@/lib/history';
 
@@ -413,6 +414,19 @@ export async function POST(request: NextRequest) {
       body
     );
     return NextResponse.json({ error: 'Webhook not configured' }, { status: 500 });
+  }
+
+  // Square signs the notification URL plus the raw body. The URL must match
+  // the one registered in the Square dashboard exactly, so set
+  // SQUARE_WEBHOOK_URL in production (request.url can differ behind proxies).
+  const valid = await WebhooksHelper.verifySignature({
+    requestBody: body,
+    signatureHeader: signature,
+    signatureKey,
+    notificationUrl: process.env.SQUARE_WEBHOOK_URL || request.url,
+  });
+  if (!valid) {
+    return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
   }
 
   try {

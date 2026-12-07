@@ -206,6 +206,7 @@ Copy `.env.example` to `.env` and set these:
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Server-only admin client |
 | `SQUARE_ACCESS_TOKEN`, `SQUARE_ENVIRONMENT`, `SQUARE_LOCATION_ID` | Square API |
 | `SQUARE_WEBHOOK_SIGNATURE_KEY` | Square webhook verification |
+| `SQUARE_WEBHOOK_URL` | Exact webhook URL registered in Square (signatures are computed over it) |
 | `CREDENTIAL_ENCRYPTION_KEY` | 64 hex characters (32 bytes) for login encryption |
 
 Never commit `.env` or print secret values.

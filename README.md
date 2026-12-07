@@ -47,6 +47,7 @@ cp .env.example .env
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Server-only admin client (bypasses RLS) |
 | `SQUARE_ACCESS_TOKEN`, `SQUARE_ENVIRONMENT`, `SQUARE_LOCATION_ID` | Square API |
 | `SQUARE_WEBHOOK_SIGNATURE_KEY` | Square webhook signature verification |
+| `SQUARE_WEBHOOK_URL` | Exact webhook URL registered in Square |
 | `CREDENTIAL_ENCRYPTION_KEY` | 64 hex characters (generate with `openssl rand -hex 32`) |
 
 ### Run locally
@@ -102,7 +103,10 @@ supabase gen types typescript --linked > src/db/db.types.ts
 ## Square webhooks
 
 Point a Square webhook subscription at `/api/webhooks/square` and set
-`SQUARE_WEBHOOK_SIGNATURE_KEY` to the subscription's signature key.
+`SQUARE_WEBHOOK_SIGNATURE_KEY` to the subscription's signature key. Set
+`SQUARE_WEBHOOK_URL` to the exact notification URL entered in Square: the
+signature is computed over that URL plus the body, and requests that fail
+verification get a 401.
 
 ## Contributing
 
