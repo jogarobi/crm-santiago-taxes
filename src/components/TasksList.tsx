@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useId, useState } from 'react';
 import {
   endOfDay,
   endOfMonth,
@@ -10,9 +10,7 @@ import {
   startOfDay,
 } from 'date-fns';
 import {
-  ChevronDownIcon,
-  ChevronRightIcon,
-  Loader2,
+  ClipboardListIcon,
   RepeatIcon,
   Building2Icon,
   UserIcon,
@@ -21,7 +19,10 @@ import {
 } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
-import { DateInput } from '@/components/ui/date-input';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useServices } from '@/hooks/use-services';
 import {
   Select,
   SelectContent,
@@ -33,7 +34,11 @@ import { TaskSheet } from '@/components/tasks/TaskSheet';
 import { ServiceBadge } from '@/components/ServiceBadge';
 import { StatusBadge } from '@/components/StatusBadge';
 import { useServiceStages } from '@/hooks/use-service-stages';
-import { useTasks, useUpdateTask } from '@/hooks/use-tasks';
+import {
+  useTasks,
+  useUpdateTask,
+  type FetchTasksParams,
+} from '@/hooks/use-tasks';
 import { groupTasks, taskGroup } from '@/lib/tasks';
 import { cn } from '@/lib/utils';
 import { toTitleCase } from '@/lib/utils/string';
@@ -55,73 +60,75 @@ function initials(name: string | null | undefined): string {
   return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase();
 }
 
-type DueFilter =
-  | 'any'
-  | 'overdue'
-  | 'today'
-  | 'week'
-  | 'month'
-  | 'none'
-  | 'custom';
+const STATUS_OPTIONS = [
+  { value: 'open', label: 'Open' },
+  { value: 'todo', label: 'To do' },
+  { value: 'in_progress', label: 'In progress' },
+  { value: 'waiting', label: 'Waiting' },
+  { value: 'done', label: 'Done' },
+  { value: 'delayed', label: 'Delayed' },
+  { value: 'abandoned', label: 'Abandoned' },
+  { value: 'all', label: 'All statuses' },
+] as const;
 
-const DUE_OPTIONS: { value: DueFilter; label: string }[] = [
-  { value: 'any', label: 'Any due date' },
+const DATE_OPTIONS = [
+  { value: 'any', label: 'Any date' },
   { value: 'overdue', label: 'Overdue' },
   { value: 'today', label: 'Due today' },
   { value: 'week', label: 'Due this week' },
   { value: 'month', label: 'Due this month' },
   { value: 'none', label: 'No due date' },
-  { value: 'custom', label: 'Custom range' },
-];
+  { value: 'dueAt', label: 'Due date range' },
+  { value: 'completedAt', label: 'Completion date range' },
+  { value: 'createdAt', label: 'Created date range' },
+] as const;
 
-type PartyFilter = 'any' | 'people' | 'businesses';
+type StatusFilter = (typeof STATUS_OPTIONS)[number]['value'];
+type DateFilter = (typeof DATE_OPTIONS)[number]['value'];
+type PartyFilter = NonNullable<FetchTasksParams['party']> | 'any';
 
-const ANY_SERVICE = '__any__';
-
-interface Filters {
-  due: DueFilter;
-  from?: Date;
-  to?: Date;
-  service: string;
-  party: PartyFilter;
+function isDateRange(date: DateFilter) {
+  return date === 'dueAt' || date === 'completedAt' || date === 'createdAt';
 }
 
-const NO_FILTERS: Filters = { due: 'any', service: ANY_SERVICE, party: 'any' };
-
-function matchesDue(task: Task, f: Filters, now: Date): boolean {
-  if (f.due === 'any') return true;
-  if (f.due === 'none') return !task.dueAt;
-  if (!task.dueAt) return false;
-  const due = new Date(task.dueAt);
-  switch (f.due) {
+function dateParams(
+  date: DateFilter,
+  from: string,
+  to: string,
+): FetchTasksParams {
+  if (date === 'any') return {};
+  const now = new Date();
+  const today = startOfDay(now).toISOString();
+  switch (date) {
+    case 'none':
+      return { dateField: 'dueAt', undated: true };
     case 'overdue':
-      return due < startOfDay(now);
+      return {
+        dateField: 'dueAt',
+        dateTo: new Date(Date.parse(today) - 1).toISOString(),
+      };
     case 'today':
-      return due >= startOfDay(now) && due <= endOfDay(now);
     case 'week':
-      return (
-        due >= startOfDay(now) && due <= endOfWeek(now, { weekStartsOn: 1 })
-      );
-    case 'month':
-      return due >= startOfDay(now) && due <= endOfMonth(now);
-    case 'custom':
-      return (
-        (!f.from || due >= startOfDay(f.from)) &&
-        (!f.to || due <= endOfDay(f.to))
-      );
+    case 'month': {
+      const end =
+        date === 'today'
+          ? endOfDay(now)
+          : date === 'week'
+            ? endOfWeek(now, { weekStartsOn: 1 })
+            : endOfMonth(now);
+      return { dateField: 'dueAt', dateFrom: today, dateTo: end.toISOString() };
+    }
+    default:
+      return {
+        dateField: date,
+        dateFrom: from
+          ? startOfDay(new Date(from + 'T00:00:00')).toISOString()
+          : undefined,
+        dateTo: to
+          ? endOfDay(new Date(to + 'T00:00:00')).toISOString()
+          : undefined,
+      };
   }
-}
-
-function matchesFilters(task: Task, f: Filters, now: Date): boolean {
-  if (!matchesDue(task, f, now)) return false;
-  if (f.service !== ANY_SERVICE && task.serviceName !== f.service) {
-    return false;
-  }
-  if (f.party === 'businesses' && !task.businessName) return false;
-  if (f.party === 'people' && (task.businessName || !task.accountName)) {
-    return false;
-  }
-  return true;
 }
 
 function dueLabel(iso: string): string {
@@ -162,7 +169,7 @@ function RowStatus({ task }: { task: Task }) {
       >
         <SelectTrigger
           size='sm'
-          className='h-auto w-auto border-0 bg-transparent p-0 shadow-none'
+          className='h-auto w-fit max-w-full min-w-0 border-0 bg-transparent p-0 shadow-none [&>span]:min-w-0 [&>span]:whitespace-normal'
           aria-label={`Stage of "${task.title}"`}
         >
           <StatusBadge
@@ -208,7 +215,7 @@ function RowStatus({ task }: { task: Task }) {
     >
       <SelectTrigger
         size='sm'
-        className='h-auto w-auto border-0 bg-transparent p-0 shadow-none'
+        className='h-auto w-fit max-w-full min-w-0 border-0 bg-transparent p-0 shadow-none [&>span]:min-w-0 [&>span]:whitespace-normal'
         aria-label={`Status of "${task.title}"`}
       >
         <StatusBadge kind='task' status={current} />
@@ -227,21 +234,24 @@ function RowStatus({ task }: { task: Task }) {
 function TaskRow({
   task,
   showParty,
+  showCompletedDate,
   onOpen,
 }: {
   task: Task;
   showParty: boolean;
+  showCompletedDate: boolean;
   onOpen: () => void;
 }) {
   const update = useUpdateTask();
   const done = task.status === 'done';
   const overdue = !done && taskGroup(task) === 'overdue';
   const party = task.businessName ?? task.accountName;
+  const date = showCompletedDate ? task.completedAt : task.dueAt;
 
   return (
-    <li className='group flex items-start gap-4 border-b border-neutral-100 px-5 py-4 last:border-b-0 hover:bg-neutral-50/80'>
+    <li className='grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 border-b px-3 py-3 last:border-b-0 hover:bg-neutral-50 sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,8rem)_minmax(0,10rem)_6rem] sm:items-center sm:px-4'>
       <Checkbox
-        className={cn('mt-0.5', task.serviceId && 'invisible')}
+        className={cn('mt-1 sm:mt-0', task.serviceId && 'invisible')}
         checked={done}
         disabled={update.isPending || !!task.serviceId}
         aria-label={done ? 'Mark as not done' : 'Mark as done'}
@@ -255,13 +265,13 @@ function TaskRow({
       <button
         type='button'
         onClick={onOpen}
-        className='flex min-w-0 flex-1 cursor-pointer items-start gap-4 text-left'
+        className='flex min-w-0 cursor-pointer rounded-sm text-left focus-visible:outline-ring'
       >
         <span className='flex min-w-0 flex-1 flex-col gap-1'>
           <span
             className={cn(
-              'truncate text-[15px] leading-snug text-neutral-900',
-              done && 'text-neutral-400 line-through',
+              'line-clamp-2 text-base leading-snug font-medium text-neutral-900',
+              done && 'text-neutral-700',
             )}
           >
             {task.title}
@@ -275,8 +285,9 @@ function TaskRow({
           </span>
           {((showParty && party) ||
             task.serviceName ||
+            task.subitems ||
             (task.waitingOn && !done)) && (
-            <span className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-500'>
+            <span className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-neutral-600'>
               {showParty && party && (
                 <span className='flex min-w-0 items-center gap-1 text-purple'>
                   {task.businessName ? (
@@ -304,43 +315,163 @@ function TaskRow({
           )}
         </span>
       </button>
-      <span className='shrink-0 pt-0.5'>
+      <div className='col-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 sm:col-span-3 sm:col-start-auto sm:grid sm:grid-cols-subgrid'>
         <RowStatus task={task} />
-      </span>
-      <button
-        type='button'
-        onClick={onOpen}
-        className='flex shrink-0 cursor-pointer items-start gap-4 text-left'
-      >
-        <span className='flex w-40 shrink-0 items-center gap-2 max-sm:w-auto'>
+        <span className='flex min-w-0 items-center gap-2'>
           <span
             aria-hidden='true'
             className='flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-soft text-[11px] font-semibold text-brand'
           >
             {initials(task.assigneeName)}
           </span>
-          <span className='truncate text-sm text-neutral-700 max-sm:sr-only'>
+          <span className='truncate text-sm text-neutral-700'>
             {task.assigneeName ?? 'Unassigned'}
           </span>
         </span>
         <span
           className={cn(
-            'w-20 shrink-0 pt-1 text-right text-xs tabular-nums',
-            overdue ? 'font-medium text-red-700' : 'text-neutral-500',
+            'text-sm tabular-nums sm:text-right',
+            overdue ? 'font-medium text-red-700' : 'text-neutral-600',
           )}
         >
-          {task.dueAt ? dueLabel(task.dueAt) : 'No date'}
+          {date ? dueLabel(date) : 'No date'}
         </span>
-      </button>
+      </div>
     </li>
   );
 }
 
-/**
- * Compact task list grouped into Overdue, Today, This week, Later, No due
- * date and Waiting on others, with a collapsible Done section. Clicking a
- * task opens it in a side sheet.
- */
+const PAGE_SIZE = 50;
+
+function WorkResults({
+  params,
+  showParty,
+  onOpen,
+}: {
+  params: FetchTasksParams;
+  showParty: boolean;
+  onOpen: (id: number) => void;
+}) {
+  const [page, setPage] = useState(0);
+  const { data, isPending, isError, refetch } = useTasks({
+    ...params,
+    limit: PAGE_SIZE,
+    offset: page * PAGE_SIZE,
+  });
+  const rows = data?.tasks ?? [];
+  const doneView = params.status === 'done';
+  const groups = groupTasks(rows.filter((task) => task.status !== 'done'));
+  const completed = rows.filter((task) => task.status === 'done');
+  const total = data?.total ?? 0;
+
+  if (isPending) {
+    return (
+      <div aria-label='Loading work' role='status' className='space-y-2 p-4'>
+        <Skeleton className='h-12 w-full' />
+        <Skeleton className='h-12 w-full' />
+        <Skeleton className='h-12 w-full' />
+      </div>
+    );
+  }
+  if (isError) {
+    return (
+      <div role='alert' className='flex items-center gap-2 p-4 text-sm'>
+        Couldn&apos;t load work.
+        <Button variant='outline' size='sm' onClick={() => refetch()}>
+          Retry
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      {rows.length === 0 ? (
+        <div className='flex flex-col items-center gap-2 px-4 py-10 text-center'>
+          <ClipboardListIcon
+            className='size-6 text-neutral-500'
+            aria-hidden='true'
+          />
+          <p className='font-medium'>
+            {page > 0 ? 'No items on this page' : 'No matching work'}
+          </p>
+          <p className='text-sm text-neutral-600'>
+            {page > 0
+              ? 'Go back to see the remaining items.'
+              : 'Try another status, date range, or search.'}
+          </p>
+        </div>
+      ) : (
+        <>
+          <div className='flex justify-between gap-3 px-3 py-2 text-sm text-neutral-600 sm:px-4'>
+            <p role='status'>
+              {total} {total === 1 ? 'item' : 'items'}
+            </p>
+            <span className='hidden sm:block'>
+              {doneView ? 'Completed' : 'Due date'}
+            </span>
+          </div>
+          {[
+            ...groups,
+            ...(completed.length
+              ? [{ key: 'done', label: 'Done', tasks: completed }]
+              : []),
+          ].map((group) => (
+            <section key={group.key}>
+              <h3
+                className={cn(
+                  'border-y bg-neutral-50 px-3 py-2 text-sm font-semibold sm:px-4',
+                  group.key === 'overdue' && 'text-red-700',
+                )}
+              >
+                {group.label}
+              </h3>
+              <ul>
+                {group.tasks.map((task) => (
+                  <TaskRow
+                    key={task.id}
+                    task={task}
+                    showParty={showParty}
+                    showCompletedDate={doneView}
+                    onOpen={() => onOpen(task.id)}
+                  />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </>
+      )}
+      {(page > 0 || data?.hasMore) && (
+        <div className='flex flex-wrap items-center justify-between gap-2 border-t p-3 text-sm text-neutral-600'>
+          <span>
+            {rows.length
+              ? `${page * PAGE_SIZE + 1}–${page * PAGE_SIZE + rows.length} of ${total}`
+              : `Page ${page + 1}`}
+          </span>
+          <div className='flex gap-2'>
+            <Button
+              variant='outline'
+              size='sm'
+              disabled={page === 0}
+              onClick={() => setPage(page - 1)}
+            >
+              Previous
+            </Button>
+            <Button
+              variant='outline'
+              size='sm'
+              disabled={!data?.hasMore}
+              onClick={() => setPage(page + 1)}
+            >
+              Next
+            </Button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 export function TasksList({
   accountId,
   businessId,
@@ -349,232 +480,235 @@ export function TasksList({
   showParty = !accountId && !businessId,
 }: TasksListProps) {
   const [search, setSearch] = useState('');
-  const [showDone, setShowDone] = useState(false);
+  const term = useDeferredValue(search.trim());
+  const [status, setStatus] = useState<StatusFilter>('open');
+  const [date, setDate] = useState<DateFilter>('any');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [service, setService] = useState('any');
+  const [party, setParty] = useState<PartyFilter>('any');
   const [openTaskId, setOpenTaskId] = useState<number | null>(null);
-  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
-  const setFilter = (patch: Partial<Filters>) =>
-    setFilters((f) => ({ ...f, ...patch }));
+  const { data: services } = useServices({ limit: 1000 });
+  const [stage, setStage] = useState('any');
+  const { data: stages = [] } = useServiceStages(
+    service === 'any' ? null : Number(service),
+  );
+  const rangeId = useId();
+  const invalidRange = isDateRange(date) && from && to && from > to;
   const filtered =
-    filters.due !== 'any' ||
-    filters.service !== ANY_SERVICE ||
-    filters.party !== 'any';
+    search ||
+    status !== 'open' ||
+    date !== 'any' ||
+    service !== 'any' ||
+    party !== 'any';
 
-  const base = {
+  const params: FetchTasksParams = {
     accountId,
     businessId,
     scope,
     assignedTo,
     topLevel: true,
-    search: search || undefined,
+    search: term || undefined,
+    status:
+      status === 'all' ? undefined : status === 'waiting' ? 'open' : status,
+    waiting:
+      status === 'waiting'
+        ? true
+        : status === 'todo' ||
+            status === 'in_progress' ||
+            status === 'delayed' ||
+            status === 'abandoned'
+          ? false
+          : undefined,
+    sort: status === 'done' ? 'completed' : undefined,
+    serviceId: service === 'any' ? undefined : Number(service),
+    stageId: stage === 'any' ? undefined : Number(stage),
+    party: party === 'any' ? undefined : party,
+    ...dateParams(date, from, to),
   };
-  const { data: open, isLoading } = useTasks({
-    ...base,
-    status: 'open',
-    limit: 500,
-  });
-  const { data: done, isLoading: doneLoading } = useTasks({
-    ...base,
-    status: 'done',
-    sort: 'completed',
-    limit: 25,
-  });
-
-  // Services that appear on the loaded tasks, for the service filter.
-  const services = useMemo(() => {
-    const names = new Set<string>();
-    for (const t of [...(open?.tasks ?? []), ...(done?.tasks ?? [])]) {
-      if (t.serviceName) names.add(t.serviceName);
-    }
-    return [...names].sort((a, b) => a.localeCompare(b));
-  }, [open, done]);
-
-  const groups = useMemo(() => {
-    const now = new Date();
-    return groupTasks(
-      (open?.tasks ?? []).filter((t) => matchesFilters(t, filters, now)),
-      now,
-    );
-  }, [open, filters]);
-  // Already newest-completed first from the API.
-  const doneTasks = useMemo(() => {
-    const now = new Date();
-    return (done?.tasks ?? []).filter((t) => matchesFilters(t, filters, now));
-  }, [done, filters]);
 
   return (
-    <div className='flex flex-col gap-5'>
-      <div className='relative'>
-        <SearchIcon
-          size={16}
-          className='absolute top-1/2 left-3 -translate-y-1/2 text-neutral-400'
-        />
-        <input
-          type='text'
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder='Search tasks...'
-          className='h-9 w-full rounded-md border border-input bg-transparent pr-3 pl-9 text-sm shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50'
-        />
-      </div>
-
-      <div className='-mt-2 flex flex-wrap items-center gap-2'>
-        <Select
-          value={filters.due}
-          onValueChange={(v) => setFilter({ due: v as DueFilter })}
-        >
-          <SelectTrigger size='sm' aria-label='Due date'>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {DUE_OPTIONS.map((o) => (
-              <SelectItem key={o.value} value={o.value}>
-                {o.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {filters.due === 'custom' && (
-          <div className='flex items-center gap-2 text-sm text-neutral-500'>
-            <div className='w-36'>
-              <DateInput
-                value={filters.from}
-                onChange={(d) => setFilter({ from: d })}
-                placeholder='From'
-              />
-            </div>
-            <span>to</span>
-            <div className='w-36'>
-              <DateInput
-                value={filters.to}
-                onChange={(d) => setFilter({ to: d })}
-                placeholder='To'
-              />
-            </div>
+    <div className='overflow-hidden rounded-xl border bg-background'>
+      <div className='space-y-3 border-b bg-neutral-50/60 p-3 sm:p-4'>
+        <div className='flex flex-wrap items-center gap-2'>
+          <div className='relative w-full sm:w-auto sm:min-w-52 sm:flex-1'>
+            <SearchIcon
+              size={16}
+              className='pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-neutral-500'
+            />
+            <Input
+              type='search'
+              aria-label='Search work'
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder='Search work'
+              className='h-9 bg-background pl-9'
+            />
           </div>
-        )}
-        {services.length > 0 && (
           <Select
-            value={filters.service}
-            onValueChange={(v) => setFilter({ service: v })}
+            value={status}
+            onValueChange={(v) => {
+              setStatus(v as StatusFilter);
+              if (date === 'completedAt' && v !== 'done' && v !== 'all')
+                setDate('any');
+            }}
           >
-            <SelectTrigger size='sm' aria-label='Service'>
+            <SelectTrigger aria-label='Status' className='h-9 bg-background'>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ANY_SERVICE}>Any service</SelectItem>
-              {services.map((name) => (
-                <SelectItem key={name} value={name}>
-                  {name}
+              {STATUS_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-        )}
-        {showParty && (
           <Select
-            value={filters.party}
-            onValueChange={(v) => setFilter({ party: v as PartyFilter })}
+            value={date}
+            onValueChange={(v) => {
+              setDate(v as DateFilter);
+              setFrom('');
+              setTo('');
+              if (v === 'completedAt') setStatus('done');
+            }}
           >
-            <SelectTrigger size='sm' aria-label='Linked to'>
+            <SelectTrigger
+              aria-label='Date filter'
+              className='h-9 bg-background'
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value='any'>People and businesses</SelectItem>
-              <SelectItem value='people'>People only</SelectItem>
-              <SelectItem value='businesses'>Businesses only</SelectItem>
+              {DATE_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
-        )}
-        {filtered && (
-          <Button
-            variant='ghost'
-            size='sm'
-            className='cursor-pointer text-neutral-500'
-            onClick={() => setFilters(NO_FILTERS)}
+          <Select
+            value={service}
+            onValueChange={(value) => {
+              setService(value);
+              setStage('any');
+            }}
           >
-            <XIcon /> Clear filters
-          </Button>
+            <SelectTrigger
+              aria-label='Service'
+              className='h-9 max-w-full bg-background'
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value='any'>Any service</SelectItem>
+              {services?.services.map((item) => (
+                <SelectItem key={item.id} value={String(item.id)}>
+                  {item.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {stages.length > 0 && (
+            <Select value={stage} onValueChange={setStage}>
+              <SelectTrigger
+                aria-label='Stage'
+                className='h-9 max-w-full bg-background'
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value='any'>Any stage</SelectItem>
+                {stages.map((item) => (
+                  <SelectItem key={item.id} value={String(item.id)}>
+                    {item.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          {showParty && (
+            <Select
+              value={party}
+              onValueChange={(v) => setParty(v as PartyFilter)}
+            >
+              <SelectTrigger
+                aria-label='Linked to'
+                className='h-9 bg-background'
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value='any'>Any client or business</SelectItem>
+                <SelectItem value='people'>Clients only</SelectItem>
+                <SelectItem value='businesses'>Businesses only</SelectItem>
+              </SelectContent>
+            </Select>
+          )}
+          {filtered && (
+            <Button
+              variant='ghost'
+              size='sm'
+              onClick={() => {
+                setSearch('');
+                setStatus('open');
+                setDate('any');
+                setFrom('');
+                setTo('');
+                setService('any');
+                setStage('any');
+                setParty('any');
+              }}
+            >
+              <XIcon /> Clear filters
+            </Button>
+          )}
+        </div>
+
+        {isDateRange(date) && (
+          <div className='flex flex-wrap items-end gap-3'>
+            <div className='space-y-1.5'>
+              <Label htmlFor={`${rangeId}-from`}>From</Label>
+              <Input
+                id={`${rangeId}-from`}
+                type='date'
+                value={from}
+                aria-invalid={!!invalidRange}
+                onChange={(e) => setFrom(e.target.value)}
+                className='bg-background'
+              />
+            </div>
+            <div className='space-y-1.5'>
+              <Label htmlFor={`${rangeId}-to`}>To</Label>
+              <Input
+                id={`${rangeId}-to`}
+                type='date'
+                value={to}
+                aria-invalid={!!invalidRange}
+                onChange={(e) => setTo(e.target.value)}
+                className='bg-background'
+              />
+            </div>
+            {invalidRange && (
+              <p role='alert' className='text-sm text-destructive'>
+                The end date must be on or after the start date.
+              </p>
+            )}
+          </div>
         )}
       </div>
 
-      {isLoading ? (
-        <div className='flex items-center gap-2 py-8 text-sm text-neutral-500'>
-          <Loader2 className='size-4 animate-spin text-purple' /> Loading
-          tasks...
-        </div>
-      ) : groups.length === 0 ? (
-        <p className='py-8 text-center text-sm text-neutral-500'>
-          {search
-            ? `No open tasks match "${search}".`
-            : filtered
-              ? 'No open tasks match these filters.'
-              : 'No open tasks.'}
-        </p>
-      ) : (
-        groups.map((g) => (
-          <section key={g.key}>
-            <h4
-              className={cn(
-                'mb-2 flex items-center gap-2 px-1 text-sm font-semibold',
-                g.key === 'overdue' ? 'text-red-700' : 'text-neutral-900',
-              )}
-            >
-              {g.label}
-              <span className='rounded-full bg-neutral-100 px-1.5 text-xs font-medium text-neutral-600 tabular-nums'>
-                {g.tasks.length}
-              </span>
-            </h4>
-            <ul className='overflow-hidden rounded-xl border bg-white'>
-              {g.tasks.map((t) => (
-                <TaskRow
-                  key={t.id}
-                  task={t}
-                  showParty={showParty}
-                  onOpen={() => setOpenTaskId(t.id)}
-                />
-              ))}
-            </ul>
-          </section>
-        ))
+      {!invalidRange && (
+        <WorkResults
+          key={JSON.stringify(params)}
+          params={params}
+          showParty={showParty}
+          onOpen={setOpenTaskId}
+        />
       )}
-
-      <section>
-        <button
-          type='button'
-          onClick={() => setShowDone((v) => !v)}
-          className='flex cursor-pointer items-center gap-1 px-1 text-sm font-medium text-neutral-500 hover:text-neutral-900'
-        >
-          {showDone ? (
-            <ChevronDownIcon size={14} />
-          ) : (
-            <ChevronRightIcon size={14} />
-          )}
-          Recently done {done ? `(${done.total})` : ''}
-        </button>
-        {showDone &&
-          (doneLoading ? (
-            <Loader2 className='m-2 size-4 animate-spin text-purple' />
-          ) : doneTasks.length === 0 ? (
-            <p className='px-2 py-3 text-sm text-neutral-500'>
-              Nothing done yet.
-            </p>
-          ) : (
-            <ul className='mt-2 overflow-hidden rounded-xl border bg-white'>
-              {doneTasks.map((t) => (
-                <TaskRow
-                  key={t.id}
-                  task={t}
-                  showParty={showParty}
-                  onOpen={() => setOpenTaskId(t.id)}
-                />
-              ))}
-            </ul>
-          ))}
-      </section>
-
       <TaskSheet
         taskId={openTaskId}
-        onOpenChange={(o) => !o && setOpenTaskId(null)}
+        onOpenChange={(open) => !open && setOpenTaskId(null)}
       />
     </div>
   );

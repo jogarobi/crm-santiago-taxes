@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { format, isThisYear } from 'date-fns';
-import { CheckCircle2Icon } from 'lucide-react';
+import { BriefcaseIcon, CheckCircle2Icon } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -13,12 +13,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { StatusBadge } from '@/components/StatusBadge';
+import { ServiceBadge } from '@/components/ServiceBadge';
+import { Button } from '@/components/ui/button';
 import { TaskSheet } from '@/components/tasks/TaskSheet';
 import { useStaff } from '@/hooks/use-staff';
 import { useTasks, useUpdateTask } from '@/hooks/use-tasks';
 import { taskGroup } from '@/lib/tasks';
 import { cn } from '@/lib/utils';
-import { Card, Pill } from '@/components/home/ui';
+import { Card } from '@/components/home/ui';
 
 const ME = 'me';
 const SHOW = 6;
@@ -29,27 +32,30 @@ export function TasksCard({ onCreate }: { onCreate: () => void }) {
   const [who, setWho] = useState(ME);
   const [openId, setOpenId] = useState<number | null>(null);
   const update = useUpdateTask();
-  const { data, isLoading } = useTasks({
+  const { data, isLoading, isError, refetch } = useTasks({
     status: 'open',
-    limit: 200,
-    ...(who === ME ? { scope: 'mine' as const } : { assignedTo: who }),
+    topLevel: true,
+    limit: SHOW,
+    ...(who === ME
+      ? { scope: 'mine' as const }
+      : { assignedTo: who === 'everyone' ? undefined : who }),
   });
 
-  const tasks = (data?.tasks ?? []).filter((t) => !t.waitingOn);
-  const overdue = tasks.filter((t) => taskGroup(t) === 'overdue').length;
-  const today = tasks.filter((t) => taskGroup(t) === 'today').length;
+  const tasks = data?.tasks ?? [];
+  const workHref = who === ME ? '/tasks' : `/tasks?staff=${who}`;
 
   return (
     <Card className='flex flex-col gap-3'>
-      <div className='flex items-center justify-between gap-2'>
-        <h2 className='font-semibold text-neutral-900'>Tasks</h2>
+      <div className='flex flex-wrap items-center justify-between gap-2'>
+        <h2 className='font-semibold text-neutral-900'>Work</h2>
         <div className='flex items-center gap-2'>
           <Select value={who} onValueChange={setWho}>
-            <SelectTrigger size='sm' className='w-36 text-xs'>
+            <SelectTrigger size='sm' className='w-36' aria-label='Whose work'>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={ME}>Mine</SelectItem>
+              <SelectItem value='everyone'>Everyone</SelectItem>
               {(staffData?.data ?? []).map((s) => (
                 <SelectItem key={s.id} value={String(s.id)}>
                   {s.firstName} {s.lastName}
@@ -57,77 +63,108 @@ export function TasksCard({ onCreate }: { onCreate: () => void }) {
               ))}
             </SelectContent>
           </Select>
-          <Link href='/tasks' className='text-sm text-purple hover:underline'>
-            All
+          <Link href={workHref} className='text-sm text-purple hover:underline'>
+            View work
           </Link>
         </div>
       </div>
 
-      {!isLoading && (overdue > 0 || today > 0) && (
-        <div className='flex gap-2'>
-          {overdue > 0 && <Pill tone='red'>{overdue} overdue</Pill>}
-          {today > 0 && <Pill tone='amber'>{today} due today</Pill>}
-        </div>
-      )}
-
       {isLoading ? (
         <Skeleton className='h-16 w-full' />
+      ) : isError ? (
+        <div role='alert' className='flex items-center gap-2 text-sm'>
+          Couldn&apos;t load work.
+          <Button size='sm' variant='outline' onClick={() => refetch()}>
+            Retry
+          </Button>
+        </div>
       ) : tasks.length === 0 ? (
         <div className='flex items-center gap-2 py-2 text-sm text-neutral-600'>
           <CheckCircle2Icon className='size-5 text-emerald-500' />
-          All caught up.
+          No open work.
           <button
             type='button'
             onClick={onCreate}
             className='cursor-pointer text-purple hover:underline'
           >
-            Create task
+            New work item
           </button>
         </div>
       ) : (
-        <ul className='flex flex-col'>
-          {tasks.slice(0, SHOW).map((t) => {
+        <ul className='divide-y'>
+          {tasks.map((t) => {
             const late = taskGroup(t) === 'overdue';
             return (
-              <li key={t.id} className='flex items-center gap-3 py-1.5'>
-                <Checkbox
-                  aria-label='Mark as done'
-                  onCheckedChange={() =>
-                    update.mutate({ taskId: t.id, data: { status: 'done' } })
-                  }
-                />
+              <li key={t.id} className='flex items-start gap-3 py-3'>
+                {t.serviceId ? (
+                  <BriefcaseIcon
+                    className='mt-1 size-4 shrink-0 text-brand'
+                    aria-hidden='true'
+                  />
+                ) : (
+                  <Checkbox
+                    className='mt-1'
+                    aria-label={`Mark "${t.title}" as done`}
+                    disabled={update.isPending}
+                    onCheckedChange={() =>
+                      update.mutate({ taskId: t.id, data: { status: 'done' } })
+                    }
+                  />
+                )}
                 <button
                   type='button'
                   onClick={() => setOpenId(t.id)}
-                  className='min-w-0 flex-1 cursor-pointer truncate text-left text-sm text-neutral-800 hover:text-purple'
+                  className='min-w-0 flex-1 cursor-pointer rounded-sm text-left hover:text-brand focus-visible:outline-ring'
                 >
-                  {t.title}
-                </button>
-                {t.dueAt && (
-                  <span
-                    className={cn(
-                      'shrink-0 text-xs',
-                      late ? 'font-medium text-rose-600' : 'text-neutral-500',
+                  <span className='line-clamp-2 text-base leading-snug font-medium'>
+                    {t.title}
+                  </span>
+                  <span className='mt-1.5 flex flex-wrap items-center gap-1.5'>
+                    {t.serviceName && <ServiceBadge name={t.serviceName} />}
+                    {t.serviceId ? (
+                      <StatusBadge
+                        kind='case'
+                        stage={t.stageName ?? null}
+                        closed={false}
+                      />
+                    ) : (
+                      <StatusBadge
+                        kind='task'
+                        status={t.waitingOn ? 'waiting' : t.status}
+                      />
                     )}
-                  >
-                    {format(
-                      new Date(t.dueAt),
-                      isThisYear(new Date(t.dueAt)) ? 'MMM d' : 'MMM d, yyyy',
+                    {t.dueAt && (
+                      <span
+                        className={cn(
+                          'text-sm',
+                          late
+                            ? 'font-medium text-red-700'
+                            : 'text-neutral-600',
+                        )}
+                      >
+                        Due{' '}
+                        {format(
+                          new Date(t.dueAt),
+                          isThisYear(new Date(t.dueAt))
+                            ? 'MMM d'
+                            : 'MMM d, yyyy',
+                        )}
+                      </span>
                     )}
                   </span>
-                )}
+                </button>
               </li>
             );
           })}
-          {tasks.length > SHOW && (
-            <Link
-              href='/tasks'
-              className='pt-1 text-xs text-neutral-500 hover:underline'
-            >
-              +{tasks.length - SHOW} more
-            </Link>
-          )}
         </ul>
+      )}
+      {data?.hasMore && (
+        <Link
+          href={workHref}
+          className='self-start text-sm text-brand hover:underline'
+        >
+          View {data.total - tasks.length} more
+        </Link>
       )}
       <TaskSheet taskId={openId} onOpenChange={(o) => !o && setOpenId(null)} />
     </Card>

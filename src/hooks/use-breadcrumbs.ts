@@ -124,7 +124,7 @@ export function useBreadcrumbs(): PageInfo {
         title: 'Tasks',
         breadcrumbs: [
           { label: 'Home', href: '/' },
-          { label: 'Tasks', href: '/tasks' },
+          { label: 'Work', href: '/tasks' },
         ],
       };
     }

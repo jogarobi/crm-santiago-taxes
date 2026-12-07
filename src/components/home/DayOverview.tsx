@@ -253,7 +253,7 @@ function DayActivity({ from, to }: { from: string; to: string }) {
           Nothing logged this day.
         </p>
       ) : (
-        <ul className='flex flex-col'>
+        <ul className='divide-y divide-neutral-100'>
           {shown.map((e) => (
             <ActivityRow key={e.id} entry={e} />
           ))}
@@ -297,16 +297,16 @@ function ActivityRow({ entry: e }: { entry: HistoryEntry }) {
     </>
   );
   return (
-    <li className='flex items-start gap-4 py-2'>
-      <span className='w-16 shrink-0 pt-0.5 text-sm text-neutral-500 tabular-nums'>
+    <li className='flex items-start gap-4 py-3'>
+      <span className='w-16 shrink-0 whitespace-nowrap pt-0.5 text-sm text-neutral-500 tabular-nums'>
         {format(new Date(e.occurredAt), 'h:mm a')}
       </span>
       <span className='mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-neutral-500'>
         {ACTIVITY_ICON[e.category]}
       </span>
       <div className='min-w-0 flex-1'>
-        <p className='truncate text-sm text-neutral-900'>{e.title}</p>
-        <p className='truncate text-xs text-neutral-500'>
+        <p className='line-clamp-2 text-base font-medium text-neutral-900'>{e.title}</p>
+        <p className='truncate text-sm text-neutral-500'>
           {party}
           {party && e.staffName && ' · '}
           {e.staffName && `by ${e.staffName.split(' ')[0]}`}
@@ -603,7 +603,7 @@ export function DayOverview({
           )}
           {shown.map((r) => (
             <li key={r.key} className='flex items-center gap-4 py-3'>
-              <span className='w-16 shrink-0 text-sm text-neutral-500 tabular-nums'>
+              <span className='w-16 shrink-0 whitespace-nowrap text-sm text-neutral-500 tabular-nums'>
                 {format(new Date(r.time), isDay ? 'h:mm a' : 'MMM d')}
               </span>
               <span

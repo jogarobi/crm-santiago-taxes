@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { PlusIcon, UsersIcon, XIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -28,9 +29,22 @@ const SCOPES: { value: TaskScope; label: string }[] = [
 const EVERYONE = 'everyone';
 
 export default function TasksPage() {
+  return (
+    <Suspense fallback={<h1 className='text-2xl font-semibold'>Work</h1>}>
+      <WorkPage />
+    </Suspense>
+  );
+}
+
+function WorkPage() {
+  const staffParam = useSearchParams().get('staff');
   const { data: staffData } = useStaff({ pageSize: 100 });
   const [scope, setScope] = useState<TaskScope>('mine');
-  const [teamView, setTeamView] = useState<string | null>(null);
+  const [teamView, setTeamView] = useState<string | null>(
+    staffParam === EVERYONE || (staffParam && /^[1-9][0-9]*$/.test(staffParam))
+      ? staffParam
+      : null,
+  );
   const [createOpen, setCreateOpen] = useState(false);
 
   useEffect(() => {
@@ -96,7 +110,7 @@ export default function TasksPage() {
         </div>
       </div>
 
-      <div className='flex flex-col gap-4 rounded-2xl border border-neutral-200/80 bg-white p-6 shadow-xs'>
+      <div className='flex flex-col gap-3'>
         {teamView && (
           <div className='flex flex-wrap items-center justify-between gap-3 rounded-xl bg-brand-soft px-4 py-3'>
             <p className='flex items-center gap-2.5 text-sm text-neutral-800'>
@@ -104,7 +118,7 @@ export default function TasksPage() {
               {teamView === EVERYONE ? (
                 <span>
                   Showing <strong className='font-semibold'>everyone’s</strong>{' '}
-                  open work
+                  work
                 </span>
               ) : (
                 <span>
@@ -126,12 +140,12 @@ export default function TasksPage() {
               className='cursor-pointer bg-white'
               onClick={() => setTeamView(null)}
             >
-              <XIcon /> Back to mine
+              <XIcon /> Back to my work
             </Button>
           </div>
         )}
         <TasksList
-          // Remount when the view changes so search and "done" reset.
+          // Remount when the view changes so filters reset.
           key={JSON.stringify({ scope, teamView })}
           {...listProps}
           showParty
