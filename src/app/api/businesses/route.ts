@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import {apiRequirePermission} from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { searchTerms } from '@/lib/server/search-terms';
 
 type ClientLite = { id: number; firstName: string; lastName: string };
 
@@ -41,14 +42,16 @@ export async function GET(request: Request) {
         { count: 'exact' }
       );
 
-    if (search && search.trim()) {
-      const term = search.trim();
-
-      // Businesses linked to clients whose name matches the search.
-      const { data: clientRows } = await supabaseAdmin
-        .from('Clients')
-        .select('id')
-        .or(`firstName.ilike.%${term}%,lastName.ilike.%${term}%`);
+    const terms = searchTerms(search);
+    if (terms.length > 0) {
+      // Businesses linked to clients whose name contains every word.
+      let clientQuery = supabaseAdmin.from('Clients').select('id');
+      for (const term of terms) {
+        clientQuery = clientQuery.or(
+          `firstName.ilike.%${term}%,lastName.ilike.%${term}%`,
+        );
+      }
+      const { data: clientRows } = await clientQuery;
       const clientIds = (clientRows ?? []).map((c) => c.id);
 
       let nameLinkedBusinessIds: number[] = [];
@@ -60,11 +63,13 @@ export async function GET(request: Request) {
         nameLinkedBusinessIds = (links ?? []).map((l) => l.businessId);
       }
 
-      const orParts = [`name.ilike.%${term}%`, `ein.ilike.%${term}%`];
-      if (nameLinkedBusinessIds.length > 0) {
-        orParts.push(`id.in.(${Array.from(new Set(nameLinkedBusinessIds)).join(',')})`);
+      // Every word must match the name or EIN, unless an owner matched.
+      const ownerIds = Array.from(new Set(nameLinkedBusinessIds));
+      for (const term of terms) {
+        const orParts = [`name.ilike.%${term}%`, `ein.ilike.%${term}%`];
+        if (ownerIds.length > 0) orParts.push(`id.in.(${ownerIds.join(',')})`);
+        query = query.or(orParts.join(','));
       }
-      query = query.or(orParts.join(','));
     }
 
     if (createdBy) {
