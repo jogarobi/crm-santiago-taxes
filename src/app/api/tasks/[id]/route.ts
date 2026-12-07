@@ -184,11 +184,7 @@ export async function PUT(request: Request, { params }: Params) {
     let stageMove: { from: string | null; to: string; moved: boolean } | null =
       null;
     if (stageId !== null) {
-      const { error: editError } = await supabaseAdmin
-        .from('Tasks')
-        .update(update)
-        .eq('id', taskId);
-      if (editError) throw editError;
+      // Move first: if the stage is refused, nothing has been saved yet.
       const me = await getCurrentStaff(session);
       const { data: move, error: moveError } = await supabaseAdmin.rpc(
         'move_task_stage',
@@ -214,6 +210,17 @@ export async function PUT(request: Request, { params }: Params) {
       stageMove = row
         ? { from: row.from_stage, to: row.to_stage, moved: row.moved }
         : null;
+
+      // Then the other edits, minus what the stage decides.
+      const edits: TaskUpdate = { ...update };
+      delete edits.status;
+      delete edits.completedAt;
+      if (row?.is_terminal) delete edits.waitingOn;
+      const { error: editError } = await supabaseAdmin
+        .from('Tasks')
+        .update(edits)
+        .eq('id', taskId);
+      if (editError) throw editError;
       saved = await supabaseAdmin
         .from('Tasks')
         .select(TASK_SELECT)
