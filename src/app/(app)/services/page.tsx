@@ -138,7 +138,7 @@ export default function ServicesPage() {
         )}
       </div>
 
-      <InputGroup className='h-10 bg-background sm:max-w-sm'>
+      <InputGroup className='h-10 bg-background'>
         <InputGroupInput
           aria-label='Search services'
           placeholder='Search services…'
