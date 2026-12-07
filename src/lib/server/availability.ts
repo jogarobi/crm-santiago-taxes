@@ -1,4 +1,5 @@
 import 'server-only';
+import type { Square } from 'square';
 import { square } from '@/app/api/clients';
 import { ttlCache } from '@/lib/server/ttl-cache';
 
@@ -22,6 +23,25 @@ export type AvailabilitySlotResult = {
 };
 
 const timeZoneCache = ttlCache<string>(6 * HOUR, 5);
+const bookableCache = ttlCache<Set<string>>(10 * 60 * 1000, 2);
+
+/**
+ * Team members Square lets customers book. A Staff row's squareId can point
+ * at someone who isn't bookable, and Square rejects the whole search if one
+ * of them is in the filter.
+ */
+async function bookableTeamMemberIds(): Promise<Set<string>> {
+  return bookableCache('bookable', async () => {
+    const ids = new Set<string>();
+    const pages = await square.bookings.teamMemberProfiles.list({
+      bookableOnly: true,
+    });
+    for await (const profile of pages) {
+      if (profile.teamMemberId) ids.add(profile.teamMemberId);
+    }
+    return ids;
+  });
+}
 
 /** The Square location's IANA time zone, cached for a few hours. */
 export async function locationTimeZone(): Promise<string> {
@@ -94,12 +114,18 @@ export async function searchAvailability({
     windows.push([s, Math.max(e, s + MIN_WINDOW)]);
   }
 
-  const segmentFilters = segments.map((seg) => ({
-    serviceVariationId: seg.serviceVariationId,
-    ...(seg.teamMemberIds.length > 0
-      ? { teamMemberIdFilter: { any: seg.teamMemberIds } }
-      : {}),
-  }));
+  // Keep only bookable team members. A segment whose chosen staff are all
+  // unbookable has no availability at all.
+  const bookable = await bookableTeamMemberIds();
+  const segmentFilters: Square.SegmentFilter[] = [];
+  for (const seg of segments) {
+    const team = seg.teamMemberIds.filter((id) => bookable.has(id));
+    if (seg.teamMemberIds.length > 0 && team.length === 0) return [];
+    segmentFilters.push({
+      serviceVariationId: seg.serviceVariationId,
+      ...(team.length > 0 ? { teamMemberIdFilter: { any: team } } : {}),
+    });
+  }
 
   const responses = await Promise.all(
     windows.map(([s, e]) =>
