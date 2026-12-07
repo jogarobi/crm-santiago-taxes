@@ -20,6 +20,8 @@ export type MatchSummary = {
   alreadyDecided: number;
   toLink: number;
   toReview: number;
+  /** Older duplicate Square customers of a client that gets (or has) a link. */
+  duplicates: number;
   noMatch: number;
 };
 
@@ -103,7 +105,9 @@ export async function computeSquareMatches(): Promise<{
   const linkedClientIds = new Set(linkedClients.map((c) => c.id));
   const decidedIds = new Set(decided.map((d) => d.squareCustomerId));
 
-  type Candidate = Omit<MatchRow, 'status' | 'clientId'>;
+  type Candidate = Omit<MatchRow, 'status' | 'clientId'> & {
+    updatedAt: string;
+  };
   const candidates: Candidate[] = [];
   const summary: MatchSummary = {
     squareCustomers: 0,
@@ -111,6 +115,7 @@ export async function computeSquareMatches(): Promise<{
     alreadyDecided: 0,
     toLink: 0,
     toReview: 0,
+    duplicates: 0,
     noMatch: 0,
   };
 
@@ -145,33 +150,64 @@ export async function computeSquareMatches(): Promise<{
         '',
       squarePhone: customer.phoneNumber ?? null,
       squareEmail: customer.emailAddress ?? null,
+      updatedAt: customer.updatedAt ?? customer.createdAt ?? '',
       candidateClientIds: Array.from(ids),
       matchedOn: viaPhone && viaEmail ? 'both' : viaPhone ? 'phone' : 'email',
     });
   }
 
-  // How many customers point at each client: a client claimed by two Square
-  // customers (duplicates in Square) needs a person to choose.
-  const claims = new Map<number, number>();
+  // Customers claiming each client. When every claimant points only at that
+  // one client, they are duplicates of one person in Square: link the most
+  // recently updated one and skip the rest (also when the client is already
+  // linked). A client also claimed by a customer with several candidates
+  // needs a person to choose.
+  const claimants = new Map<number, Candidate[]>();
   for (const c of candidates) {
     for (const id of c.candidateClientIds) {
-      claims.set(id, (claims.get(id) ?? 0) + 1);
+      claimants.set(id, [...(claimants.get(id) ?? []), c]);
     }
   }
 
-  const rows: MatchRow[] = candidates.map((c) => {
-    const only =
-      c.candidateClientIds.length === 1 ? c.candidateClientIds[0] : null;
-    const unique =
-      only !== null && claims.get(only) === 1 && !linkedClientIds.has(only);
-    if (unique) summary.toLink++;
-    else summary.toReview++;
-    return {
-      ...c,
-      status: unique ? 'linked' : 'ambiguous',
-      clientId: unique ? only : null,
-    };
-  });
+  const rows: MatchRow[] = [];
+  const handled = new Set<string>();
+  for (const [clientId, group] of claimants) {
+    if (!group.every((c) => c.candidateClientIds.length === 1)) continue;
+    const newestFirst = [...group].sort((a, b) =>
+      b.updatedAt.localeCompare(a.updatedAt),
+    );
+    const winner = linkedClientIds.has(clientId) ? null : newestFirst[0];
+    for (const c of newestFirst) {
+      handled.add(c.squareCustomerId);
+      if (c === winner) {
+        summary.toLink++;
+        rows.push(toRow(c, 'linked', clientId));
+      } else {
+        summary.duplicates++;
+      }
+    }
+  }
+  for (const c of candidates) {
+    if (handled.has(c.squareCustomerId)) continue;
+    summary.toReview++;
+    rows.push(toRow(c, 'ambiguous', null));
+  }
 
   return { rows, summary };
+}
+
+function toRow(
+  c: Omit<MatchRow, 'status' | 'clientId'>,
+  status: MatchRow['status'],
+  clientId: number | null,
+): MatchRow {
+  return {
+    squareCustomerId: c.squareCustomerId,
+    squareName: c.squareName,
+    squarePhone: c.squarePhone,
+    squareEmail: c.squareEmail,
+    candidateClientIds: c.candidateClientIds,
+    matchedOn: c.matchedOn,
+    status,
+    clientId,
+  };
 }

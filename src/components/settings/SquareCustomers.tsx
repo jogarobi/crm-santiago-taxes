@@ -189,7 +189,8 @@ export function SquareCustomers() {
             {preview.squareCustomers.toLocaleString()} Square customers:{' '}
             <strong>{preview.toLink.toLocaleString()}</strong> will link,{' '}
             {preview.toReview.toLocaleString()} need review,{' '}
-            {preview.noMatch.toLocaleString()} match no client,{' '}
+            {preview.duplicates.toLocaleString()} are older duplicates in Square
+            (skipped), {preview.noMatch.toLocaleString()} match no client,{' '}
             {(preview.alreadyLinked + preview.alreadyDecided).toLocaleString()}{' '}
             already handled.
           </p>

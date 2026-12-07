@@ -47,6 +47,7 @@ export type SquareMatchSummary = {
   alreadyDecided: number;
   toLink: number;
   toReview: number;
+  duplicates: number;
   noMatch: number;
 };
 
