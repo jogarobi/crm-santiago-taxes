@@ -4,18 +4,64 @@ import { useState } from 'react';
 import { BriefcaseIcon, Loader2, PlusIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Segmented } from '@/components/ui/segmented';
+import { StageProgress } from '@/components/tasks/StageProgress';
 import { TaskSheet } from '@/components/tasks/TaskSheet';
 import { WorkCard } from '@/components/tasks/WorkCard';
 import { useTasks } from '@/hooks/use-tasks';
+import { useServiceStages } from '@/hooks/use-service-stages';
 import { useServiceColor } from '@/hooks/use-service-colors';
 import { daysInStage } from '@/lib/work';
 import { cn } from '@/lib/utils';
+import type { Task } from '@/lib/types/task';
 
 type Filter = 'open' | 'done' | 'all';
 
+function WorkSummaryItem({
+  item,
+  color,
+  onOpen,
+}: {
+  item: Task;
+  color: string;
+  onOpen: () => void;
+}) {
+  const { data: stages = [] } = useServiceStages(item.serviceId ?? null);
+
+  return (
+    <div className='relative flex w-full min-w-0 flex-col gap-1.5 rounded-lg border px-3 py-2 hover:border-brand focus-within:ring-2 focus-within:ring-ring/50 sm:w-80'>
+      <button
+        type='button'
+        onClick={onOpen}
+        className='min-w-0 cursor-pointer text-left text-sm focus-visible:outline-none after:absolute after:inset-0 after:rounded-lg'
+        title={
+          item.stageName ? `${item.title} · ${item.stageName}` : item.title
+        }
+      >
+        <span className='flex min-w-0 items-center gap-2 font-medium text-neutral-900'>
+          <span
+            className='size-2 shrink-0 rounded-full'
+            style={{ backgroundColor: color }}
+          />
+          <span className='truncate'>{item.serviceName ?? item.title}</span>
+        </span>
+        <span className='mt-0.5 flex min-w-0 items-center justify-between gap-2 pl-4 text-neutral-600'>
+          <span className='truncate'>{item.stageName ?? 'Open'}</span>
+          <span
+            className='shrink-0 text-xs tabular-nums'
+            title='Days in this stage'
+          >
+            {daysInStage(item)}d
+          </span>
+        </span>
+      </button>
+      <StageProgress stages={stages} currentStageId={item.stageId} />
+    </div>
+  );
+}
+
 /**
- * Service work for one client or business. `strip`: one pill per open
- * service item showing its stage ("Tax return · Review · 3d"). `full`: cards
+ * Service work for one client or business. `strip`: compact summaries with
+ * the current stage and progress. `full`: cards
  * with an open / finished / all filter.
  */
 export function WorkPanel({
@@ -75,24 +121,12 @@ export function WorkPanel({
           </span>
         ) : (
           items.map((item) => (
-            <button
+            <WorkSummaryItem
               key={item.id}
-              type='button'
-              onClick={() => setSelected(item.id)}
-              className='flex max-w-full min-w-0 cursor-pointer flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border bg-white px-3 py-1 text-left text-sm hover:border-purple'
-              title={`${item.title}: ${item.stageName ?? ''}`}
-            >
-              <span
-                className='size-2 shrink-0 rounded-full'
-                style={{ backgroundColor: colorFor(item.serviceName ?? null) }}
-              />
-              <span className='min-w-0 break-words font-medium text-neutral-900'>
-                {item.serviceName ?? item.title}
-              </span>
-              <span className='min-w-0 break-words text-neutral-500'>
-                · {item.stageName ?? '—'} · {daysInStage(item)}d
-              </span>
-            </button>
+              item={item}
+              color={colorFor(item.serviceName ?? null)}
+              onOpen={() => setSelected(item.id)}
+            />
           ))
         )}
         {onStart && (
