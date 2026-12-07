@@ -49,3 +49,4 @@ next-env.d.ts
 /.github/agents/impeccable-*
 /.github/hooks/
 /.codex/
+docs/project-map.html

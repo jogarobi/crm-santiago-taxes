@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -49,6 +49,12 @@ function errorText(e: unknown): string {
   return e instanceof Error ? e.message : 'Something went wrong';
 }
 
+/** "Due the same day", "Due 1 day later", "Due 5 days later". */
+function dueText(days: number) {
+  if (days === 0) return 'Due the same day';
+  return `Due ${days} day${days === 1 ? '' : 's'} later`;
+}
+
 function TemplateList({
   serviceId,
   stageId,
@@ -65,6 +71,7 @@ function TemplateList({
   const [offsetDays, setOffsetDays] = useState('0');
   const [assignee, setAssignee] = useState(CASE_OWNER);
   const [error, setError] = useState<string | null>(null);
+  const ids = useId();
 
   const staffName = (id: number | null) => {
     if (id === null) return 'Case owner';
@@ -98,7 +105,7 @@ function TemplateList({
           <span className='size-1.5 rounded-full bg-neutral-300' />
           <span className='flex-1'>{t.title}</span>
           <span className='text-xs text-neutral-500'>
-            due +{t.offsetDays}d · {staffName(t.assignStaffId)}
+            {dueText(t.offsetDays)} · {staffName(t.assignStaffId)}
           </span>
           <button
             type='button'
@@ -110,44 +117,61 @@ function TemplateList({
           </button>
         </div>
       ))}
-      <div className='flex items-center gap-2'>
+      <div className='flex flex-col gap-2 rounded-lg bg-neutral-50 p-2.5'>
         <Input
+          aria-label='New task'
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder='Add a task, e.g. "Request W-2s"'
-          className='h-8 flex-1 text-sm'
+          placeholder='New task, e.g. "Request W-2s"'
+          className='h-9 bg-background text-sm'
           onKeyDown={(e) => e.key === 'Enter' && title.trim() && add()}
         />
-        <Input
-          type='number'
-          min={0}
-          value={offsetDays}
-          onChange={(e) => setOffsetDays(e.target.value)}
-          className='h-8 w-20 text-sm'
-          title='Due after this many days'
-        />
-        <Select value={assignee} onValueChange={setAssignee}>
-          <SelectTrigger className='h-8 w-40 text-sm'>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={CASE_OWNER}>Case owner</SelectItem>
-            {staff.map((s) => (
-              <SelectItem key={s.id} value={String(s.id)}>
-                {s.firstName} {s.lastName}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Button
-          size='sm'
-          variant='outline'
-          className='h-8 cursor-pointer'
-          disabled={!title.trim() || m.addTemplate.isPending}
-          onClick={add}
-        >
-          <PlusIcon />
-        </Button>
+        <div className='flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-neutral-600'>
+          <label htmlFor={`${ids}-days`} className='flex items-center gap-2'>
+            Due in
+            <Input
+              id={`${ids}-days`}
+              type='number'
+              min={0}
+              inputMode='numeric'
+              value={offsetDays}
+              onChange={(e) => setOffsetDays(e.target.value)}
+              className='h-8 w-16 bg-background text-sm tabular-nums'
+            />
+            {offsetDays === '1' ? 'day' : 'days'}
+            {offsetDays === '0' && (
+              <span className='text-xs text-neutral-400'>(same day)</span>
+            )}
+          </label>
+          <label htmlFor={`${ids}-assignee`} className='flex items-center gap-2'>
+            Assign to
+            <Select value={assignee} onValueChange={setAssignee}>
+              <SelectTrigger
+                id={`${ids}-assignee`}
+                className='h-8 w-40 bg-background text-sm'
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={CASE_OWNER}>Case owner</SelectItem>
+                {staff.map((s) => (
+                  <SelectItem key={s.id} value={String(s.id)}>
+                    {s.firstName} {s.lastName}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </label>
+          <Button
+            size='sm'
+            variant='outline'
+            className='ml-auto h-8 cursor-pointer bg-background'
+            disabled={!title.trim() || m.addTemplate.isPending}
+            onClick={add}
+          >
+            <PlusIcon /> Add task
+          </Button>
+        </div>
       </div>
       {error && <p className='text-xs text-red-600'>{error}</p>}
     </div>
