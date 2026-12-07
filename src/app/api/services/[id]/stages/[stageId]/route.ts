@@ -32,6 +32,17 @@ export async function PATCH(request: Request, { params }: Params) {
     }
     if (body.isTerminal !== undefined) update.isTerminal = Boolean(body.isTerminal);
 
+    // Case-only stages are edited through /api/cases/[id]/stages.
+    const { data: template, error: templateError } = await supabaseAdmin
+      .from('ServiceStages')
+      .select('id')
+      .eq('id', parsed.stageId)
+      .eq('serviceId', parsed.serviceId)
+      .is('caseId', null)
+      .maybeSingle();
+    if (templateError) throw templateError;
+    if (!template) return NextResponse.json({ error: 'Stage not found' }, { status: 404 });
+
     const { data, error } = await supabaseAdmin
       .rpc('update_case_stage_definition', {
         p_service: parsed.serviceId,
@@ -78,6 +89,7 @@ export async function DELETE(_request: Request, { params }: Params) {
       .delete()
       .eq('id', parsed.stageId)
       .eq('serviceId', parsed.serviceId)
+      .is('caseId', null)
       .select('id');
     if (error) throw error;
     if (!data || data.length === 0) {

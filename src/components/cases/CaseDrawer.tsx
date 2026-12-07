@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Loader2, TrashIcon } from 'lucide-react';
+import { ListOrderedIcon, Loader2, TrashIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -22,7 +22,13 @@ import {
 import { HistoryTab } from '@/components/HistoryTab';
 import { TasksList } from '@/components/TasksList';
 import { CaseStageStepper } from '@/components/cases/CaseStageStepper';
-import { useCase, useDeleteCase, useUpdateCase } from '@/hooks/use-cases';
+import { CaseStagesEditor } from '@/components/cases/CaseStagesEditor';
+import {
+  useCase,
+  useCaseStageMutations,
+  useDeleteCase,
+  useUpdateCase,
+} from '@/hooks/use-cases';
 import { useStaff } from '@/hooks/use-staff';
 import { fmtDate } from '@/lib/dates';
 import type { CaseDetail, ServiceStage } from '@/lib/types/case';
@@ -36,6 +42,8 @@ function toDateInput(iso: string | null): string {
 function CaseBody({ c, onClose }: { c: CaseDetail; onClose: () => void }) {
   const update = useUpdateCase();
   const remove = useDeleteCase();
+  const stageEdits = useCaseStageMutations(c.id);
+  const [editingStages, setEditingStages] = useState(false);
   const { data: staffData } = useStaff({ pageSize: 100 });
   const [nextStep, setNextStep] = useState(c.nextStep ?? '');
   const [error, setError] = useState<string | null>(null);
@@ -61,7 +69,44 @@ function CaseBody({ c, onClose }: { c: CaseDetail; onClose: () => void }) {
   return (
     <div className='flex flex-col gap-6 px-4 pb-8'>
       <section className='flex flex-col gap-2'>
-        <Label>Stage</Label>
+        <div className='flex items-center justify-between gap-2'>
+          <Label className='flex items-center gap-2'>
+            Stage
+            {c.customStages && (
+              <span className='rounded-full bg-brand-soft px-2 py-0.5 text-xs font-normal text-brand'>
+                Custom for this case
+              </span>
+            )}
+          </Label>
+          <Button
+            variant='ghost'
+            size='sm'
+            className='text-neutral-500'
+            disabled={stageEdits.customize.isPending}
+            onClick={async () => {
+              if (editingStages) return setEditingStages(false);
+              if (!c.customStages) {
+                setError(null);
+                try {
+                  await stageEdits.customize.mutateAsync();
+                } catch (e) {
+                  setError(
+                    e instanceof Error ? e.message : 'Failed to customize stages',
+                  );
+                  return;
+                }
+              }
+              setEditingStages(true);
+            }}
+          >
+            <ListOrderedIcon />
+            {editingStages
+              ? 'Done'
+              : c.customStages
+                ? 'Edit stages'
+                : 'Customize stages'}
+          </Button>
+        </div>
         <CaseStageStepper
           stages={c.stages}
           currentStageId={c.stageId}
@@ -73,6 +118,7 @@ function CaseBody({ c, onClose }: { c: CaseDetail; onClose: () => void }) {
           {fmtDate(c.stageChangedAt)}
           {c.closedAt && ` · closed ${fmtDate(c.closedAt)}`}
         </p>
+        {editingStages && c.customStages && <CaseStagesEditor c={c} />}
       </section>
 
       <section className='grid grid-cols-2 gap-4'>

@@ -17,6 +17,8 @@ async function listStages(serviceId: number) {
     .from('ServiceStages')
     .select(STAGE_COLUMNS)
     .eq('serviceId', serviceId)
+    // Template stages only; a customized case's own stages carry caseId.
+    .is('caseId', null)
     .order('position', { ascending: true });
   if (error) throw error;
   return data ?? [];
@@ -99,7 +101,8 @@ export async function PUT(request: Request, { params }: Params) {
         .from('ServiceStages')
         .update({ position })
         .eq('id', Number(id))
-        .eq('serviceId', serviceId);
+        .eq('serviceId', serviceId)
+        .is('caseId', null);
       if (error) throw error;
     }
     return NextResponse.json({ stages: await listStages(serviceId) });

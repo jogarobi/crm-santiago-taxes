@@ -101,3 +101,53 @@ export function useDeleteCase() {
     onSuccess: invalidate,
   });
 }
+
+/**
+ * Edits to one case's own stages. The first edit (or `customize`) copies the
+ * service's stages onto the case; `reset` puts it back on the service's.
+ */
+export function useCaseStageMutations(caseId: number) {
+  const invalidate = useInvalidateCaseData();
+  const base = `/api/cases/${caseId}/stages`;
+  const send = (url: string, method: string, body?: unknown) =>
+    request<{ case: CaseDetail }>(url, {
+      method,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  const opts = { onSuccess: invalidate };
+
+  return {
+    customize: useMutation({
+      mutationFn: () => send(base, 'POST', { customize: true }),
+      ...opts,
+    }),
+    addStage: useMutation({
+      mutationFn: (input: { name: string; isTerminal?: boolean }) =>
+        send(base, 'POST', input),
+      ...opts,
+    }),
+    updateStage: useMutation({
+      mutationFn: ({
+        id,
+        ...input
+      }: {
+        id: number;
+        name?: string;
+        isTerminal?: boolean;
+      }) => send(`${base}/${id}`, 'PATCH', input),
+      ...opts,
+    }),
+    deleteStage: useMutation({
+      mutationFn: (id: number) => send(`${base}/${id}`, 'DELETE'),
+      ...opts,
+    }),
+    reorderStages: useMutation({
+      mutationFn: (order: number[]) => send(base, 'PUT', { order }),
+      ...opts,
+    }),
+    reset: useMutation({
+      mutationFn: () => send(base, 'DELETE'),
+      ...opts,
+    }),
+  };
+}

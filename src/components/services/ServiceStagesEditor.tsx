@@ -523,7 +523,7 @@ export function ServiceStagesEditor({ service }: { service: Service }) {
         <SheetHeader className='border-b px-4 pr-12 sm:px-6'>
           <SheetTitle className='text-lg'>{service.name}</SheetTitle>
           <SheetDescription>
-            Manage case stages, service color, and task templates.
+            The base stages and tasks every case of this service starts with. A single case can have its own stages: use Customize stages on the case.
           </SheetDescription>
         </SheetHeader>
         <div className='min-h-0 flex-1 space-y-6 overflow-y-auto p-4 sm:p-6'>
