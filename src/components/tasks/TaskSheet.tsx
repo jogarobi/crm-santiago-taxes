@@ -1,11 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import Link from 'next/link';
 import { Loader2, RepeatIcon, TrashIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import {
   Select,
@@ -68,6 +69,7 @@ function partyLink(t: Task): { href: string; label: string } | null {
 }
 
 function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
+  const fieldId = useId();
   const update = useUpdateTask();
   const remove = useDeleteTask();
   const { data: staffData } = useStaff({ pageSize: 100 });
@@ -95,10 +97,12 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
   const { data: stages = [] } = useServiceStages(task.serviceId ?? null);
 
   return (
-    <div className='flex flex-col gap-5 px-4 pb-8'>
+    <div className='flex flex-col gap-5 px-4 pb-6 sm:px-6'>
       <div className='flex flex-col gap-1.5'>
-        <Label>Title</Label>
+        <Label htmlFor={`${fieldId}-title`}>Title</Label>
         <Input
+          id={`${fieldId}-title`}
+          className='h-10 text-base font-medium md:text-base'
           value={title}
           maxLength={200}
           onChange={(e) => setTitle(e.target.value)}
@@ -128,8 +132,8 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
       </div>
 
       {isService && task.stageId ? (
-        <section className='flex flex-col gap-2'>
-          <Label>Stage</Label>
+        <section className='flex flex-col gap-2 rounded-lg border bg-neutral-50 p-3'>
+          <h3 className='text-sm font-medium'>Stage</h3>
           <StageStepper
             stages={stages}
             currentStageId={task.stageId}
@@ -150,14 +154,14 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
         )
       )}
 
-      <div className='grid grid-cols-2 gap-4'>
+      <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
         <div className={isService ? 'hidden' : 'flex flex-col gap-1.5'}>
-          <Label>Status</Label>
+          <Label htmlFor={`${fieldId}-status`}>Status</Label>
           <Select
             value={task.status}
             onValueChange={(v) => save({ status: v as TaskStatus })}
           >
-            <SelectTrigger>
+            <SelectTrigger id={`${fieldId}-status`} className='h-10 w-full'>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -170,12 +174,12 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
           </Select>
         </div>
         <div className='flex flex-col gap-1.5'>
-          <Label>Assignee</Label>
+          <Label htmlFor={`${fieldId}-assignee`}>Assignee</Label>
           <Select
             value={task.assignedTo ?? ''}
             onValueChange={(v) => save({ assignedTo: v })}
           >
-            <SelectTrigger>
+            <SelectTrigger id={`${fieldId}-assignee`} className='h-10 w-full'>
               <SelectValue placeholder='Choose' />
             </SelectTrigger>
             <SelectContent>
@@ -188,8 +192,10 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
           </Select>
         </div>
         <div className='flex flex-col gap-1.5'>
-          <Label>Due date</Label>
+          <Label htmlFor={`${fieldId}-due`}>Due date</Label>
           <Input
+            id={`${fieldId}-due`}
+            className='h-10 w-full min-w-0'
             type='date'
             defaultValue={toDateInput(task.dueAt)}
             onBlur={(e) => {
@@ -203,7 +209,7 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
           />
         </div>
         <div className={isService ? 'hidden' : 'flex flex-col gap-1.5'}>
-          <Label>Repeat</Label>
+          <Label htmlFor={`${fieldId}-repeat`}>Repeat</Label>
           <Select
             value={task.recurrence?.freq ?? NO_REPEAT}
             onValueChange={(v) =>
@@ -218,7 +224,7 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
               })
             }
           >
-            <SelectTrigger>
+            <SelectTrigger id={`${fieldId}-repeat`} className='h-10 w-full'>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -230,11 +236,13 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
             </SelectContent>
           </Select>
         </div>
-        <div className='col-span-2 flex flex-col gap-1.5'>
-          <Label>Waiting on</Label>
+        <div className='flex sm:col-span-2 flex-col gap-1.5'>
+          <Label htmlFor={`${fieldId}-waiting`}>Waiting on</Label>
           <Input
+            id={`${fieldId}-waiting`}
             value={waitingOn}
-            placeholder='Leave empty if not waiting, e.g. "Client to send 1099"'
+            className='h-10'
+            placeholder='Client to send documents'
             onChange={(e) => setWaitingOn(e.target.value)}
             onBlur={() =>
               waitingOn.trim() !== (task.waitingOn ?? '') &&
@@ -242,11 +250,13 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
             }
           />
         </div>
-        <div className='col-span-2 flex flex-col gap-1.5'>
-          <Label>Details</Label>
+        <div className='flex sm:col-span-2 flex-col gap-1.5'>
+          <Label htmlFor={`${fieldId}-details`}>Details</Label>
           <Textarea
+            id={`${fieldId}-details`}
             value={details}
-            className='min-h-28'
+            className='min-h-24'
+            placeholder='Add details for the assignee'
             onChange={(e) => setDetails(e.target.value)}
             onBlur={() =>
               details.trim() !== (task.details ?? '') &&
@@ -256,27 +266,33 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
         </div>
       </div>
 
-      {update.isPending && (
-        <p className='flex items-center gap-2 text-xs text-neutral-500'>
-          <Loader2 className='size-3 animate-spin' /> Saving…
-        </p>
-      )}
-      {notice && <p className='text-sm text-green-700'>{notice}</p>}
-      {error && <p className='text-sm text-red-600'>{error}</p>}
+      <div aria-live='polite' className='empty:hidden'>
+        {update.isPending && (
+          <p className='flex items-center gap-2 text-xs text-neutral-500'>
+            <Loader2 className='size-3 animate-spin' /> Saving…
+          </p>
+        )}
+        {notice && <p className='text-sm text-green-700'>{notice}</p>}
+        {error && (
+          <p role='alert' className='text-sm text-red-700'>
+            {error}
+          </p>
+        )}
+      </div>
 
       {!task.parentTaskId && (
-        <section className='flex flex-col gap-2'>
+        <section className='flex flex-col gap-2 border-t pt-4'>
           <h3 className='font-semibold'>Sub-items</h3>
           <SubItems item={task} />
         </section>
       )}
 
-      <section className='flex flex-col gap-2'>
+      <section className='flex flex-col gap-2 border-t pt-4'>
         <h3 className='font-semibold'>Status log</h3>
         <StatusLog taskId={task.id} />
       </section>
 
-      <section className='flex flex-col gap-2'>
+      <section className='flex flex-col gap-2 border-t pt-4'>
         <h3 className='font-semibold'>History</h3>
         <HistoryTab taskId={task.id} hideFilters />
       </section>
@@ -316,31 +332,51 @@ export function TaskSheet({
   taskId: number | null;
   onOpenChange: (open: boolean) => void;
 }) {
-  const { data, isLoading } = useTask(taskId ?? 0);
+  const { data, isPending, isError, refetch } = useTask(taskId ?? 0);
   const task = data?.task;
 
   return (
     <Sheet open={taskId !== null} onOpenChange={onOpenChange}>
-      <SheetContent className='w-full overflow-y-auto sm:max-w-xl'>
-        <SheetHeader>
-          <SheetTitle>
-            {task?.parentTaskId ? 'Sub-item' : 'Work item'}
+      <SheetContent className='w-full gap-0 sm:max-w-xl'>
+        <SheetHeader className='shrink-0 border-b bg-background px-4 py-4 pr-12 sm:px-6 sm:pr-12'>
+          <SheetTitle className='break-words text-lg'>
+            {task?.title ?? 'Work item'}
           </SheetTitle>
           <SheetDescription>
-            {task?.assigneeName ? `Assigned to ${task.assigneeName}` : ''}
+            {task?.parentTaskId ? 'Sub-item' : 'Work item'}
+            {task?.assigneeName && ` · Assigned to ${task.assigneeName}`}
           </SheetDescription>
         </SheetHeader>
-        {isLoading || !task ? (
-          <div className='flex items-center gap-2 p-4 text-sm text-neutral-500'>
-            <Loader2 className='size-4 animate-spin' /> Loading…
-          </div>
-        ) : (
-          <TaskBody
-            key={`${task.id}-${task.updatedAt}`}
-            task={task}
-            onClose={() => onOpenChange(false)}
-          />
-        )}
+        <div className='min-h-0 flex-1 overflow-y-auto pt-4'>
+          {isError ? (
+            <div
+              role='alert'
+              className='flex items-center gap-2 px-4 text-sm sm:px-6'
+            >
+              Couldn&apos;t load this work item.
+              <Button variant='outline' size='sm' onClick={() => refetch()}>
+                Retry
+              </Button>
+            </div>
+          ) : isPending ? (
+            <div
+              role='status'
+              aria-label='Loading work item'
+              className='space-y-3 px-4 sm:px-6'
+            >
+              <Skeleton className='h-10 w-full' />
+              <Skeleton className='h-20 w-full' />
+            </div>
+          ) : (
+            task && (
+              <TaskBody
+                key={`${task.id}-${task.updatedAt}`}
+                task={task}
+                onClose={() => onOpenChange(false)}
+              />
+            )
+          )}
+        </div>
       </SheetContent>
     </Sheet>
   );

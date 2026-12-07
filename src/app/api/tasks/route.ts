@@ -22,8 +22,7 @@ function intParam(value: string | null): number | null | 'invalid' {
 /**
  * GET /api/tasks
  *   scope=mine|assigned|created  narrow to my tasks (mine = assigned to me OR
- *                                created by me). Without scope, owners see
- *                                every task and everyone else sees "mine".
+ *                                created by me). Omit to see everyone’s work.
  *   status=open|<status>         open = anything not done
  *   sort=completed               most recently completed first
  *   kind=service|general         service work items, or items with no service
@@ -31,7 +30,7 @@ function intParam(value: string | null): number | null | 'invalid' {
  *   stalled=true                 open service items with no stage change and
  *                                no history for the stalledCaseDays setting
  *   accountId, businessId, serviceId, stageId, parentTaskId, assignedTo,
- *   search, dateFrom, dateTo, limit, offset
+ *   search, dateField, dateFrom, dateTo, undated, waiting, party, limit, offset
  */
 export async function GET(request: Request) {
   try {
@@ -125,16 +124,35 @@ export async function GET(request: Request) {
         .replace(/[,()]/g, ' ');
       query = query.or(`title.ilike.%${term}%,details.ilike.%${term}%`);
     }
-    if (dateFrom) query = query.gte('createdAt', dateFrom);
-    if (dateTo) query = query.lte('createdAt', dateTo);
+    const dateField = searchParams.get('dateField') ?? 'createdAt';
+    if (dateField !== 'createdAt' && dateField !== 'dueAt' && dateField !== 'completedAt') {
+      return NextResponse.json({ error: 'Invalid date field' }, { status: 400 });
+    }
+    if ([dateFrom, dateTo].some((date) => date && !Number.isFinite(Date.parse(date)))) {
+      return NextResponse.json({ error: 'Invalid date range' }, { status: 400 });
+    }
+    if (dateFrom) query = query.gte(dateField, dateFrom);
+    if (dateTo) query = query.lte(dateField, dateTo);
+    if (searchParams.get('undated') === 'true') query = query.is(dateField, null);
 
-    // sort=completed: most recently completed first (for "Recently done").
+    const waiting = searchParams.get('waiting');
+    if (waiting === 'true') query = query.not('waitingOn', 'is', null);
+    if (waiting === 'false') query = query.is('waitingOn', null);
+
+    const party = searchParams.get('party');
+    if (party === 'businesses') query = query.not('businessId', 'is', null);
+    if (party === 'people') {
+      query = query.is('businessId', null).not('clientId', 'is', null);
+    }
+
+    // sort=completed: most recently completed first.
     const ordered =
       searchParams.get('sort') === 'completed'
         ? query.order('completedAt', { ascending: false, nullsFirst: false })
         : query.order('dueAt', { ascending: true, nullsFirst: false });
     const { data, error, count } = await ordered
       .order('createdAt', { ascending: false })
+      .order('id', { ascending: false })
       .range(offset, offset + limit - 1);
     if (error) throw error;
 

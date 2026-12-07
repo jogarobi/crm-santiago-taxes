@@ -38,6 +38,10 @@ export interface FetchTasksParams {
   sort?: 'completed';
   assignedTo?: string;
   search?: string;
+  dateField?: 'dueAt' | 'completedAt' | 'createdAt';
+  undated?: boolean;
+  waiting?: boolean;
+  party?: 'people' | 'businesses';
   dateFrom?: string;
   dateTo?: string;
   limit?: number;
@@ -92,6 +96,10 @@ async function fetchTasks(
   if (params?.search) {
     urlParams.append('search', params.search);
   }
+  if (params?.dateField) urlParams.set('dateField', params.dateField);
+  if (params?.undated) urlParams.set('undated', 'true');
+  if (params?.waiting !== undefined) urlParams.set('waiting', String(params.waiting));
+  if (params?.party) urlParams.set('party', params.party);
   if (params?.dateFrom) {
     urlParams.append('dateFrom', params.dateFrom);
   }
