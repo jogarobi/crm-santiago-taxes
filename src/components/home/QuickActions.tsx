@@ -69,7 +69,7 @@ export function QuickActions({
         <Action
           tone='amber'
           icon={<MessageSquarePlusIcon size={16} />}
-          label='Log contact'
+          label='Log touchpoint'
           onClick={onLogContact}
         />
         <Action

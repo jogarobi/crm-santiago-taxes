@@ -9,7 +9,6 @@ export interface MonthContext {
   /** Distinct clients with a (non-system) history entry in the month. */
   servedInMonth: number;
   /** Live: open cases for tax-return services; waitingDocs = stage name mentions documents. */
-  returns: { inProgress: number; waitingDocs: number };
   /** Square payments in the month so far: completed (net of refunds) and pending. */
   collectedMonth: { collected: Money; pending: Money } | null;
   canSeePayments: boolean;

@@ -4,9 +4,6 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import { sumSquarePayments } from '@/lib/server/square-payments';
 import type { MonthContext } from '@/lib/types/dashboard';
 
-/** Services whose cases count as "returns in progress". */
-const RETURN_SERVICE = /tax|itin/i;
-
 function iso(value: string | null): string | null {
   return value && !isNaN(Date.parse(value))
     ? new Date(value).toISOString()
@@ -35,15 +32,7 @@ export async function GET(request: Request) {
       );
     }
 
-    const { data: services, error: servicesError } = await supabaseAdmin
-      .from('Services')
-      .select('id, name');
-    if (servicesError) throw servicesError;
-    const returnServiceIds = (services ?? [])
-      .filter((s) => s.name && RETURN_SERVICE.test(s.name))
-      .map((s) => s.id);
-
-    const [total, newInMonth, served, returns] = await Promise.all([
+    const [total, newInMonth, served] = await Promise.all([
       supabaseAdmin
         .from('Clients')
         .select('id', { count: 'exact', head: true }),
@@ -60,21 +49,9 @@ export async function GET(request: Request) {
         .neq('category', 'system')
         .not('clientId', 'is', null)
         .limit(10000),
-      returnServiceIds.length
-        ? supabaseAdmin
-            .from('Tasks')
-            .select('id, ServiceStages!Tasks_stageId_fkey(name)')
-            .in('serviceId', returnServiceIds)
-            .is('completedAt', null)
-            .is('parentTaskId', null)
-        : Promise.resolve({ data: [], error: null }),
     ]);
-    for (const r of [total, newInMonth, served, returns])
-      if (r.error) throw r.error;
+    for (const r of [total, newInMonth, served]) if (r.error) throw r.error;
 
-    const openReturns = (returns.data ?? []) as {
-      ServiceStages: { name: string } | null;
-    }[];
     const canSeePayments = await hasPermission({ payment: ['read'] });
     const payments = canSeePayments
       ? await sumSquarePayments(monthFrom, monthTo)
@@ -83,12 +60,6 @@ export async function GET(request: Request) {
     return NextResponse.json<MonthContext>({
       clients: { total: total.count ?? 0, newInMonth: newInMonth.count ?? 0 },
       servedInMonth: new Set((served.data ?? []).map((r) => r.clientId)).size,
-      returns: {
-        inProgress: openReturns.length,
-        waitingDocs: openReturns.filter((c) =>
-          /doc/i.test(c.ServiceStages?.name ?? ''),
-        ).length,
-      },
       collectedMonth: payments
         ? {
             collected: {

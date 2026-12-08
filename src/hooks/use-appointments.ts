@@ -226,8 +226,12 @@ export function useCancelAppointment() {
       id: string;
       bookingVersion?: number;
     }) => cancelAppointment(id, bookingVersion),
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: appointmentKeys.lists() });
+      queryClient.invalidateQueries({
+        queryKey: appointmentKeys.detail(variables.id),
+      });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
 }
@@ -278,6 +282,7 @@ export function useSyncAppointment() {
     }) => syncAppointment(id, accountId, customerId),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: appointmentKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       queryClient.invalidateQueries({
         queryKey: appointmentKeys.detail(variables.id),
       });

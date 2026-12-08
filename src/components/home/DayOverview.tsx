@@ -15,7 +15,6 @@ import {
 import {
   CalendarClockIcon,
   CalendarDaysIcon,
-  FileTextIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   DollarSignIcon,
@@ -42,6 +41,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { useHistory } from '@/hooks/use-history';
 import type { Note } from '@/lib/types/note';
 import { look, splitTitle, toNote } from '@/components/HistoryTab';
+import { AppointmentDetailsById } from '@/components/AppointmentDetailsDialog';
 import { NoteDetailDialog } from '@/components/NoteDetailDialog';
 import { TaskSheet } from '@/components/tasks/TaskSheet';
 import { cn } from '@/lib/utils';
@@ -201,6 +201,7 @@ function Timeline({
   const [expanded, setExpanded] = useState(false);
   const [taskId, setTaskId] = useState<number | null>(null);
   const [note, setNote] = useState<Note | null>(null);
+  const [appointmentId, setAppointmentId] = useState<string | null>(null);
   const history = useHistory({ from, to, limit: 50 });
   const { hasNextPage, fetchNextPage, isFetchingNextPage } = history;
 
@@ -236,8 +237,7 @@ function Timeline({
         },
         staff: a.staffName && `with ${a.staffName.split(' ')[0]}`,
         trailing: <StatusBadge kind='appointment' status={a.status} />,
-        // Unlinked bookings have no client to open; show the appointment.
-        onOpen: () => router.push(href ?? `/appointments/${a.id}`),
+        onOpen: () => setAppointmentId(a.id),
       };
     });
 
@@ -365,6 +365,10 @@ function Timeline({
       )}
 
       <TaskSheet taskId={taskId} onOpenChange={(o) => !o && setTaskId(null)} />
+      <AppointmentDetailsById
+        id={appointmentId}
+        onClose={() => setAppointmentId(null)}
+      />
       <NoteDetailDialog
         open={note !== null}
         onOpenChange={(o) => !o && setNote(null)}
@@ -524,11 +528,7 @@ export function DayOverview({
       : 'this day'
     : `this ${period}`;
   const loading = isLoading || !data;
-  const {
-    data: month,
-    isError: monthError,
-    refetch: refetchMonth,
-  } = useMonthContext(day);
+  const { data: month } = useMonthContext(day);
   const unconfirmed = (data?.agenda ?? []).filter(
     (a) => a.status === 'PENDING',
   ).length;
@@ -599,7 +599,7 @@ export function DayOverview({
         />
       </div>
 
-      <div className='grid grid-cols-2 gap-2.5 lg:grid-cols-4'>
+      <div className='grid grid-cols-1 gap-2.5 sm:grid-cols-3'>
         <Stat
           loading={loading}
           error={isError}
@@ -667,22 +667,6 @@ export function DayOverview({
                     : ''
                 }`
           }
-        />
-        <Stat
-          loading={!month}
-          error={monthError}
-          onRetry={() => refetchMonth()}
-          tone='amber'
-          icon={<FileTextIcon size={14} />}
-          label='Returns in progress'
-          value={month?.returns.inProgress}
-          sub={
-            month &&
-            (month.returns.waitingDocs > 0
-              ? `${month.returns.waitingDocs} waiting on documents`
-              : 'Open now')
-          }
-          subTone={month && month.returns.waitingDocs > 0 ? 'warn' : 'muted'}
         />
       </div>
 

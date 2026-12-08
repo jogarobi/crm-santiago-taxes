@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   differenceInCalendarDays,
   format,
@@ -26,6 +27,7 @@ import { useHistory } from '@/hooks/use-history';
 import { ServiceBadge } from '@/components/ServiceBadge';
 import { cn } from '@/lib/utils';
 import { Segmented } from '@/components/ui/segmented';
+import { TaskSheet } from '@/components/tasks/TaskSheet';
 import type { HistoryCategory, HistoryEntry } from '@/lib/types/history';
 import type { Note } from '@/lib/types/note';
 
@@ -126,18 +128,36 @@ export function toNote(entry: HistoryEntry): Note {
 
 function HistoryItem({
   entry,
-  onNoteClick,
+  onOpen,
 }: {
   entry: HistoryEntry;
-  onNoteClick?: (note: Note) => void;
+  onOpen?: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const { icon, className } = look(entry);
   const [prefix, text] = splitTitle(entry);
   const long = entry.category === 'note' && text.length > 160;
+  const title = (
+    <>
+      {prefix && (
+        <span className='font-semibold text-neutral-900'>{prefix}: </span>
+      )}
+      {text}
+    </>
+  );
+  const titleClass = cn(
+    'text-[15px] whitespace-pre-wrap text-neutral-800',
+    // Clamp only when the text runs past two lines; long notes can expand.
+    !(long && expanded) && 'line-clamp-2',
+  );
 
   return (
-    <li className='flex gap-3.5 py-4'>
+    <li
+      className={cn(
+        'group relative -mx-3 flex gap-3.5 rounded-lg px-3 py-4',
+        onOpen && 'hover:bg-neutral-50 focus-within:bg-neutral-50',
+      )}
+    >
       <span
         className={cn(
           'flex size-9 shrink-0 items-center justify-center rounded-full',
@@ -147,17 +167,20 @@ function HistoryItem({
         {icon}
       </span>
       <div className='min-w-0 flex-1'>
-        <p
-          className={cn(
-            'text-[15px] whitespace-pre-wrap text-neutral-800',
-            long && !expanded && 'line-clamp-2',
-          )}
-        >
-          {prefix && (
-            <span className='font-semibold text-neutral-900'>{prefix}: </span>
-          )}
-          {text}
-        </p>
+        {onOpen ? (
+          <button
+            type='button'
+            onClick={onOpen}
+            className={cn(
+              titleClass,
+              'block cursor-pointer text-left after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none group-focus-within:after:ring-2 group-focus-within:after:ring-ring/50',
+            )}
+          >
+            {title}
+          </button>
+        ) : (
+          <p className={titleClass}>{title}</p>
+        )}
         {entry.category !== 'note' && entry.body && (
           <p className='mt-1 border-l-2 border-neutral-200 pl-2 text-sm whitespace-pre-wrap text-neutral-700'>
             {entry.body}
@@ -177,18 +200,9 @@ function HistoryItem({
             <button
               type='button'
               onClick={() => setExpanded((e) => !e)}
-              className='ml-1 cursor-pointer text-purple hover:underline'
+              className='relative z-10 ml-1 cursor-pointer text-purple hover:underline'
             >
               {expanded ? 'Show less' : 'Show more'}
-            </button>
-          )}
-          {entry.category === 'note' && onNoteClick && (
-            <button
-              type='button'
-              onClick={() => onNoteClick(toNote(entry))}
-              className='ml-1 cursor-pointer text-purple hover:underline'
-            >
-              Open
             </button>
           )}
         </p>
@@ -230,6 +244,24 @@ export function HistoryTab({
   } = useHistory({ accountId, businessId, taskId, category });
   const entries = data?.pages.flatMap((p) => p.entries) ?? [];
   const standalone = !!(onLogContact || onAddNote);
+  const router = useRouter();
+  const [openTaskId, setOpenTaskId] = useState<number | null>(null);
+
+  /** What clicking an entry opens: its work item, note or appointment. */
+  const opener = (entry: HistoryEntry): (() => void) | undefined => {
+    const id = entry.entityId;
+    // Inside a work item's own sheet, don't open sheets on top of it.
+    if (entry.entity === 'task' && id !== null && taskId === undefined) {
+      return () => setOpenTaskId(id);
+    }
+    if (entry.category === 'note' && onNoteClick) {
+      return () => onNoteClick(toNote(entry));
+    }
+    if (entry.entity === 'appointment' && id !== null) {
+      return () => router.push(`/appointments/${id}`);
+    }
+    return undefined;
+  };
 
   return (
     <div
@@ -248,7 +280,7 @@ export function HistoryTab({
                 className='cursor-pointer'
                 onClick={onLogContact}
               >
-                <PlusIcon /> Log contact
+                <PlusIcon /> Log touchpoint
               </Button>
             )}
             {onAddNote && (
@@ -288,7 +320,7 @@ export function HistoryTab({
               <HistoryItem
                 key={entry.id}
                 entry={entry}
-                onNoteClick={onNoteClick}
+                onOpen={opener(entry)}
               />
             ))}
           </ul>
@@ -307,6 +339,12 @@ export function HistoryTab({
             </div>
           )}
         </>
+      )}
+      {taskId === undefined && (
+        <TaskSheet
+          taskId={openTaskId}
+          onOpenChange={(o) => !o && setOpenTaskId(null)}
+        />
       )}
     </div>
   );

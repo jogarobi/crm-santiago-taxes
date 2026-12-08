@@ -337,7 +337,7 @@ export function ClientSummaryHeader({
               className='cursor-pointer'
               onClick={onLogContact}
             >
-              <MessageSquarePlusIcon /> Log contact
+              <MessageSquarePlusIcon /> Log touchpoint
             </Button>
             {onNewTask && (
               <Button className='cursor-pointer' onClick={onNewTask}>

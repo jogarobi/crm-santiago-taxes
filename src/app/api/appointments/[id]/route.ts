@@ -41,6 +41,7 @@ export async function GET(
       endAt: apt.endAt,
       durationMinutes: apt.durationMinutes || undefined,
       accountSquareId: apt.clientSquareId || undefined,
+      accountId: apt.clientId ?? null,
       accountName: apt.accountName || undefined,
       service: apt.service || undefined,
       customerId: apt.clientSquareId || undefined,

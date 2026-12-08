@@ -59,6 +59,7 @@ import { CreateClientDialog } from '@/components/CreateClientDialog';
 import { LinkClientDialog } from '@/components/LinkClientDialog';
 import { AppointmentDialog } from '@/components/AppointmentDialog';
 import { CancelAppointmentDialog } from '@/components/CancelAppointmentDialog';
+import { AppointmentDetailsDialog } from '@/components/AppointmentDetailsDialog';
 import Link from 'next/link';
 import clsx from 'clsx';
 import {
@@ -788,157 +789,11 @@ export default function Appointments() {
         )}
       </div>
 
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className='max-w-2xl'>
-          <DialogHeader>
-            <DialogTitle className='text-xl'>
-              {selectedAppointment?.service || 'Appointment Details'}
-            </DialogTitle>
-          </DialogHeader>
-
-          {selectedAppointment && (
-            <div className='flex flex-col gap-4 mt-2'>
-              {selectedAppointment.status && (
-                <Badge
-                  variant='secondary'
-                  className={clsx(
-                    getStatusColor(selectedAppointment.status),
-                    'text-[13px] font-medium w-fit',
-                  )}
-                >
-                  {capitalizeFirst(selectedAppointment.status)}
-                </Badge>
-              )}
-
-              {!selectedAppointment.accountId && (
-                <div className='flex gap-3 border p-4 rounded-lg my-2'>
-                  <TriangleAlertIcon
-                    className='w-6 text-destructive'
-                    strokeWidth={2.4}
-                  />
-
-                  <div>
-                    <h4 className='text-[15px] font-semibold text-destructive mb-1'>
-                      Client Not Synced
-                    </h4>
-                    <p className='text-sm text-destructive mb-4'>
-                      This appointment has a customer which is not linked to a
-                      CRM client.
-                    </p>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button className='cursor-pointer'>
-                          <span>Sync client</span>
-                          <ChevronDownIcon />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align='start'>
-                        <DropdownMenuItem onClick={handleCreateClient}>
-                          Create new
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={handleLinkClient}>
-                          Link to existing one
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
-                </div>
-              )}
-
-              <div className='flex items-center gap-3'>
-                <CalendarIcon className='w-5 h-5 text-neutral-500' />
-                <div className='flex flex-col'>
-                  <span className='text-sm font-medium text-neutral-600'>
-                    Date
-                  </span>
-                  <span className='text-[15px] text-neutral-900'>
-                    {
-                      formatDateTime(
-                        selectedAppointment.startAt || '',
-                        selectedAppointment.endAt,
-                      ).date
-                    }
-                  </span>
-                </div>
-              </div>
-
-              <div className='flex items-center gap-3'>
-                <ClockIcon className='w-5 h-5 text-neutral-500' />
-                <div className='flex flex-col'>
-                  <span className='text-sm font-medium text-neutral-600'>
-                    Time
-                  </span>
-                  <span className='text-[15px] text-neutral-900'>
-                    {
-                      formatDateTime(
-                        selectedAppointment.startAt || '',
-                        selectedAppointment.endAt,
-                      ).time
-                    }{' '}
-                    {selectedAppointment.durationMinutes && (
-                      <>({selectedAppointment.durationMinutes} minutes)</>
-                    )}
-                  </span>
-                </div>
-              </div>
-
-              {selectedAppointment.accountName && (
-                <div className='flex items-center gap-3 w-full'>
-                  <UserIcon className='w-5 h-5 text-neutral-500' />
-                  <div className='flex flex-col w-full'>
-                    <span className='text-sm font-medium text-neutral-600'>
-                      Client
-                    </span>
-                    <Link
-                      href={
-                        selectedAppointment.accountId
-                          ? `/clients/${selectedAppointment.accountId}`
-                          : '#'
-                      }
-                      className={clsx('text-[15px] hover:underline', {
-                        'text-purple cursor-pointer':
-                          selectedAppointment.accountId,
-                        'cursor-not-allowed': !selectedAppointment.accountId,
-                      })}
-                    >
-                      {selectedAppointment.accountName}
-                    </Link>
-                  </div>
-                </div>
-              )}
-
-              <div className='border-t pt-6 mt-3 text-sm text-neutral-500 flex flex-col gap-2'>
-                {selectedAppointment.createdBy && (
-                  <p>
-                    Booked by: <StaffName id={selectedAppointment.createdBy} />
-                  </p>
-                )}
-                {selectedAppointment.createdAt && (
-                  <p>
-                    Created on: {fmtDateTime(selectedAppointment.createdAt)}
-                  </p>
-                )}
-              </div>
-
-              {selectedAppointment.status !== 'CANCELLED_BY_CUSTOMER' &&
-                selectedAppointment.status !== 'CANCELLED_BY_SELLER' && (
-                  <div className='flex justify-end mt-4 pt-4 border-t'>
-                    <Button
-                      variant='outline'
-                      className='text-red-600 hover:text-red-700 cursor-pointer'
-                      onClick={() => {
-                        setIsDialogOpen(false);
-                        setIsCancelDialogOpen(true);
-                      }}
-                    >
-                      Cancel Appointment
-                    </Button>
-                  </div>
-                )}
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+      <AppointmentDetailsDialog
+        appointment={selectedAppointment}
+        open={isDialogOpen}
+        onOpenChange={setIsDialogOpen}
+      />
 
       <Dialog
         open={isDateDialogOpen}

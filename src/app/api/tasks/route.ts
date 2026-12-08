@@ -321,7 +321,7 @@ export async function POST(request: Request) {
         clientId: item.clientId,
         businessId: item.businessId,
         category: 'work',
-        title: `Started ${summarize(item.title, 60)} at ${row!.stage_name}`,
+        title: `Started ${summarize(item.title, 200)} at ${row!.stage_name}`,
         entity: 'task',
         entityId: item.id,
         toStatus: row!.stage_name,
@@ -363,7 +363,7 @@ export async function POST(request: Request) {
       clientId: data.clientId,
       businessId: data.businessId,
       category: 'work',
-      title: `Task created: ${summarize(data.title, 60)}`,
+      title: `Task created: ${summarize(data.title, 200)}`,
       entity: 'task',
       entityId: data.id,
     });

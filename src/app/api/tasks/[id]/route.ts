@@ -15,6 +15,8 @@ import {
 } from '@/lib/server/tasks';
 import type { Database } from '@/db/db.types';
 import type { RecurrenceFreq } from '@/lib/types/task';
+import { recurrenceLabel } from '@/lib/tasks';
+import { format } from 'date-fns';
 
 type TaskUpdate = Database['public']['Tables']['Tasks']['Update'];
 type Params = { params: Promise<{ id: string }> };
@@ -76,7 +78,7 @@ export async function PUT(request: Request, { params }: Params) {
 
     const { data: existing, error: fetchError } = await supabaseAdmin
       .from('Tasks')
-      .select('*')
+      .select(TASK_SELECT)
       .eq('id', taskId)
       .maybeSingle();
     if (fetchError) throw fetchError;
@@ -269,21 +271,21 @@ export async function PUT(request: Request, { params }: Params) {
     const { data: updated, error } = saved;
     if (error) throw error;
 
-    const name = summarize(updated.title, 60);
-    const changes: string[] = [];
-    if (existing.dueAt !== updated.dueAt) changes.push('due date');
-    if (existing.clientId !== updated.clientId || existing.businessId !== updated.businessId) {
-      changes.push('client or business');
-    }
-    if (
-      existing.recurrenceFreq !== updated.recurrenceFreq ||
-      existing.recurrenceInterval !== updated.recurrenceInterval
-    ) {
-      changes.push('repeat');
-    }
-    if (existing.title !== updated.title || existing.details !== updated.details) {
-      changes.push('details');
-    }
+    const name = summarize(updated.title, 200);
+    // What changed, with old and new values, for the history entry's body.
+    const diffs: FieldDiff[] = [];
+    const diff = (field: string, from: string, to: string) => {
+      if (from !== to) diffs.push({ field, from, to });
+    };
+    diff('Title', summarize(existing.title, 80), summarize(updated.title, 80));
+    diff('Details', preview(existing.details), preview(updated.details));
+    diff('Due date', dueLabel(existing.dueAt), dueLabel(updated.dueAt));
+    diff('Assignee', staffLabel(existing.Staff), staffLabel(updated.Staff));
+    diff('Client or business', partyLabel(existing), partyLabel(updated));
+    diff('Repeat', repeatLabel(existing), repeatLabel(updated));
+    const changes = diffs
+      .filter((d) => d.field !== 'Assignee')
+      .map((d) => d.field.toLowerCase());
     let historyTitle: string | null = null;
     let fromStatus: string | null = null;
     let toStatus: string | null = null;
@@ -314,6 +316,11 @@ export async function PUT(request: Request, { params }: Params) {
         : `Task no longer waiting: ${name}`;
     } else if (changes.length) {
       historyTitle = `Task edited (${changes.join(', ')}): ${name}`;
+      // Autosave sends one request per field. Fold a burst of edits by the
+      // same person into their last "Task edited" entry.
+      if (await foldIntoRecentEdit(updated.id, session.user.id, diffs, name)) {
+        historyTitle = null;
+      }
     }
     if (historyTitle) {
       await logHistory({
@@ -326,8 +333,9 @@ export async function PUT(request: Request, { params }: Params) {
         entityId: updated.id,
         fromStatus,
         toStatus,
-        // The comment belongs to the status log entry only.
-        body: toStatus ? comment : null,
+        // Status changes carry the mover's comment; other entries list
+        // each changed field as "Field: old → new".
+        body: toStatus ? comment : diffBody(diffs),
       });
     }
 
@@ -341,6 +349,126 @@ export async function PUT(request: Request, { params }: Params) {
       { error: 'Failed to update task' },
       { status: 500 },
     );
+  }
+}
+
+type FieldDiff = { field: string; from: string; to: string };
+
+const EDIT_FOLD_MS = 15 * 60 * 1000;
+const EDIT_PREFIX = 'Task edited (';
+const ARROW = ' → ';
+const NONE = '—';
+
+function preview(text: string | null): string {
+  return text?.trim() ? summarize(text, 80) : NONE;
+}
+
+function dueLabel(iso: string | null): string {
+  return iso ? format(new Date(iso), 'MMM d, yyyy') : NONE;
+}
+
+function staffLabel(
+  s: { firstName: string; lastName: string } | null | undefined,
+): string {
+  return s ? `${s.firstName} ${s.lastName}`.trim() : 'Unassigned';
+}
+
+function partyLabel(t: {
+  Businesses?: { name: string } | null;
+  Clients?: { firstName: string; lastName: string } | null;
+}): string {
+  if (t.Businesses) return t.Businesses.name;
+  if (t.Clients) return `${t.Clients.firstName} ${t.Clients.lastName}`.trim();
+  return NONE;
+}
+
+function repeatLabel(t: {
+  recurrenceFreq: string | null;
+  recurrenceInterval: number;
+}): string {
+  if (!t.recurrenceFreq) return 'Does not repeat';
+  return (
+    recurrenceLabel({
+      freq: t.recurrenceFreq as RecurrenceFreq,
+      interval: t.recurrenceInterval,
+    }) ?? 'Does not repeat'
+  );
+}
+
+function diffBody(diffs: FieldDiff[]): string | null {
+  return diffs.length
+    ? diffs.map((d) => `${d.field}: ${d.from}${ARROW}${d.to}`).join('\n')
+    : null;
+}
+
+/** Reads diffBody's output back. Lines it can't parse are dropped. */
+function parseDiffBody(body: string | null): FieldDiff[] {
+  return (body ?? '').split('\n').flatMap((line) => {
+    const colon = line.indexOf(': ');
+    const arrow = line.lastIndexOf(ARROW);
+    return colon > 0 && arrow > colon
+      ? [
+          {
+            field: line.slice(0, colon),
+            from: line.slice(colon + 2, arrow),
+            to: line.slice(arrow + ARROW.length),
+          },
+        ]
+      : [];
+  });
+}
+
+/**
+ * If the task's latest history entry is a "Task edited" entry by the same
+ * user within EDIT_FOLD_MS, merges these changes into it (keeping each
+ * field's first old value and latest new value) and returns true.
+ * Never throws: on any failure the caller logs a new entry instead.
+ */
+async function foldIntoRecentEdit(
+  taskId: number,
+  userId: string,
+  diffs: FieldDiff[],
+  name: string,
+): Promise<boolean> {
+  try {
+    const { data: last } = await supabaseAdmin
+      .from('Activities')
+      .select('id, title, body, createdBy, occurredAt')
+      .eq('entity', 'task')
+      .eq('entityId', taskId)
+      .order('occurredAt', { ascending: false })
+      .order('id', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (
+      !last ||
+      last.createdBy !== userId ||
+      !last.title.startsWith(EDIT_PREFIX) ||
+      Date.now() - new Date(last.occurredAt).getTime() > EDIT_FOLD_MS
+    ) {
+      return false;
+    }
+    const merged = new Map(parseDiffBody(last.body).map((d) => [d.field, d]));
+    for (const d of diffs) {
+      const prev = merged.get(d.field);
+      merged.set(d.field, { ...d, from: prev ? prev.from : d.from });
+    }
+    // A field changed and then changed back is no change.
+    const kept = [...merged.values()].filter((d) => d.from !== d.to);
+    const kinds = kept
+      .filter((d) => d.field !== 'Assignee')
+      .map((d) => d.field.toLowerCase());
+    const { error } = await supabaseAdmin
+      .from('Activities')
+      .update({
+        title: `${EDIT_PREFIX}${(kinds.length ? kinds : ['details']).join(', ')}): ${name}`,
+        body: diffBody(kept),
+        occurredAt: new Date().toISOString(),
+      })
+      .eq('id', last.id);
+    return !error;
+  } catch {
+    return false;
   }
 }
 
@@ -374,7 +502,7 @@ export async function DELETE(_request: Request, { params }: Params) {
       clientId: existing.clientId,
       businessId: existing.businessId,
       category: 'work',
-      title: `Task deleted: ${summarize(existing.title, 60)}`,
+      title: `Task deleted: ${summarize(existing.title, 200)}`,
       entity: 'task',
       entityId: existing.id,
     });

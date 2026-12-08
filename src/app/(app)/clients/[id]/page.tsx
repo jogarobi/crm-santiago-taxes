@@ -6,7 +6,11 @@ import { useAccount, useUpdateAccount } from '@/hooks/use-accounts';
 import { useAccountContacts } from '@/hooks/use-account-contact';
 import { useBusinesses } from '@/hooks/use-businesses';
 import { usePermissions } from '@/hooks/use-permissions';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { Tabs, TabsContent } from '@/components/ui/tabs';
+import {
+  ProfileTabsList,
+  ProfileTabsTrigger,
+} from '@/components/client-profile/ProfileTabs';
 import { HistoryTab } from '@/components/HistoryTab';
 import { LoginsTab } from '@/components/LoginsTab';
 import { ClientSummaryHeader } from '@/components/client-profile/ClientSummaryHeader';
@@ -135,17 +139,13 @@ export default function AccountDetailPage({ params }: Props) {
       />
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className='w-full'>
-        <TabsList className='mb-4 h-auto w-full justify-start gap-1 overflow-x-auto rounded-none border-0 border-b bg-transparent p-0'>
+        <ProfileTabsList>
           {tabs.map((t) => (
-            <TabsTrigger
-              key={t.value}
-              className='-mb-px h-10 flex-none shrink-0 cursor-pointer rounded-none border-b-2 border-transparent px-3 text-neutral-500 hover:text-neutral-900 data-[state=active]:border-brand data-[state=active]:bg-transparent data-[state=active]:text-neutral-900'
-              value={t.value}
-            >
+            <ProfileTabsTrigger key={t.value} value={t.value}>
               {t.label}
-            </TabsTrigger>
+            </ProfileTabsTrigger>
           ))}
-        </TabsList>
+        </ProfileTabsList>
 
         <TabsContent value='activity-overview' className='space-y-6'>
           <WorkPanel accountId={accountId} variant='strip' />

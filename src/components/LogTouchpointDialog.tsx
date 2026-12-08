@@ -137,7 +137,7 @@ export function LogTouchpointDialog({
     <Dialog open={open} onOpenChange={handleDialogOpenChange}>
       <DialogContent className='max-w-xl'>
         <DialogHeader>
-          <DialogTitle className='text-xl'>Log Touchpoint</DialogTitle>
+          <DialogTitle className='text-xl'>Log touchpoint</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className='flex flex-col gap-6 mt-2'>

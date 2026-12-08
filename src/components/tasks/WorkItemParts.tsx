@@ -147,7 +147,7 @@ export function LinkToService({
         value={serviceId ? String(serviceId) : ''}
         onValueChange={(v) => setServiceId(Number(v))}
       >
-        <SelectTrigger className='w-56'>
+        <SelectTrigger size='sm' className='h-9 w-56 max-w-full'>
           <SelectValue placeholder='Link to a service…' />
         </SelectTrigger>
         <SelectContent>

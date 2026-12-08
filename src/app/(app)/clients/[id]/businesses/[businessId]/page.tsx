@@ -32,7 +32,11 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { EntityBadge, entityLabel } from '@/components/EntityBadge';
 import { toTitleCase } from '@/lib/utils/string';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { Tabs, TabsContent } from '@/components/ui/tabs';
+import {
+  ProfileTabsList,
+  ProfileTabsTrigger,
+} from '@/components/client-profile/ProfileTabs';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -279,7 +283,7 @@ export default function BusinessDetailPage({ params }: Props) {
             className='cursor-pointer'
             onClick={() => setLogTouchpointDialogOpen(true)}
           >
-            <MessageSquarePlusIcon /> Log contact
+            <MessageSquarePlusIcon /> Log touchpoint
           </Button>
           <Button
             className='cursor-pointer'
@@ -433,22 +437,14 @@ export default function BusinessDetailPage({ params }: Props) {
       />
 
       <Tabs defaultValue='overview' className='w-full'>
-        <TabsList className='mb-5 h-auto w-full justify-start gap-2 overflow-x-auto p-2'>
-          <TabsTrigger className='h-10 cursor-pointer' value='overview'>
-            Overview
-          </TabsTrigger>
-          <TabsTrigger className='h-10 cursor-pointer' value='history'>
-            History
-          </TabsTrigger>
+        <ProfileTabsList>
+          <ProfileTabsTrigger value='overview'>Overview</ProfileTabsTrigger>
+          <ProfileTabsTrigger value='history'>History</ProfileTabsTrigger>
           {can('login', 'read') && (
-            <TabsTrigger className='h-10 cursor-pointer' value='logins'>
-              Logins
-            </TabsTrigger>
+            <ProfileTabsTrigger value='logins'>Logins</ProfileTabsTrigger>
           )}
-          <TabsTrigger className='h-10 cursor-pointer' value='tasks'>
-            Work
-          </TabsTrigger>
-        </TabsList>
+          <ProfileTabsTrigger value='tasks'>Work</ProfileTabsTrigger>
+        </ProfileTabsList>
 
         <TabsContent value='history'>
           <HistoryTab
