@@ -285,7 +285,7 @@ function Timeline({
   return (
     <section aria-label='Schedule and activity' className='flex flex-col gap-2'>
       <div className='flex flex-wrap items-center justify-between gap-2 border-b pb-2'>
-        <h3 className='text-sm font-semibold text-neutral-900'>
+        <h3 className='font-semibold text-neutral-900'>
           {isDay ? 'Schedule and activity' : 'Appointments and activity'}
         </h3>
         <Segmented
@@ -325,7 +325,7 @@ function Timeline({
         (filter !== 'appointments' && history.isLoading) ? (
         <div className='flex flex-col gap-2'>
           {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className='h-12 w-full' />
+            <Skeleton key={i} className='h-14 w-full' />
           ))}
         </div>
       ) : items.length === 0 ? (
@@ -384,11 +384,11 @@ function TimelineRow({ item, isDay }: { item: TimelineItem; isDay: boolean }) {
   return (
     <li
       className={cn(
-        'group relative flex items-start gap-3 rounded-lg px-2 py-2.5',
+        'group relative flex items-start gap-3 rounded-lg px-2 py-3',
         item.onOpen && 'hover:bg-neutral-50 focus-within:bg-neutral-50',
       )}
     >
-      <span className='w-16 shrink-0 pt-1 text-xs leading-tight whitespace-nowrap text-neutral-500 tabular-nums'>
+      <span className='w-20 shrink-0 pt-1 text-sm leading-tight whitespace-nowrap text-neutral-500 tabular-nums'>
         {isDay ? (
           format(d, 'h:mm a')
         ) : (
@@ -413,14 +413,16 @@ function TimelineRow({ item, isDay }: { item: TimelineItem; isDay: boolean }) {
           <button
             type='button'
             onClick={item.onOpen}
-            className='line-clamp-2 cursor-pointer text-left text-sm text-neutral-900 after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none group-focus-within:after:ring-2 group-focus-within:after:ring-ring/50'
+            className='line-clamp-2 cursor-pointer text-left text-base leading-snug text-neutral-900 after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none group-focus-within:after:ring-2 group-focus-within:after:ring-ring/50'
           >
             {title}
           </button>
         ) : (
-          <p className='line-clamp-2 text-sm text-neutral-900'>{title}</p>
+          <p className='line-clamp-2 text-base leading-snug text-neutral-900'>
+            {title}
+          </p>
         )}
-        <p className='mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-neutral-500'>
+        <p className='mt-1 flex min-w-0 items-center gap-1.5 text-sm text-neutral-500'>
           {item.party &&
             (item.party.href ? (
               <Link
