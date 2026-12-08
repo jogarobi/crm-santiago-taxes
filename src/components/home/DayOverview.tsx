@@ -236,7 +236,8 @@ function Timeline({
         },
         staff: a.staffName && `with ${a.staffName.split(' ')[0]}`,
         trailing: <StatusBadge kind='appointment' status={a.status} />,
-        onOpen: href ? () => router.push(href) : undefined,
+        // Unlinked bookings have no client to open; show the appointment.
+        onOpen: () => router.push(href ?? `/appointments/${a.id}`),
       };
     });
 
@@ -325,7 +326,7 @@ function Timeline({
         (filter !== 'appointments' && history.isLoading) ? (
         <div className='flex flex-col gap-2'>
           {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className='h-14 w-full' />
+            <Skeleton key={i} className='h-16 w-full' />
           ))}
         </div>
       ) : items.length === 0 ? (
@@ -384,7 +385,7 @@ function TimelineRow({ item, isDay }: { item: TimelineItem; isDay: boolean }) {
   return (
     <li
       className={cn(
-        'group relative flex items-start gap-3 rounded-lg px-2 py-3',
+        'group relative flex items-start gap-4 rounded-lg px-3 py-4',
         item.onOpen && 'hover:bg-neutral-50 focus-within:bg-neutral-50',
       )}
     >
