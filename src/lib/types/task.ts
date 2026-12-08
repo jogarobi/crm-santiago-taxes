@@ -50,8 +50,10 @@ export type Task = {
 export type CreateTaskInput = {
   accountId?: number;
   businessId?: number;
-  /** Starts a service work item at the service's first stage. */
+  /** Service for the item. Starts it at the first stage unless useStages is false. */
   serviceId?: number;
+  /** false: only link the service; the item keeps general statuses. */
+  useStages?: boolean;
   /** Creates a sub-item of this work item. */
   parentTaskId?: number;
   title?: string;
@@ -68,6 +70,8 @@ export type CreateTaskInput = {
 export type UpdateTaskInput = {
   /** Moves a service item (or links a general item) to this stage. */
   stageId?: number;
+  /** Links (or with null, unlinks) a service on an item without a stage. */
+  serviceId?: number | null;
   /** Optional comment saved with the stage move in the status log. */
   comment?: string;
   title?: string;

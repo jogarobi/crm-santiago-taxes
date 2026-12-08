@@ -128,29 +128,40 @@ export function SubItems({ item }: { item: Task }) {
   );
 }
 
-/** For general items: pick a service and move the item to its first stage. */
+const NO_SERVICE = 'none';
+
+/**
+ * For items without a stage: link or unlink a service. Linking keeps the
+ * general statuses; when the service has stages, "Start at …" moves the item
+ * into its first stage.
+ */
 export function LinkToService({
+  serviceId,
   onSave,
   saving,
 }: {
+  serviceId: number | null;
   onSave: (data: UpdateTaskInput) => void;
   saving: boolean;
 }) {
   const { data: servicesData } = useServices({ isActive: true, limit: 100 });
-  const [serviceId, setServiceId] = useState<number | null>(null);
   const { data: stages, isLoading } = useServiceStages(serviceId);
   const first = stages?.[0];
 
   return (
     <div className='flex flex-wrap items-center gap-2'>
       <Select
-        value={serviceId ? String(serviceId) : ''}
-        onValueChange={(v) => setServiceId(Number(v))}
+        value={serviceId ? String(serviceId) : NO_SERVICE}
+        disabled={saving}
+        onValueChange={(v) =>
+          onSave({ serviceId: v === NO_SERVICE ? null : Number(v) })
+        }
       >
         <SelectTrigger size='sm' className='h-9 w-56 max-w-full'>
-          <SelectValue placeholder='Link to a service…' />
+          <SelectValue />
         </SelectTrigger>
         <SelectContent>
+          <SelectItem value={NO_SERVICE}>No service</SelectItem>
           {(servicesData?.services ?? []).map((s) => (
             <SelectItem key={s.id} value={String(s.id)}>
               {s.name}
@@ -161,18 +172,17 @@ export function LinkToService({
       {serviceId &&
         (isLoading ? (
           <Loader2 className='size-4 animate-spin text-purple' />
-        ) : first ? (
-          <Button
-            size='sm'
-            disabled={saving}
-            onClick={() => onSave({ stageId: first.id })}
-          >
-            Start at {first.name}
-          </Button>
         ) : (
-          <span className='text-xs text-neutral-500'>
-            This service has no stages. Add them on the Services page.
-          </span>
+          first && (
+            <Button
+              size='sm'
+              variant='outline'
+              disabled={saving}
+              onClick={() => onSave({ stageId: first.id })}
+            >
+              Start at {first.name}
+            </Button>
+          )
         ))}
     </div>
   );

@@ -115,7 +115,7 @@ export function WorkCard({
             {!done && item.waitingOn && ` · waiting on ${item.waitingOn}`}
           </p>
         </div>
-        {item.serviceId ? (
+        {item.stageId ? (
           <StatusBadge
             kind='case'
             stage={item.stageName ?? null}

@@ -138,7 +138,7 @@ export async function PUT(request: Request, { params }: Params) {
       );
     }
     if (
-      existing.serviceId &&
+      existing.stageId &&
       body.status !== undefined &&
       body.status !== existing.status
     ) {
@@ -146,6 +146,25 @@ export async function PUT(request: Request, { params }: Params) {
         { error: 'Move a service item by changing its stage.' },
         { status: 400 },
       );
+    }
+    // Link or unlink a service without stages. A staged item changes service
+    // only by moving to another service's stage.
+    if (body.serviceId !== undefined && stageId === null) {
+      const next =
+        body.serviceId === null ? null : Number(body.serviceId);
+      if (next !== null && (!Number.isInteger(next) || next <= 0)) {
+        return NextResponse.json(
+          { error: 'Invalid serviceId' },
+          { status: 400 },
+        );
+      }
+      if (existing.stageId && next !== existing.serviceId) {
+        return NextResponse.json(
+          { error: 'Move a service item by changing its stage.' },
+          { status: 400 },
+        );
+      }
+      update.serviceId = next;
     }
     if (body.status !== undefined && body.status !== existing.status) {
       update.status = body.status;
@@ -283,6 +302,13 @@ export async function PUT(request: Request, { params }: Params) {
     diff('Assignee', staffLabel(existing.Staff), staffLabel(updated.Staff));
     diff('Client or business', partyLabel(existing), partyLabel(updated));
     diff('Repeat', repeatLabel(existing), repeatLabel(updated));
+    if (!stageMove) {
+      diff(
+        'Service',
+        existing.Services?.name ?? NONE,
+        updated.Services?.name ?? NONE,
+      );
+    }
     const changes = diffs
       .filter((d) => d.field !== 'Assignee')
       .map((d) => d.field.toLowerCase());
@@ -297,7 +323,7 @@ export async function PUT(request: Request, { params }: Params) {
       historyTitle = stageMove.from
         ? `${name}: ${stageMove.from} → ${stageMove.to}`
         : `${name} linked to ${updated.Services?.name ?? 'a service'} at ${stageMove.to}`;
-    } else if (!updated.serviceId && fromLabel !== toLabel) {
+    } else if (!updated.stageId && fromLabel !== toLabel) {
       fromStatus = fromLabel;
       toStatus = toLabel;
     }

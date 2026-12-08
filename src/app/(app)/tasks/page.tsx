@@ -19,14 +19,15 @@ import { cn } from '@/lib/utils';
 import { Segmented } from '@/components/ui/segmented';
 import type { TaskScope } from '@/lib/types/task';
 
-const SCOPES: { value: TaskScope; label: string }[] = [
+// View of the whole team, or of one staff member.
+const EVERYONE = 'everyone';
+
+const SCOPES: { value: TaskScope | typeof EVERYONE; label: string }[] = [
   { value: 'mine', label: 'Mine' },
   { value: 'assigned', label: 'Assigned to me' },
   { value: 'created', label: 'Created by me' },
+  { value: EVERYONE, label: 'All' },
 ];
-
-// View of the whole team, or of one staff member.
-const EVERYONE = 'everyone';
 
 export default function TasksPage() {
   return (
@@ -63,25 +64,35 @@ function WorkPage() {
           <h1 className='mr-3 text-2xl font-semibold tracking-tight'>Work</h1>
           <Segmented
             label='Whose tasks'
-            value={teamView ? null : scope}
+            value={
+              teamView === EVERYONE ? EVERYONE : teamView ? null : scope
+            }
             onChange={(v) => {
+              if (v === EVERYONE) {
+                setTeamView(EVERYONE);
+                return;
+              }
               setScope(v);
               setTeamView(null);
             }}
             options={SCOPES}
           />
-          <Select value={teamView ?? ''} onValueChange={(v) => setTeamView(v)}>
+          <Select
+            value={teamView && teamView !== EVERYONE ? teamView : ''}
+            onValueChange={(v) => setTeamView(v)}
+          >
             <SelectTrigger
               className={cn(
                 'h-9 w-48 bg-white',
-                teamView && 'border-purple text-purple',
+                teamView &&
+                  teamView !== EVERYONE &&
+                  'border-purple text-purple',
               )}
               aria-label='View a team member’s tasks'
             >
               <SelectValue placeholder='Team member…' />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={EVERYONE}>Everyone</SelectItem>
               {(staffData?.data ?? []).map((s) => (
                 <SelectItem key={s.id} value={String(s.id)}>
                   {s.firstName} {s.lastName}

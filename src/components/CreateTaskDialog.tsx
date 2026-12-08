@@ -16,6 +16,8 @@ import {
 import { Loader2, SearchIcon, UserIcon, Building2Icon } from 'lucide-react';
 import { useCreateTask } from '@/hooks/use-tasks';
 import { useServices } from '@/hooks/use-services';
+import { useServiceStages } from '@/hooks/use-service-stages';
+import { Segmented } from '@/components/ui/segmented';
 import { useStaff } from '@/hooks/use-staff';
 import { useAccounts } from '@/hooks/use-accounts';
 import { useAllBusinesses } from '@/hooks/use-businesses';
@@ -63,6 +65,14 @@ export function CreateTaskDialog({
   const serviceId =
     pickedService ?? (defaultServiceId ? String(defaultServiceId) : NO_SERVICE);
   const { data: servicesData } = useServices({ isActive: true, limit: 100 });
+  const [linkOnly, setLinkOnly] = useState(false);
+  const hasService = serviceId !== NO_SERVICE && !parentTaskId;
+  const { data: serviceStages, isLoading: stagesLoading } = useServiceStages(
+    hasService ? Number(serviceId) : null,
+  );
+  const hasStages = (serviceStages?.length ?? 0) > 0;
+  // Follow the service's stages, or only link it and keep general statuses.
+  const staged = hasService && hasStages && !linkOnly;
   const services = servicesData?.services ?? [];
   const [error, setError] = useState<string | null>(null);
 
@@ -138,8 +148,7 @@ export function CreateTaskDialog({
     e.preventDefault();
     setError(null);
 
-    const startService = serviceId !== NO_SERVICE && !parentTaskId;
-    if (!content.trim() && !startService) {
+    if (!content.trim() && !hasService) {
       setError('Please enter a title');
       return;
     }
@@ -178,10 +187,11 @@ export function CreateTaskDialog({
         details: details.trim() || null,
         dueAt: dueDate ? new Date(`${dueDate}T12:00:00`).toISOString() : null,
         recurrence:
-          repeat === 'none' || startService
+          repeat === 'none' || staged
             ? null
             : { freq: repeat, interval: 1 },
-        serviceId: startService ? Number(serviceId) : undefined,
+        serviceId: hasService ? Number(serviceId) : undefined,
+        useStages: hasService ? staged : undefined,
         parentTaskId,
         status: 'todo',
         assignedTo: assignedTo.trim() || undefined,
@@ -196,6 +206,7 @@ export function CreateTaskDialog({
       setRepeat('none');
       setAssignedTo('');
       setServiceId(null);
+      setLinkOnly(false);
       setLinkType('none');
       setSelectedAccount(null);
       setSelectedBusiness(null);
@@ -210,6 +221,7 @@ export function CreateTaskDialog({
       setContent('');
       setAssignedTo('');
       setServiceId(null);
+      setLinkOnly(false);
       setError(null);
       setLinkType('none');
       setSelectedAccount(null);
@@ -514,12 +526,32 @@ export function CreateTaskDialog({
                       ))}
                     </SelectContent>
                   </Select>
-                  {serviceId !== NO_SERVICE && (
-                    <p className='text-xs text-neutral-500'>
-                      Starts at the service&apos;s first stage and adds its
-                      sub-items.
-                    </p>
-                  )}
+                  {hasService &&
+                    (stagesLoading ? (
+                      <Loader2 className='size-4 animate-spin text-purple' />
+                    ) : hasStages ? (
+                      <div className='flex flex-col gap-2'>
+                        <Segmented
+                          label='How to use the service'
+                          value={linkOnly ? 'link' : 'stages'}
+                          onChange={(v) => setLinkOnly(v === 'link')}
+                          options={[
+                            { value: 'stages', label: 'Follow its stages' },
+                            { value: 'link', label: 'Just link it' },
+                          ]}
+                        />
+                        <p className='text-xs text-neutral-500'>
+                          {linkOnly
+                            ? 'Tagged with the service, tracked as To do / In progress / Done. You can start its stages later.'
+                            : `Starts at ${serviceStages?.[0]?.name ?? 'the first stage'} and adds the stage's sub-items.`}
+                        </p>
+                      </div>
+                    ) : (
+                      <p className='text-xs text-neutral-500'>
+                        This service has no stages, so the item is tagged with
+                        it and tracked as To do / In progress / Done.
+                      </p>
+                    ))}
                 </div>
               )}
 

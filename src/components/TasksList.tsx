@@ -32,10 +32,14 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { StageProgress } from '@/components/tasks/StageProgress';
+import {
+  PartyFilter,
+  type PickedParty,
+} from '@/components/tasks/PartyFilter';
 import { MoveStageDialog } from '@/components/tasks/MoveStageDialog';
 import { TaskSheet } from '@/components/tasks/TaskSheet';
 import { ServiceBadge } from '@/components/ServiceBadge';
-import { StatusBadge } from '@/components/StatusBadge';
+import { StatusBadge, TaskStatusIcon } from '@/components/StatusBadge';
 import { useServiceStages } from '@/hooks/use-service-stages';
 import {
   useTasks,
@@ -158,7 +162,7 @@ function RowStatus({ task }: { task: Task }) {
   const [moveTo, setMoveTo] = useState<ServiceStage | null>(null);
   const done = task.status === 'done';
 
-  if (task.serviceId) {
+  if (task.stageId) {
     return (
       <div className='flex w-full min-w-0 max-w-72 flex-col gap-1.5'>
         <Select
@@ -248,6 +252,7 @@ function RowStatus({ task }: { task: Task }) {
       <SelectContent>
         {GENERAL_STATUSES.map((s) => (
           <SelectItem key={s.value} value={s.value}>
+            <TaskStatusIcon status={s.value} />
             {s.label}
           </SelectItem>
         ))}
@@ -279,7 +284,7 @@ function TaskRow({
 
   return (
     <li className='grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 border-b px-3 py-3 last:border-b-0 hover:bg-neutral-50 sm:grid-cols-[1rem_minmax(0,1fr)_minmax(0,22%)_minmax(0,18%)_5.5rem] sm:items-center sm:px-4'>
-      {task.serviceId ? (
+      {task.stageId ? (
         <BriefcaseIcon
           className='mt-1 size-4 text-neutral-500 sm:mt-0'
           aria-label='Service work'
@@ -526,6 +531,7 @@ export function TasksList({
   const [to, setTo] = useState('');
   const [service, setService] = useState('any');
   const [party, setParty] = useState<PartyFilter>('any');
+  const [picked, setPicked] = useState<PickedParty | null>(null);
   const [openTaskId, setOpenTaskId] = useState<number | null>(null);
   const { data: services } = useServices({ limit: 1000 });
   const [stage, setStage] = useState('any');
@@ -539,11 +545,12 @@ export function TasksList({
     status !== 'open' ||
     date !== 'any' ||
     service !== 'any' ||
-    party !== 'any';
+    party !== 'any' ||
+    picked !== null;
 
   const params: FetchTasksParams = {
-    accountId,
-    businessId,
+    accountId: picked?.kind === 'client' ? picked.id : accountId,
+    businessId: picked?.kind === 'business' ? picked.id : businessId,
     scope,
     assignedTo,
     topLevel: true,
@@ -562,7 +569,7 @@ export function TasksList({
     sort: status === 'done' ? 'completed' : undefined,
     serviceId: service === 'any' ? undefined : Number(service),
     stageId: stage === 'any' ? undefined : Number(stage),
-    party: party === 'any' ? undefined : party,
+    party: party === 'any' || picked ? undefined : party,
     ...dateParams(date, from, to),
   };
 
@@ -598,6 +605,7 @@ export function TasksList({
             <SelectContent>
               {STATUS_OPTIONS.map((option) => (
                 <SelectItem key={option.value} value={option.value}>
+                  <TaskStatusIcon status={option.value} />
                   {option.label}
                 </SelectItem>
               ))}
@@ -666,7 +674,8 @@ export function TasksList({
               </SelectContent>
             </Select>
           )}
-          {showParty && (
+          {showParty && <PartyFilter value={picked} onChange={setPicked} />}
+          {showParty && !picked && (
             <Select
               value={party}
               onValueChange={(v) => setParty(v as PartyFilter)}
@@ -697,6 +706,7 @@ export function TasksList({
                 setService('any');
                 setStage('any');
                 setParty('any');
+                setPicked(null);
               }}
             >
               <XIcon /> Clear filters

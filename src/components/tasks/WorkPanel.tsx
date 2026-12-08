@@ -43,8 +43,8 @@ export function WorkPanel({
   const items = data?.tasks ?? [];
   // Service items first; the list keeps its own order within each group.
   const stripItems = [
-    ...items.filter((t) => t.serviceId),
-    ...items.filter((t) => !t.serviceId),
+    ...items.filter((t) => t.stageId),
+    ...items.filter((t) => !t.stageId),
   ];
 
   const sheet = (

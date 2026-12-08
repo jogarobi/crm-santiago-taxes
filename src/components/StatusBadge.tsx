@@ -13,6 +13,7 @@ import {
   XIcon,
   type LucideIcon,
   HourglassIcon,
+  LayersIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -113,6 +114,42 @@ function spec(p: StatusBadgeProps): Spec {
     case 'visit':
       return VISIT[p.status];
   }
+}
+
+const ICON_TONE: Record<Tone, string> = {
+  good: 'text-emerald-600',
+  warning: 'text-amber-600',
+  critical: 'text-rose-600',
+  info: 'text-sky-600',
+  progress: 'text-purple',
+  neutral: 'text-neutral-500',
+};
+
+/**
+ * Just the icon of a task status, in its status color. For menus and filters
+ * where the badge would be too heavy. "open" and "all" are filter values.
+ */
+export function TaskStatusIcon({
+  status,
+  className,
+}: {
+  status: string;
+  className?: string;
+}) {
+  const s =
+    status === 'open'
+      ? { tone: 'progress' as const, icon: CircleDotIcon }
+      : status === 'all'
+        ? { tone: 'neutral' as const, icon: LayersIcon }
+        : spec({ kind: 'task', status });
+  const Icon = s.icon;
+  return (
+    <Icon
+      aria-hidden
+      strokeWidth={2.25}
+      className={cn('size-4 shrink-0', ICON_TONE[s.tone], className)}
+    />
+  );
 }
 
 /** One status label, color and icon per state, everywhere in the app. */

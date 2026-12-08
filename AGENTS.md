@@ -127,15 +127,19 @@ Known permission issues:
   table is read-only and kept until the copy is signed off; do not write to it.
   `GET /api/history` serves the History tab with keyset pagination on `(occurredAt, id)`.
 - **Work items.** Tasks and cases are one thing: a row in `Tasks`, shown as "Work". An item
-  with `serviceId` is a *service item*: it sits in one of that service's ordered
+  with a `stageId` is a *staged service item*: it sits in one of its service's ordered
   `ServiceStages` (`stageId`, `stageChangedAt`), and its `status` comes from the stage (a final
-  `isTerminal` stage sets `done` and `completedAt`). Start one with `POST /api/tasks` +
-  `serviceId` (`start_service_item`); move it with `PUT /api/tasks/[id]` + `stageId`
-  (`move_task_stage`, which also links a general item to a service). Entering a stage creates
-  that stage's `ServiceTaskTemplates` as **sub-items** (`parentTaskId`). Items without a service
-  use To do / In progress / Waiting (`waitingOn`) / Done. Every status or stage change is
-  logged to `Activities` with `fromStatus`/`toStatus` (the status log). A service with no
-  stages can't start work. Embed the stage as `ServiceStages!Tasks_stageId_fkey(...)`.
+  `isTerminal` stage sets `done` and `completedAt`). Test for staged items with `stageId`, not
+  `serviceId`. Start one with `POST /api/tasks` + `serviceId` (`start_service_item`); move it
+  with `PUT /api/tasks/[id]` + `stageId` (`move_task_stage`, which also links a general item to
+  a service). Entering a stage creates that stage's `ServiceTaskTemplates` as **sub-items**
+  (`parentTaskId`). An item can also only *link* a service (`serviceId` set, `stageId` null):
+  `POST` with `useStages: false` (automatic when the service has no stages), or
+  `PUT` + `serviceId` (`null` unlinks). Linked and plain items use To do / In progress /
+  Waiting (`waitingOn`) / Done. Every status or stage change is logged to `Activities` with
+  `fromStatus`/`toStatus` (the status log; an optional `comment` on a stage move is the
+  entry's `body`). Edits log `Field: old → new` lines in `body`, and a burst of edits by one
+  person folds into one entry. Embed the stage as `ServiceStages!Tasks_stageId_fkey(...)`.
   The `Cases` table is **read-only legacy**, copied into Tasks by `work_items_cutover`; don't
   write to it. `case` in the permission matrix now means service work.
 - **Tasks.** `title` (required, max 200) and `details` replace the free-text `content`. The

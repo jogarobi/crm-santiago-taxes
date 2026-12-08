@@ -110,7 +110,7 @@ export async function GET(request: Request) {
         Date.now() - stalledCaseDays * 86_400_000,
       ).toISOString();
       query = query
-        .not('serviceId', 'is', null)
+        .not('stageId', 'is', null)
         .is('completedAt', null)
         .lt('stageChangedAt', stalledCutoff);
     }
@@ -198,7 +198,9 @@ export async function GET(request: Request) {
  * POST /api/tasks — { title, details?, assignedTo? (default: you), accountId?, businessId?,
  * serviceId?, parentTaskId?, dueAt?, waitingOn?, recurrence?: { freq, interval } }.
  * With serviceId the item starts at the service's first stage (plus its
- * template sub-items); the title defaults to the service name.
+ * template sub-items); the title defaults to the service name. Send
+ * useStages: false (or pick a service with no stages) to only link the
+ * service: the item keeps the general To do / In progress / Done statuses.
  * Legacy `content` is still accepted: first line → title, rest → details.
  */
 export async function POST(request: Request) {
@@ -284,7 +286,15 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-    if (serviceId) {
+    let useStages = !!serviceId && body.useStages !== false;
+    if (useStages) {
+      const { count } = await supabaseAdmin
+        .from('ServiceStages')
+        .select('id', { count: 'exact', head: true })
+        .eq('serviceId', serviceId as number);
+      useStages = (count ?? 0) > 0;
+    }
+    if (serviceId && useStages) {
       const { data: started, error: startError } = await supabaseAdmin.rpc(
         'start_service_item',
         {
@@ -338,6 +348,7 @@ export async function POST(request: Request) {
         clientId: clientId as number | null,
         businessId: businessId as number | null,
         parentTaskId: parentTaskId as number | null,
+        serviceId: (serviceId as number | null) ?? null,
         title,
         details,
         content: contentFrom(title, details),

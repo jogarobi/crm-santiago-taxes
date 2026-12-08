@@ -4,7 +4,9 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { startOfToday } from 'date-fns';
 import {
+  ArrowUpRightIcon,
   BriefcaseIcon,
+  Building2Icon,
   CalendarIcon,
   CircleDotIcon,
   HourglassIcon,
@@ -35,7 +37,7 @@ import {
 } from '@/components/ui/sheet';
 import { HistoryTab } from '@/components/HistoryTab';
 import { ServiceBadge } from '@/components/ServiceBadge';
-import { StatusBadge } from '@/components/StatusBadge';
+import { StatusBadge, TaskStatusIcon } from '@/components/StatusBadge';
 import { Segmented } from '@/components/ui/segmented';
 import { useDeleteTask, useTask, useUpdateTask } from '@/hooks/use-tasks';
 import { useStaff } from '@/hooks/use-staff';
@@ -50,6 +52,7 @@ import {
 import { fmtDate } from '@/lib/dates';
 import { recurrenceLabel } from '@/lib/tasks';
 import { cn } from '@/lib/utils';
+import { toTitleCase } from '@/lib/utils/string';
 import type { ServiceStage } from '@/lib/types/service-stage';
 import type {
   RecurrenceFreq,
@@ -74,19 +77,61 @@ function toDateInput(iso: string | null | undefined): string {
   return iso ? iso.slice(0, 10) : '';
 }
 
-function partyLink(t: Task): { href: string; label: string } | null {
+type Party = { kind: 'client' | 'business'; href: string; label: string };
+
+function partyLink(t: Task): Party | null {
   if (t.businessId && t.businessName) {
     return {
+      kind: 'business',
       href: t.businessAccountId
         ? `/clients/${t.businessAccountId}/businesses/${t.businessId}`
         : '/businesses',
-      label: t.businessName,
+      label: toTitleCase(t.businessName),
     };
   }
   if (t.accountId && t.accountName) {
-    return { href: `/clients/${t.accountId}`, label: t.accountName };
+    return {
+      kind: 'client',
+      href: `/clients/${t.accountId}`,
+      label: toTitleCase(t.accountName),
+    };
   }
   return null;
+}
+
+/** The client or business this item is for, as a card that opens it. */
+function PartyCard({ party }: { party: Party | null }) {
+  if (!party) {
+    return (
+      <div className='flex items-center gap-3 rounded-xl border border-dashed px-3.5 py-3 text-sm text-neutral-500'>
+        <UserIcon className='size-4 shrink-0 text-neutral-400' aria-hidden />
+        Not linked to a client or business
+      </div>
+    );
+  }
+  const Icon = party.kind === 'client' ? UserIcon : Building2Icon;
+  return (
+    <Link
+      href={party.href}
+      className='group/party flex items-center gap-3 rounded-xl border bg-white px-3.5 py-3 transition-colors hover:border-brand/40 hover:bg-brand-soft/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none'
+    >
+      <span className='flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand'>
+        <Icon className='size-4' aria-hidden />
+      </span>
+      <span className='flex min-w-0 flex-1 flex-col'>
+        <span className='truncate font-semibold text-neutral-900'>
+          {party.label}
+        </span>
+        <span className='text-xs text-neutral-500'>
+          {party.kind === 'client' ? 'Client' : 'Business'} · Open profile
+        </span>
+      </span>
+      <ArrowUpRightIcon
+        className='size-4 shrink-0 text-neutral-400 transition-colors group-hover/party:text-brand'
+        aria-hidden
+      />
+    </Link>
+  );
 }
 
 /** One label + control row in the properties list. */
@@ -168,7 +213,8 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
   };
 
   const party = partyLink(task);
-  const isService = !!task.serviceId;
+  // A staged service item; an item that only links a service stays general.
+  const isService = !!task.stageId;
   const done = task.status === 'done';
   const { data: stages = [] } = useServiceStages(task.serviceId ?? null);
   const status = !done && task.waitingOn ? 'waiting' : task.status;
@@ -187,19 +233,6 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
       <div className='flex flex-col gap-3 px-4 pt-5 pb-6 sm:px-6'>
         <div className='flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1.5 pr-8 text-sm text-neutral-500'>
           <span>{task.parentTaskId ? 'Sub-item' : 'Work item'}</span>
-          {party && (
-            <>
-              <span aria-hidden className='text-neutral-300'>
-                /
-              </span>
-              <Link
-                href={party.href}
-                className='font-medium text-neutral-700 hover:text-brand hover:underline'
-              >
-                {party.label}
-              </Link>
-            </>
-          )}
           {task.serviceName && <ServiceBadge name={task.serviceName} />}
           <SaveState
             pending={update.isPending}
@@ -254,6 +287,7 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
             </span>
           )}
         </div>
+        <PartyCard party={party} />
         <div aria-live='polite' className='empty:hidden'>
           {notice && <p className='text-sm text-green-700'>{notice}</p>}
           {error && (
@@ -317,6 +351,7 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
                 <SelectContent>
                   {STATUSES.map((s) => (
                     <SelectItem key={s.value} value={s.value}>
+                      <TaskStatusIcon status={s.value} />
                       {s.label}
                     </SelectItem>
                   ))}
@@ -435,7 +470,11 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
           )}
           {!isService && !task.parentTaskId && (
             <Property icon={BriefcaseIcon} label='Service'>
-              <LinkToService onSave={save} saving={update.isPending} />
+              <LinkToService
+                serviceId={task.serviceId ?? null}
+                onSave={save}
+                saving={update.isPending}
+              />
             </Property>
           )}
         </section>

@@ -96,7 +96,7 @@ export function TasksCard({ onCreate }: { onCreate: () => void }) {
             const late = taskGroup(t) === 'overdue';
             return (
               <li key={t.id} className='flex items-start gap-3 py-3'>
-                {t.serviceId ? (
+                {t.stageId ? (
                   <BriefcaseIcon
                     className='mt-1 size-4 shrink-0 text-brand'
                     aria-hidden='true'
@@ -121,7 +121,7 @@ export function TasksCard({ onCreate }: { onCreate: () => void }) {
                   </span>
                   <span className='mt-1.5 flex flex-wrap items-center gap-1.5'>
                     {t.serviceName && <ServiceBadge name={t.serviceName} />}
-                    {t.serviceId ? (
+                    {t.stageId ? (
                       <StatusBadge
                         kind='case'
                         stage={t.stageName ?? null}
