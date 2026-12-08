@@ -14,17 +14,22 @@ export function StageStepper({
   currentStageId,
   onMove,
   disabled,
+  showProgress = true,
 }: {
   stages: ServiceStage[];
   currentStageId: number;
   onMove?: (stage: ServiceStage) => void;
   disabled?: boolean;
+  /** The progress bar above the steps; off where the count is shown elsewhere. */
+  showProgress?: boolean;
 }) {
   const currentIndex = stages.findIndex((s) => s.id === currentStageId);
 
   return (
     <div className='flex min-w-0 flex-col gap-2.5'>
-      <StageProgress stages={stages} currentStageId={currentStageId} />
+      {showProgress && (
+        <StageProgress stages={stages} currentStageId={currentStageId} />
+      )}
       <ol className='flex flex-wrap items-center gap-1'>
         {stages.map((stage, i) => {
           const done = i < currentIndex;
@@ -49,10 +54,12 @@ export function StageStepper({
                 onClick={() => onMove?.(stage)}
                 title={current ? 'Current stage' : `Move to ${stage.name}`}
                 className={cn(
-                  'flex min-w-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-left text-xs transition-colors [overflow-wrap:anywhere]',
-                  current && 'border-purple bg-purple text-white',
-                  done && 'border-purple/40 bg-purple/5 text-purple',
-                  !done && !current && 'bg-white text-neutral-600',
+                  'flex min-w-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-left text-xs font-medium transition-colors [overflow-wrap:anywhere]',
+                  current && 'border-brand bg-brand text-white',
+                  done && 'border-transparent bg-brand-soft text-brand',
+                  !done &&
+                    !current &&
+                    'border-neutral-200 bg-white font-normal text-neutral-600',
                   onMove &&
                     !current &&
                     !disabled &&

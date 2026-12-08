@@ -19,15 +19,17 @@ import { cn } from '@/lib/utils';
 import { Segmented } from '@/components/ui/segmented';
 import type { TaskScope } from '@/lib/types/task';
 
-// View of the whole team, or of one staff member.
-const EVERYONE = 'everyone';
+// "all" is everyone's work, optionally narrowed to one team member.
+type View = 'all' | 'assigned' | 'created';
 
-const SCOPES: { value: TaskScope | typeof EVERYONE; label: string }[] = [
-  { value: 'mine', label: 'Mine' },
+const VIEWS: { value: View; label: string }[] = [
+  { value: 'all', label: 'All' },
   { value: 'assigned', label: 'Assigned to me' },
   { value: 'created', label: 'Created by me' },
-  { value: EVERYONE, label: 'All' },
 ];
+
+const isStaffId = (v: string | null): v is string =>
+  !!v && /^[1-9][0-9]*$/.test(v);
 
 export default function TasksPage() {
   return (
@@ -38,13 +40,16 @@ export default function TasksPage() {
 }
 
 function WorkPage() {
-  const staffParam = useSearchParams().get('staff');
+  const params = useSearchParams();
+  const staffParam = params.get('staff');
+  const viewParam = params.get('view');
   const { data: staffData } = useStaff({ pageSize: 100 });
-  const [scope, setScope] = useState<TaskScope>('mine');
-  const [teamView, setTeamView] = useState<string | null>(
-    staffParam === EVERYONE || (staffParam && /^[1-9][0-9]*$/.test(staffParam))
-      ? staffParam
-      : null,
+  const [view, setView] = useState<View>(
+    viewParam === 'assigned' || viewParam === 'created' ? viewParam : 'all',
+  );
+  // One team member's work, within "All".
+  const [member, setMember] = useState<string | null>(
+    isStaffId(staffParam) ? staffParam : null,
   );
   const [createOpen, setCreateOpen] = useState(false);
 
@@ -52,10 +57,14 @@ function WorkPage() {
     document.title = 'Work | Santiago Taxes CRM';
   }, []);
 
-  // Team view: no scope, optionally one staff member's tasks.
-  const listProps = teamView
-    ? { assignedTo: teamView === EVERYONE ? undefined : teamView }
-    : { scope };
+  const listProps =
+    view === 'all'
+      ? { assignedTo: member ?? undefined }
+      : { scope: view as TaskScope };
+  const memberName = (() => {
+    const m = staffData?.data?.find((x) => String(x.id) === member);
+    return m ? `${m.firstName} ${m.lastName}` : 'this person';
+  })();
 
   return (
     <div className='flex flex-col gap-6'>
@@ -63,32 +72,27 @@ function WorkPage() {
         <div className='flex flex-wrap items-center gap-2'>
           <h1 className='mr-3 text-2xl font-semibold tracking-tight'>Work</h1>
           <Segmented
-            label='Whose tasks'
-            value={
-              teamView === EVERYONE ? EVERYONE : teamView ? null : scope
-            }
+            label='Whose work'
+            value={view}
             onChange={(v) => {
-              if (v === EVERYONE) {
-                setTeamView(EVERYONE);
-                return;
-              }
-              setScope(v);
-              setTeamView(null);
+              setView(v);
+              if (v !== 'all') setMember(null);
             }}
-            options={SCOPES}
+            options={VIEWS}
           />
           <Select
-            value={teamView && teamView !== EVERYONE ? teamView : ''}
-            onValueChange={(v) => setTeamView(v)}
+            value={member ?? ''}
+            onValueChange={(v) => {
+              setMember(v);
+              setView('all');
+            }}
           >
             <SelectTrigger
               className={cn(
                 'h-9 w-48 bg-white',
-                teamView &&
-                  teamView !== EVERYONE &&
-                  'border-purple text-purple',
+                member && 'border-purple text-purple',
               )}
-              aria-label='View a team member’s tasks'
+              aria-label='Show one team member’s work'
             >
               <SelectValue placeholder='Team member…' />
             </SelectTrigger>
@@ -120,42 +124,28 @@ function WorkPage() {
       </div>
 
       <div className='flex flex-col gap-3'>
-        {teamView && (
+        {member && (
           <div className='flex flex-wrap items-center justify-between gap-3 rounded-xl bg-brand-soft px-4 py-3'>
             <p className='flex items-center gap-2.5 text-sm text-neutral-800'>
               <UsersIcon className='size-4 text-brand' />
-              {teamView === EVERYONE ? (
-                <span>
-                  Showing <strong className='font-semibold'>everyone’s</strong>{' '}
-                  work
-                </span>
-              ) : (
-                <span>
-                  Showing work assigned to{' '}
-                  <strong className='font-semibold'>
-                    {(() => {
-                      const m = staffData?.data?.find(
-                        (x) => String(x.id) === teamView,
-                      );
-                      return m ? `${m.firstName} ${m.lastName}` : 'this person';
-                    })()}
-                  </strong>
-                </span>
-              )}
+              <span>
+                Showing work assigned to{' '}
+                <strong className='font-semibold'>{memberName}</strong>
+              </span>
             </p>
             <Button
               variant='outline'
               size='sm'
               className='cursor-pointer bg-white'
-              onClick={() => setTeamView(null)}
+              onClick={() => setMember(null)}
             >
-              <XIcon /> Back to my work
+              <XIcon /> Show everyone
             </Button>
           </div>
         )}
         <TasksList
           // Remount when the view changes so filters reset.
-          key={JSON.stringify({ scope, teamView })}
+          key={JSON.stringify({ view, member })}
           {...listProps}
           showParty
         />

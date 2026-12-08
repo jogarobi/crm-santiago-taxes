@@ -32,6 +32,9 @@ function decodeCursor(raw: string): Cursor | null {
 
 /**
  * GET /api/history?accountId=|businessId=|taskId=&from=&to=&category=&cursor=&limit=
+ *   &includeBusinesses=true (with accountId: also the client's businesses)
+ *
+ * `category` takes one category or a comma-separated list ("contact,note").
  *
  * Unified history for a client or a business, newest first, with keyset
  * pagination on (occurredAt, id). With `from` and `to` (ISO timestamps) and
@@ -52,7 +55,11 @@ export async function GET(request: Request) {
     const taskId = searchParams.get('taskId');
     const from = searchParams.get('from');
     const to = searchParams.get('to');
-    const category = searchParams.get('category');
+    const categories = (searchParams.get('category') ?? '')
+      .split(',')
+      .map((c) => c.trim())
+      .filter(Boolean);
+    const includeBusinesses = searchParams.get('includeBusinesses') === 'true';
     const rawCursor = searchParams.get('cursor');
     const limit = Math.min(
       Math.max(parseInt(searchParams.get('limit') || '') || DEFAULT_LIMIT, 1),
@@ -72,7 +79,11 @@ export async function GET(request: Request) {
     if ((from && isNaN(Date.parse(from))) || (to && isNaN(Date.parse(to)))) {
       return NextResponse.json({ error: 'Invalid date' }, { status: 400 });
     }
-    if (category && !HISTORY_CATEGORIES.includes(category as HistoryCategory)) {
+    if (
+      categories.some(
+        (c) => !HISTORY_CATEGORIES.includes(c as HistoryCategory),
+      )
+    ) {
       return NextResponse.json({ error: 'Invalid category' }, { status: 400 });
     }
 
@@ -90,7 +101,19 @@ export async function GET(request: Request) {
           { status: 400 },
         );
       }
-      query = query.eq('clientId', id);
+      if (includeBusinesses) {
+        const { data: links, error: linkError } = await supabaseAdmin
+          .from('ClientBusiness')
+          .select('businessId')
+          .eq('clientId', id);
+        if (linkError) throw linkError;
+        const ids = (links ?? []).map((l) => l.businessId);
+        query = ids.length
+          ? query.or(`clientId.eq.${id},businessId.in.(${ids.join(',')})`)
+          : query.eq('clientId', id);
+      } else {
+        query = query.eq('clientId', id);
+      }
     }
     if (businessId) {
       const id = parseInt(businessId);
@@ -109,7 +132,8 @@ export async function GET(request: Request) {
       }
       query = query.eq('entity', 'task').eq('entityId', id);
     }
-    if (category) query = query.eq('category', category);
+    if (categories.length === 1) query = query.eq('category', categories[0]);
+    else if (categories.length > 1) query = query.in('category', categories);
     if (from) query = query.gte('occurredAt', new Date(from).toISOString());
     if (to) query = query.lte('occurredAt', new Date(to).toISOString());
 

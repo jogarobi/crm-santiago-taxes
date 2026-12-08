@@ -37,7 +37,7 @@ import {
 } from '@/components/ui/sheet';
 import { HistoryTab } from '@/components/HistoryTab';
 import { ServiceBadge } from '@/components/ServiceBadge';
-import { StatusBadge, TaskStatusIcon } from '@/components/StatusBadge';
+import { TaskStatusIcon } from '@/components/StatusBadge';
 import { Segmented } from '@/components/ui/segmented';
 import { useDeleteTask, useTask, useUpdateTask } from '@/hooks/use-tasks';
 import { useStaff } from '@/hooks/use-staff';
@@ -50,7 +50,6 @@ import {
   SubItems,
 } from '@/components/tasks/WorkItemParts';
 import { fmtDate } from '@/lib/dates';
-import { recurrenceLabel } from '@/lib/tasks';
 import { cn } from '@/lib/utils';
 import { toTitleCase } from '@/lib/utils/string';
 import type { ServiceStage } from '@/lib/types/service-stage';
@@ -99,35 +98,33 @@ function partyLink(t: Task): Party | null {
   return null;
 }
 
-/** The client or business this item is for, as a card that opens it. */
-function PartyCard({ party }: { party: Party | null }) {
+/** The client or business this item is for: one quiet line that opens it. */
+function PartyLine({ party }: { party: Party | null }) {
   if (!party) {
     return (
-      <div className='flex items-center gap-3 rounded-xl border border-dashed px-3.5 py-3 text-sm text-neutral-500'>
-        <UserIcon className='size-4 shrink-0 text-neutral-400' aria-hidden />
-        Not linked to a client or business
-      </div>
+      <p className='flex items-center gap-2 text-sm text-neutral-400'>
+        <UserIcon className='size-4' aria-hidden />
+        No client or business
+      </p>
     );
   }
   const Icon = party.kind === 'client' ? UserIcon : Building2Icon;
   return (
     <Link
       href={party.href}
-      className='group/party flex items-center gap-3 rounded-xl border bg-white px-3.5 py-3 transition-colors hover:border-brand/40 hover:bg-brand-soft/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none'
+      className='group/party flex w-fit max-w-full items-center gap-2 rounded-md text-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none'
     >
-      <span className='flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand'>
-        <Icon className='size-4' aria-hidden />
+      <span className='flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand'>
+        <Icon className='size-3.5' aria-hidden />
       </span>
-      <span className='flex min-w-0 flex-1 flex-col'>
-        <span className='truncate font-semibold text-neutral-900'>
-          {party.label}
-        </span>
-        <span className='text-xs text-neutral-500'>
-          {party.kind === 'client' ? 'Client' : 'Business'} · Open profile
-        </span>
+      <span className='truncate font-medium text-neutral-900 group-hover/party:text-brand group-hover/party:underline'>
+        {party.label}
+      </span>
+      <span className='shrink-0 text-neutral-400'>
+        {party.kind === 'client' ? 'Client' : 'Business'}
       </span>
       <ArrowUpRightIcon
-        className='size-4 shrink-0 text-neutral-400 transition-colors group-hover/party:text-brand'
+        className='size-3.5 shrink-0 text-neutral-400 group-hover/party:text-brand'
         aria-hidden
       />
     </Link>
@@ -219,6 +216,7 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
   const { data: stages = [] } = useServiceStages(task.serviceId ?? null);
   const status = !done && task.waitingOn ? 'waiting' : task.status;
   const showWaiting = !done && (pickedWaiting || !!task.waitingOn);
+  const stageIndex = stages.findIndex((s) => s.id === task.stageId);
   const overdue =
     !done && !!task.dueAt && new Date(task.dueAt) < startOfToday();
   const saveTitle = () => {
@@ -230,7 +228,7 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
   return (
     <div className='flex flex-col'>
       {/* Identity: where it belongs, what it is, where it stands. */}
-      <div className='flex flex-col gap-3 px-4 pt-5 pb-6 sm:px-6'>
+      <div className='flex flex-col gap-2 border-b px-4 pt-5 pb-5 sm:px-6'>
         <div className='flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1.5 pr-8 text-sm text-neutral-500'>
           <span>{task.parentTaskId ? 'Sub-item' : 'Work item'}</span>
           {task.serviceName && <ServiceBadge name={task.serviceName} />}
@@ -258,36 +256,7 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
           onBlur={saveTitle}
           className='-mx-2 min-h-0 resize-none border-transparent px-2 py-1 text-xl leading-snug font-semibold text-balance text-neutral-900 shadow-none hover:bg-neutral-100/80 focus-visible:bg-white md:text-xl'
         />
-        <div className='flex flex-wrap items-center gap-2 text-sm'>
-          {isService ? (
-            <StatusBadge
-              kind='case'
-              stage={task.stageName ?? null}
-              closed={done}
-            />
-          ) : (
-            <StatusBadge kind='task' status={status} />
-          )}
-          {task.dueAt && (
-            <span
-              className={cn(
-                'flex items-center gap-1.5',
-                overdue ? 'font-medium text-red-700' : 'text-neutral-600',
-              )}
-            >
-              <CalendarIcon className='size-3.5' aria-hidden />
-              {overdue ? 'Overdue · ' : 'Due '}
-              {fmtDate(task.dueAt)}
-            </span>
-          )}
-          {task.recurrence && (
-            <span className='flex items-center gap-1.5 text-neutral-600'>
-              <RepeatIcon className='size-3.5' aria-hidden />
-              {recurrenceLabel(task.recurrence)}
-            </span>
-          )}
-        </div>
-        <PartyCard party={party} />
+        <PartyLine party={party} />
         <div aria-live='polite' className='empty:hidden'>
           {notice && <p className='text-sm text-green-700'>{notice}</p>}
           {error && (
@@ -298,15 +267,27 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
         </div>
       </div>
 
-      <div className='flex flex-col gap-8 px-4 pb-6 sm:px-6'>
+      {/* One rhythm for every section: same heading, same padding, a hairline between. */}
+      <div className='flex flex-col divide-y divide-neutral-100 px-4 sm:px-6 [&>*]:py-5'>
         {isService && task.stageId && (
-          <section className='flex flex-col gap-3 rounded-xl bg-brand-soft/60 p-4'>
-            <SectionHeading>Stage</SectionHeading>
+          <section className='flex flex-col gap-2.5'>
+            <SectionHeading
+              action={
+                stageIndex >= 0 && (
+                  <span className='text-xs text-neutral-500 tabular-nums'>
+                    {done ? 'Finished' : `${stageIndex + 1} of ${stages.length}`}
+                  </span>
+                )
+              }
+            >
+              Stage
+            </SectionHeading>
             <StageStepper
               stages={stages}
               currentStageId={task.stageId}
               disabled={update.isPending}
               onMove={setMoveTo}
+              showProgress={false}
             />
             <MoveStageDialog
               stage={moveTo}
@@ -321,7 +302,8 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
           </section>
         )}
 
-        <section aria-label='Properties' className='-mx-2 flex flex-col'>
+        <section aria-label='Properties' className='flex flex-col'>
+          <div className='-mx-2 flex flex-col'>
           {!isService && (
             <Property
               icon={CircleDotIcon}
@@ -418,7 +400,12 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
           >
             <Input
               id={`${fieldId}-due`}
-              className={cn(GHOST, 'md:text-sm', !task.dueAt && 'text-neutral-400')}
+              className={cn(
+                GHOST,
+                'md:text-sm',
+                !task.dueAt && 'text-neutral-400',
+                overdue && 'font-medium text-red-700',
+              )}
               type='date'
               defaultValue={toDateInput(task.dueAt)}
               onBlur={(e) => {
@@ -477,6 +464,7 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
               />
             </Property>
           )}
+          </div>
         </section>
 
         <section className='flex flex-col gap-2'>
@@ -488,7 +476,7 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
           <Textarea
             id={`${fieldId}-details`}
             value={details}
-            className='min-h-28 bg-neutral-50/60 leading-relaxed md:text-[15px]'
+            className='min-h-24 leading-relaxed shadow-none md:text-[15px]'
             placeholder='Notes, links or steps for whoever picks this up'
             onChange={(e) => setDetails(e.target.value)}
             onBlur={() =>
@@ -498,12 +486,7 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
           />
         </section>
 
-        {!task.parentTaskId && (
-          <section className='flex flex-col gap-2'>
-            <SectionHeading>Sub-items</SectionHeading>
-            <SubItems item={task} />
-          </section>
-        )}
+        {!task.parentTaskId && <SubItems item={task} />}
 
         <section className='flex flex-col gap-3'>
           <SectionHeading

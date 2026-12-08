@@ -1,7 +1,6 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, type ReactNode } from 'react';
 import {
   differenceInCalendarDays,
   format,
@@ -10,6 +9,7 @@ import {
 } from 'date-fns';
 import {
   BriefcaseIcon,
+  Building2Icon,
   CalendarIcon,
   CheckIcon,
   CreditCardIcon,
@@ -21,23 +21,50 @@ import {
   SettingsIcon,
   StickyNoteIcon,
   UserIcon,
+  LayersIcon,
+  type LucideIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useHistory } from '@/hooks/use-history';
 import { ServiceBadge } from '@/components/ServiceBadge';
 import { cn } from '@/lib/utils';
-import { Segmented } from '@/components/ui/segmented';
+import { Switch } from '@/components/ui/switch';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { AppointmentDetailsById } from '@/components/AppointmentDetailsDialog';
 import { TaskSheet } from '@/components/tasks/TaskSheet';
 import type { HistoryCategory, HistoryEntry } from '@/lib/types/history';
 import type { Note } from '@/lib/types/note';
 
-const FILTERS: { label: string; value: HistoryCategory | undefined }[] = [
-  { label: 'All', value: undefined },
-  { label: 'Work', value: 'work' },
-  { label: 'Contacts', value: 'contact' },
-  { label: 'Notes', value: 'note' },
-  { label: 'Appointments', value: 'appointment' },
-  { label: 'Payments', value: 'payment' },
+type View = 'all' | 'work' | 'touchpoints' | 'appointments' | 'payments';
+
+const VIEWS: {
+  value: View;
+  label: string;
+  icon: LucideIcon;
+  categories?: HistoryCategory[];
+}[] = [
+  { value: 'all', label: 'All activity', icon: LayersIcon },
+  { value: 'work', label: 'Work', icon: BriefcaseIcon, categories: ['work'] },
+  {
+    value: 'touchpoints',
+    label: 'Touchpoints & notes',
+    icon: MessageCircleIcon,
+    categories: ['contact', 'note'],
+  },
+  {
+    value: 'appointments',
+    label: 'Appointments',
+    icon: CalendarIcon,
+    categories: ['appointment'],
+  },
+  // Payments come live from Square; shown only when the page provides them.
+  { value: 'payments', label: 'Payments', icon: CreditCardIcon },
 ];
 
 type Look = { icon: React.ReactNode; className: string };
@@ -129,9 +156,12 @@ export function toNote(entry: HistoryEntry): Note {
 function HistoryItem({
   entry,
   onOpen,
+  showBusiness,
 }: {
   entry: HistoryEntry;
   onOpen?: () => void;
+  /** Tag entries that belong to one of the client's businesses. */
+  showBusiness?: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
   const { icon, className } = look(entry);
@@ -190,6 +220,15 @@ function HistoryItem({
           <span>{entry.staffName?.split(' ')[0] ?? 'System'}</span>
           <span className='text-neutral-300'>·</span>
           <span>{when(entry.occurredAt)}</span>
+          {showBusiness && entry.businessId !== null && entry.partyName && (
+            <>
+              <span className='text-neutral-300'>·</span>
+              <span className='inline-flex items-center gap-1 text-neutral-600'>
+                <Building2Icon className='size-3' aria-hidden />
+                {entry.partyName}
+              </span>
+            </>
+          )}
           {entry.serviceName && (
             <>
               <span className='text-neutral-300'>·</span>
@@ -223,6 +262,8 @@ export function HistoryTab({
   onLogContact,
   onAddNote,
   onNoteClick,
+  upcoming,
+  payments,
 }: {
   accountId?: number;
   businessId?: number;
@@ -232,8 +273,17 @@ export function HistoryTab({
   onLogContact?: () => void;
   onAddNote?: () => void;
   onNoteClick?: (note: Note) => void;
+  /** Pinned above the timeline in the All and Appointments views. */
+  upcoming?: ReactNode;
+  /** The Payments view's content; without it the view isn't offered. */
+  payments?: ReactNode;
 }) {
-  const [category, setCategory] = useState<HistoryCategory | undefined>();
+  const [view, setView] = useState<View>('all');
+  // A client's history includes their businesses unless switched off.
+  const [withBusinesses, setWithBusinesses] = useState(true);
+  const views = VIEWS.filter((v) => v.value !== 'payments' || payments);
+  const current = views.find((v) => v.value === view) ?? views[0];
+  const includeBusinesses = accountId !== undefined && withBusinesses;
   const {
     data,
     isLoading,
@@ -241,10 +291,16 @@ export function HistoryTab({
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = useHistory({ accountId, businessId, taskId, category });
+  } = useHistory({
+    accountId,
+    businessId,
+    taskId,
+    category: current.categories,
+    includeBusinesses,
+  });
+  const [appointmentId, setAppointmentId] = useState<string | null>(null);
   const entries = data?.pages.flatMap((p) => p.entries) ?? [];
   const standalone = !!(onLogContact || onAddNote);
-  const router = useRouter();
   const [openTaskId, setOpenTaskId] = useState<number | null>(null);
 
   /** What clicking an entry opens: its work item, note or appointment. */
@@ -258,7 +314,7 @@ export function HistoryTab({
       return () => onNoteClick(toNote(entry));
     }
     if (entry.entity === 'appointment' && id !== null) {
-      return () => router.push(`/appointments/${id}`);
+      return () => setAppointmentId(String(id));
     }
     return undefined;
   };
@@ -290,18 +346,48 @@ export function HistoryTab({
             )}
           </div>
           {!hideFilters && (
-            <Segmented
-              label='Filter history'
-              value={FILTERS.find((f) => f.value === category)?.label ?? 'All'}
-              onChange={(l) =>
-                setCategory(FILTERS.find((f) => f.label === l)?.value)
-              }
-              options={FILTERS.map((f) => ({ value: f.label, label: f.label }))}
-            />
+            <div className='flex flex-wrap items-center gap-4'>
+              {accountId !== undefined && current.value !== 'payments' && (
+                <label className='flex cursor-pointer items-center gap-2 text-sm text-neutral-600'>
+                  <Switch
+                    checked={withBusinesses}
+                    onCheckedChange={setWithBusinesses}
+                  />
+                  Include their businesses
+                </label>
+              )}
+              <Select
+                value={current.value}
+                onValueChange={(v) => setView(v as View)}
+              >
+                <SelectTrigger
+                  size='sm'
+                  aria-label='Show'
+                  className='h-9 min-w-44 bg-white'
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent align='end'>
+                  {views.map((v) => (
+                    <SelectItem key={v.value} value={v.value}>
+                      <v.icon className='size-4 text-neutral-500' />
+                      {v.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           )}
         </div>
       )}
 
+      {current.value === 'payments' && payments ? (
+        <div className='pt-4'>{payments}</div>
+      ) : (
+        <>
+      {upcoming && (current.value === 'all' || current.value === 'appointments') && (
+        <div className='pt-4'>{upcoming}</div>
+      )}
       {isLoading ? (
         <div className='flex items-center justify-center py-12 text-sm text-neutral-600'>
           <Loader2 className='mr-2 size-5 animate-spin text-purple' />
@@ -321,6 +407,7 @@ export function HistoryTab({
                 key={entry.id}
                 entry={entry}
                 onOpen={opener(entry)}
+                showBusiness={includeBusinesses}
               />
             ))}
           </ul>
@@ -340,6 +427,12 @@ export function HistoryTab({
           )}
         </>
       )}
+        </>
+      )}
+      <AppointmentDetailsById
+        id={appointmentId}
+        onClose={() => setAppointmentId(null)}
+      />
       {taskId === undefined && (
         <TaskSheet
           taskId={openTaskId}

@@ -65,13 +65,35 @@ export function SubItems({ item }: { item: Task }) {
   const update = useUpdateTask();
   const [adding, setAdding] = useState(false);
   const subitems = data?.tasks ?? [];
+  const doneCount = subitems.filter((s) => s.status === 'done').length;
 
   return (
-    <div className='flex flex-col gap-2'>
+    <section className='flex flex-col gap-2'>
+      <div className='flex min-h-8 items-center justify-between gap-2'>
+        <h3 className='text-sm font-semibold text-neutral-900'>
+          Sub-items
+          {subitems.length > 0 && (
+            <span className='ml-1.5 font-normal text-neutral-400 tabular-nums'>
+              {doneCount} of {subitems.length} done
+            </span>
+          )}
+        </h3>
+        <Button
+          variant='ghost'
+          size='sm'
+          className='-mr-2 cursor-pointer text-purple'
+          onClick={() => setAdding(true)}
+        >
+          <PlusIcon /> Add
+        </Button>
+      </div>
       {isLoading ? (
         <Loader2 className='size-4 animate-spin text-purple' />
       ) : subitems.length === 0 ? (
-        <p className='text-sm text-neutral-500'>No sub-items.</p>
+        <p className='text-sm text-neutral-400'>
+          Smaller steps to finish this item, each with its own assignee and
+          due date.
+        </p>
       ) : (
         <ul className='flex flex-col gap-1.5'>
           {subitems.map((s) => {
@@ -109,14 +131,6 @@ export function SubItems({ item }: { item: Task }) {
           })}
         </ul>
       )}
-      <Button
-        variant='ghost'
-        size='sm'
-        className='w-fit text-purple'
-        onClick={() => setAdding(true)}
-      >
-        <PlusIcon /> Add sub-item
-      </Button>
       <CreateTaskDialog
         open={adding}
         onOpenChange={setAdding}
@@ -124,7 +138,7 @@ export function SubItems({ item }: { item: Task }) {
         accountId={item.accountId ?? undefined}
         businessId={item.businessId ?? undefined}
       />
-    </div>
+    </section>
   );
 }
 

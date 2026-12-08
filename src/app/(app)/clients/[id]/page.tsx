@@ -15,11 +15,9 @@ import { HistoryTab } from '@/components/HistoryTab';
 import { LoginsTab } from '@/components/LoginsTab';
 import { ClientSummaryHeader } from '@/components/client-profile/ClientSummaryHeader';
 import { OverviewTab } from '@/components/client-profile/OverviewTab';
-import { AppointmentsTab } from '@/components/client-profile/AppointmentsTab';
-import { BusinessesTab } from '@/components/client-profile/BusinessesTab';
+import { UpcomingAppointments } from '@/components/client-profile/UpcomingAppointments';
 import { PaymentsTab } from '@/components/client-profile/PaymentsTab';
 import { TasksTab } from '@/components/client-profile/TasksTab';
-import { RelationshipsTab } from '@/components/client-profile/RelationshipsTab';
 import { WorkPanel } from '@/components/tasks/WorkPanel';
 import { AppointmentDialog } from '@/components/AppointmentDialog';
 import { CreateNoteDialog } from '@/components/CreateNoteDialog';
@@ -37,15 +35,13 @@ type Props = {
   params: Promise<{ id: string }>;
 };
 
+// Businesses and relationships live on Overview; appointments and payments
+// in History.
 const TABS = [
   { value: 'activity-overview', label: 'Overview' },
   { value: 'history', label: 'History' },
-  { value: 'logins', label: 'Logins' },
-  { value: 'businesses', label: 'Businesses' },
   { value: 'tasks', label: 'Work' },
-  { value: 'appointments', label: 'Appointments' },
-  { value: 'payments', label: 'Payments' },
-  { value: 'relationships', label: 'Relationships' },
+  { value: 'logins', label: 'Logins' },
 ];
 
 export default function AccountDetailPage({ params }: Props) {
@@ -58,9 +54,7 @@ export default function AccountDetailPage({ params }: Props) {
   const { can } = usePermissions();
   const canReadPayments = can('payment', 'read');
   const tabs = TABS.filter(
-    (tab) =>
-      (tab.value !== 'logins' || can('login', 'read')) &&
-      (tab.value !== 'payments' || canReadPayments),
+    (tab) => tab.value !== 'logins' || can('login', 'read'),
   );
 
   const [activeTab, setActiveTab] = useState('activity-overview');
@@ -149,12 +143,7 @@ export default function AccountDetailPage({ params }: Props) {
 
         <TabsContent value='activity-overview' className='space-y-6'>
           <WorkPanel accountId={accountId} variant='strip' />
-          <OverviewTab
-            account={account}
-            contacts={contacts}
-            onEdit={() => setEditClientDialogOpen(true)}
-            onManageContacts={() => setManageContactsDialogOpen(true)}
-          />
+          <OverviewTab account={account} />
         </TabsContent>
         <TabsContent value='history'>
           <HistoryTab
@@ -162,6 +151,15 @@ export default function AccountDetailPage({ params }: Props) {
             onLogContact={() => openLogTouchpoint()}
             onAddNote={() => setCreateNoteDialogOpen(true)}
             onNoteClick={setSelectedNote}
+            upcoming={<UpcomingAppointments accountId={accountId} />}
+            payments={
+              canReadPayments ? (
+                <PaymentsTab
+                  accountId={accountId}
+                  squareId={account.squareId}
+                />
+              ) : undefined
+            }
           />
         </TabsContent>
         {can('login', 'read') && (
@@ -175,25 +173,11 @@ export default function AccountDetailPage({ params }: Props) {
             />
           </TabsContent>
         )}
-        <TabsContent value='businesses'>
-          <BusinessesTab accountId={accountId} />
-        </TabsContent>
         <TabsContent value='tasks'>
           <TasksTab
             accountId={accountId}
             onNewTask={() => setCreateTaskDialogOpen(true)}
           />
-        </TabsContent>
-        <TabsContent value='appointments'>
-          <AppointmentsTab accountId={accountId} />
-        </TabsContent>
-        {canReadPayments && (
-          <TabsContent value='payments'>
-            <PaymentsTab accountId={accountId} squareId={account.squareId} />
-          </TabsContent>
-        )}
-        <TabsContent value='relationships'>
-          <RelationshipsTab accountId={accountId} />
         </TabsContent>
       </Tabs>
 

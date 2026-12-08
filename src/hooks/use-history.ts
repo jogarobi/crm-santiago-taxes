@@ -8,7 +8,10 @@ export interface HistoryParams {
   /** ISO timestamps. Together, without another scope: the office's history. */
   from?: string;
   to?: string;
-  category?: HistoryCategory;
+  /** One category, or several (e.g. touchpoints and notes together). */
+  category?: HistoryCategory | HistoryCategory[];
+  /** With accountId: also entries for the client's businesses. */
+  includeBusinesses?: boolean;
   limit?: number;
 }
 
@@ -30,7 +33,14 @@ async function fetchHistory(
   if (params.taskId !== undefined) search.set('taskId', String(params.taskId));
   if (params.from) search.set('from', params.from);
   if (params.to) search.set('to', params.to);
-  if (params.category) search.set('category', params.category);
+  if (params.category?.length)
+    search.set(
+      'category',
+      Array.isArray(params.category)
+        ? params.category.join(',')
+        : params.category,
+    );
+  if (params.includeBusinesses) search.set('includeBusinesses', 'true');
   if (params.limit) search.set('limit', String(params.limit));
   if (cursor) search.set('cursor', cursor);
 

@@ -2,9 +2,10 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { format } from 'date-fns';
+import { differenceInYears, format } from 'date-fns';
 import {
   Building2Icon,
+  CakeIcon,
   CalendarIcon,
   CalendarPlusIcon,
   CheckIcon,
@@ -15,6 +16,7 @@ import {
   FlagIcon,
   IdCardIcon,
   MailIcon,
+  MapPinIcon,
   MessageSquarePlusIcon,
   MoreHorizontalIcon,
   PhoneCallIcon,
@@ -33,6 +35,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
+import { StaffName } from '@/components/StaffName';
 import { IconBadge, type Tone } from '@/components/home/ui';
 import { useAccountSummary } from '@/hooks/use-account-summary';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -48,13 +51,60 @@ import type { Account } from '@/lib/types/account';
 import type { AccountContact } from '@/lib/types/account-contact';
 import type { Business } from '@/lib/types/business';
 
-function latest(
+/** Contacts of one kind, newest first. */
+function ofKind(
   contacts: AccountContact[] | undefined,
   kind: 'phone' | 'email',
-) {
-  return contacts
-    ?.filter((c) => c.contactType.toLowerCase().includes(kind))
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]?.contactValue;
+): string[] {
+  return (contacts ?? [])
+    .filter((c) => c.contactType.toLowerCase().includes(kind))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .map((c) => c.contactValue);
+}
+
+/** A fact in the header's details row, or a quiet placeholder when missing. */
+function Fact({
+  icon,
+  missing,
+  children,
+}: {
+  icon: React.ReactNode;
+  missing?: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <span
+      className={cn(
+        'flex min-w-0 items-center gap-1.5',
+        missing && 'text-neutral-400',
+      )}
+    >
+      <span
+        className={cn(
+          'shrink-0',
+          missing ? 'text-neutral-300' : 'text-neutral-500',
+        )}
+      >
+        {icon}
+      </span>
+      {missing ?? children}
+    </span>
+  );
+}
+
+/** "+2" after a phone or email when there are more; opens Manage contacts. */
+function More({ count, onClick }: { count: number; onClick: () => void }) {
+  if (count <= 0) return null;
+  return (
+    <button
+      type='button'
+      onClick={onClick}
+      title='See all phones and emails'
+      className='-ml-3 cursor-pointer rounded-full bg-neutral-100 px-1.5 text-xs font-medium text-neutral-600 tabular-nums hover:bg-brand-soft hover:text-brand'
+    >
+      +{count}
+    </button>
+  );
 }
 
 function CopyValue({
@@ -262,12 +312,24 @@ export function ClientSummaryHeader({
   onDelete: () => void;
 }) {
   const { data: summary, isLoading } = useAccountSummary(account.id);
-  const phone = latest(contacts, 'phone');
-  const email = latest(contacts, 'email');
+  const phones = ofKind(contacts, 'phone');
+  const emails = ofKind(contacts, 'email');
+  const phone = phones[0];
+  const email = emails[0]?.toLowerCase();
   const name = toTitleCase(`${account.firstName} ${account.lastName}`);
-  const place = [toTitleCase(account.city), account.state?.toUpperCase()]
+  // padStart guard: legacy rows stored zip as a number ("2746").
+  const zip = account.zipCode ? String(account.zipCode).padStart(5, '0') : '';
+  const address = [
+    account.address ? toTitleCase(account.address) : '',
+    [toTitleCase(account.city), account.state?.toUpperCase()]
+      .filter(Boolean)
+      .join(', '),
+    zip,
+  ]
     .filter(Boolean)
-    .join(', ');
+    .join(', ')
+    .replace(/, (\d{5})$/, ' $1');
+  const dob = account.dateOfBirth ? new Date(account.dateOfBirth) : null;
 
   return (
     <div className='flex flex-col gap-3'>
@@ -310,26 +372,48 @@ export function ClientSummaryHeader({
             </div>
             <p className='text-sm text-neutral-500'>
               Client since {format(new Date(account.createdAt), 'MMM yyyy')}
-              {place && ` · ${place}`}
+              {' · '}added by <StaffName id={account.createdBy} />
             </p>
-            <div className='mt-1 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm text-neutral-700'>
-              <CopyValue
-                icon={<PhoneIcon size={14} />}
-                value={phone}
-                display={phone ? formatPhoneNumber(phone) : undefined}
-                href={phone ? `tel:${phone.replace(/[^\d+]/g, '')}` : undefined}
-              />
-              <CopyValue
-                icon={<MailIcon size={14} />}
-                value={email?.toLowerCase()}
-                href={email ? `mailto:${email.toLowerCase()}` : undefined}
-              />
-              {account.ssnLastFour && (
-                <span className='flex items-center gap-1.5'>
-                  <IdCardIcon size={14} className='text-neutral-500' />
-                  SSN •{account.ssnLastFour}
-                </span>
+            <div className='mt-1 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-neutral-700'>
+              {phone ? (
+                <CopyValue
+                  icon={<PhoneIcon size={14} />}
+                  value={phone}
+                  display={formatPhoneNumber(phone)}
+                  href={`tel:${phone.replace(/[^\d+]/g, '')}`}
+                />
+              ) : (
+                <Fact icon={<PhoneIcon size={14} />} missing='No phone' />
               )}
+              <More count={phones.length - 1} onClick={onManageContacts} />
+              {email ? (
+                <CopyValue
+                  icon={<MailIcon size={14} />}
+                  value={email}
+                  href={`mailto:${email}`}
+                />
+              ) : (
+                <Fact icon={<MailIcon size={14} />} missing='No email' />
+              )}
+              <More count={emails.length - 1} onClick={onManageContacts} />
+              {address ? (
+                <CopyValue icon={<MapPinIcon size={14} />} value={address} />
+              ) : (
+                <Fact icon={<MapPinIcon size={14} />} missing='No address' />
+              )}
+              <Fact
+                icon={<CakeIcon size={14} />}
+                missing={dob ? undefined : 'No date of birth'}
+              >
+                {dob &&
+                  `${fmtDate(account.dateOfBirth)} (${differenceInYears(new Date(), dob)})`}
+              </Fact>
+              <Fact
+                icon={<IdCardIcon size={14} />}
+                missing={account.ssnLastFour ? undefined : 'No SSN'}
+              >
+                <span className='tabular-nums'>SSN •{account.ssnLastFour}</span>
+              </Fact>
             </div>
             {businesses && businesses.length > 0 && (
               <div className='mt-1 flex flex-wrap gap-2'>

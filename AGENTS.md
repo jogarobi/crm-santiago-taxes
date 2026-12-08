@@ -45,7 +45,8 @@ src/
       clients.ts    Shared Square client instance (`square`)
       webhooks/square  Square webhook receiver
   components/       Feature components (dialogs, lists, sidebar, etc.)
-    client-profile/ Client profile pieces: ClientSummaryHeader and one component per tab
+    client-profile/ Client profile: ClientSummaryHeader (identity + contact details), tabs
+                    Overview (services, businesses, relationships) / History / Work / Logins
     ui/             shadcn/ui primitives — prefer reusing these
   hooks/            TanStack Query hooks per resource (use-tasks.ts, use-accounts.ts, ...)
   lib/
@@ -125,7 +126,8 @@ Known permission issues:
   effects; never throws) in `src/lib/history.ts`. Never put passwords, usernames or SSNs in
   `title` or `body`. Notes are history rows with `category = 'note'`. The legacy `Notes`
   table is read-only and kept until the copy is signed off; do not write to it.
-  `GET /api/history` serves the History tab with keyset pagination on `(occurredAt, id)`.
+  `GET /api/history` serves the History tab with keyset pagination on `(occurredAt, id)`;
+  `category` takes a comma list, and `includeBusinesses=true` adds a client's businesses.
 - **Work items.** Tasks and cases are one thing: a row in `Tasks`, shown as "Work". An item
   with a `stageId` is a *staged service item*: it sits in one of its service's ordered
   `ServiceStages` (`stageId`, `stageChangedAt`), and its `status` comes from the stage (a final
@@ -146,8 +148,9 @@ Known permission issues:
   API keeps `content` in sync (`contentFrom` in `src/lib/server/tasks.ts`), and the
   `tasks_fill_title` trigger fills `title` from `content` for any writer that only sends
   `content`. Visibility: everyone sees all tasks. `GET /api/tasks?scope=mine|assigned|created`
-  narrows to tasks assigned to you (`staffId`) or created by you (`createdByStaffId`); the UI
-  defaults to "Mine". Completing a recurring task (`recurrenceFreq`/`recurrenceInterval`)
+  narrows to tasks assigned to you (`staffId`) or created by you (`createdByStaffId`). The Work
+  page offers All (default, optionally one team member) / Assigned to me / Created by me;
+  Home's Work card uses `mine`. Completing a recurring task (`recurrenceFreq`/`recurrenceInterval`)
   creates the next one. Tasks has two FKs to Staff, so embed the assignee as
   `Staff!tasks_staffid_fkey(...)`.
 - **API contracts use legacy field names.** The Supabase schema was redesigned, but routes map
