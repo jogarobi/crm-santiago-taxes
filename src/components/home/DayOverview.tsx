@@ -270,9 +270,8 @@ function Timeline({
     ...(filter !== 'activity' ? appointmentItems : []),
     ...(filter !== 'appointments' ? activityItems : []),
   ].sort((x, y) => {
-    const d = new Date(x.at).getTime() - new Date(y.at).getTime();
-    // A day reads in time order; longer periods start with the latest.
-    return isDay ? d : -d;
+    // Most recent first.
+    return new Date(y.at).getTime() - new Date(x.at).getTime();
   });
   const shown = expanded ? items : items.slice(0, TIMELINE_PREVIEW);
   const moreToLoad = filter !== 'appointments' && hasNextPage;
