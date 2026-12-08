@@ -158,6 +158,11 @@ function HistoryItem({
           )}
           {text}
         </p>
+        {entry.category !== 'note' && entry.body && (
+          <p className='mt-1 border-l-2 border-neutral-200 pl-2 text-sm whitespace-pre-wrap text-neutral-700'>
+            {entry.body}
+          </p>
+        )}
         <p className='mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-neutral-500'>
           <span>{entry.staffName?.split(' ')[0] ?? 'System'}</span>
           <span className='text-neutral-300'>·</span>

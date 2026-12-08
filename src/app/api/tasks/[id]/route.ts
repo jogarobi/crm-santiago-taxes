@@ -125,6 +125,16 @@ export async function PUT(request: Request, { params }: Params) {
     if (stageId !== null && (!Number.isInteger(stageId) || stageId <= 0)) {
       return NextResponse.json({ error: 'Invalid stageId' }, { status: 400 });
     }
+    const comment =
+      typeof body.comment === 'string' && body.comment.trim()
+        ? body.comment.trim()
+        : null;
+    if (comment && comment.length > 1000) {
+      return NextResponse.json(
+        { error: 'Comment is too long (max 1000 characters)' },
+        { status: 400 },
+      );
+    }
     if (
       existing.serviceId &&
       body.status !== undefined &&
@@ -316,6 +326,8 @@ export async function PUT(request: Request, { params }: Params) {
         entityId: updated.id,
         fromStatus,
         toStatus,
+        // The comment belongs to the status log entry only.
+        body: toStatus ? comment : null,
       });
     }
 

@@ -32,6 +32,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { StageProgress } from '@/components/tasks/StageProgress';
+import { MoveStageDialog } from '@/components/tasks/MoveStageDialog';
 import { TaskSheet } from '@/components/tasks/TaskSheet';
 import { ServiceBadge } from '@/components/ServiceBadge';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -45,6 +46,7 @@ import { groupTasks, taskGroup } from '@/lib/tasks';
 import { cn } from '@/lib/utils';
 import { toTitleCase } from '@/lib/utils/string';
 import type { Task, TaskScope } from '@/lib/types/task';
+import type { ServiceStage } from '@/lib/types/service-stage';
 
 interface TasksListProps {
   accountId?: number;
@@ -153,6 +155,7 @@ const GENERAL_STATUSES = [
 function RowStatus({ task }: { task: Task }) {
   const update = useUpdateTask();
   const { data: stages = [] } = useServiceStages(task.serviceId ?? null);
+  const [moveTo, setMoveTo] = useState<ServiceStage | null>(null);
   const done = task.status === 'done';
 
   if (task.serviceId) {
@@ -162,13 +165,7 @@ function RowStatus({ task }: { task: Task }) {
           value={task.stageId ? String(task.stageId) : ''}
           onValueChange={(v) => {
             const stage = stages.find((s) => String(s.id) === v);
-            if (!stage) return;
-            if (
-              stage.isTerminal &&
-              !confirm(`Move to "${stage.name}"? This finishes the item.`)
-            )
-              return;
-            update.mutate({ taskId: task.id, data: { stageId: stage.id } });
+            if (stage) setMoveTo(stage);
           }}
         >
           <SelectTrigger
@@ -200,6 +197,19 @@ function RowStatus({ task }: { task: Task }) {
           </SelectContent>
         </Select>
         <StageProgress stages={stages} currentStageId={task.stageId} />
+        <MoveStageDialog
+          stage={moveTo}
+          from={task.stageName}
+          pending={update.isPending}
+          onCancel={() => setMoveTo(null)}
+          onMove={(stage, comment) => {
+            setMoveTo(null);
+            update.mutate({
+              taskId: task.id,
+              data: { stageId: stage.id, comment: comment || undefined },
+            });
+          }}
+        />
       </div>
     );
   }

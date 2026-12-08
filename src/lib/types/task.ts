@@ -68,6 +68,8 @@ export type CreateTaskInput = {
 export type UpdateTaskInput = {
   /** Moves a service item (or links a general item) to this stage. */
   stageId?: number;
+  /** Optional comment saved with the stage move in the status log. */
+  comment?: string;
   title?: string;
   details?: string | null;
   content?: string;

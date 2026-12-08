@@ -48,6 +48,11 @@ export function StatusLog({ taskId }: { taskId: number }) {
             {format(new Date(e.occurredAt), 'MMM d, h:mm a')} ·{' '}
             {e.staffName?.split(' ')[0] ?? 'System'}
           </span>
+          {e.body && (
+            <p className='mt-0.5 w-full border-l-2 border-neutral-200 pl-2 whitespace-pre-wrap text-neutral-700'>
+              {e.body}
+            </p>
+          )}
         </li>
       ))}
     </ol>

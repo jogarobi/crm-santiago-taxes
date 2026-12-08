@@ -28,6 +28,7 @@ import { useDeleteTask, useTask, useUpdateTask } from '@/hooks/use-tasks';
 import { useStaff } from '@/hooks/use-staff';
 import { useServiceStages } from '@/hooks/use-service-stages';
 import { StageStepper } from '@/components/tasks/StageStepper';
+import { MoveStageDialog } from '@/components/tasks/MoveStageDialog';
 import {
   LinkToService,
   StatusLog,
@@ -35,6 +36,7 @@ import {
 } from '@/components/tasks/WorkItemParts';
 import { fmtDate } from '@/lib/dates';
 import { recurrenceLabel } from '@/lib/tasks';
+import type { ServiceStage } from '@/lib/types/service-stage';
 import type {
   RecurrenceFreq,
   Task,
@@ -77,6 +79,7 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
   const [details, setDetails] = useState(task.details ?? '');
   const [waitingOn, setWaitingOn] = useState(task.waitingOn ?? '');
   const [error, setError] = useState<string | null>(null);
+  const [moveTo, setMoveTo] = useState<ServiceStage | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const save = async (data: UpdateTaskInput) => {
@@ -138,13 +141,16 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
             stages={stages}
             currentStageId={task.stageId}
             disabled={update.isPending}
-            onMove={(stage) => {
-              if (
-                stage.isTerminal &&
-                !confirm(`Move to "${stage.name}"? This finishes the item.`)
-              )
-                return;
-              save({ stageId: stage.id });
+            onMove={setMoveTo}
+          />
+          <MoveStageDialog
+            stage={moveTo}
+            from={task.stageName}
+            pending={update.isPending}
+            onCancel={() => setMoveTo(null)}
+            onMove={(stage, comment) => {
+              setMoveTo(null);
+              save({ stageId: stage.id, comment: comment || undefined });
             }}
           />
         </section>
