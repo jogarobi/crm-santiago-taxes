@@ -131,9 +131,13 @@ const ICON_TONE: Record<Tone, string> = {
  */
 export function TaskStatusIcon({
   status,
+  stage,
   className,
 }: {
+  /** A task status, a filter value ("open", "all"), or "stage". */
   status: string;
+  /** With status "stage": the stage name, styled like the stage badge. */
+  stage?: string;
   className?: string;
 }) {
   const s =
@@ -141,7 +145,9 @@ export function TaskStatusIcon({
       ? { tone: 'progress' as const, icon: CircleDotIcon }
       : status === 'all'
         ? { tone: 'neutral' as const, icon: LayersIcon }
-        : spec({ kind: 'task', status });
+        : status === 'stage'
+          ? spec({ kind: 'case', stage: stage ?? null, closed: false })
+          : spec({ kind: 'task', status });
   const Icon = s.icon;
   return (
     <Icon

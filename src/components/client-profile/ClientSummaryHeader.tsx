@@ -182,25 +182,39 @@ function Stat({
   tone,
   label,
   loading,
+  empty,
   children,
 }: {
   icon: React.ReactNode;
   tone: Tone;
   label: string;
   loading: boolean;
+  /** No value yet: the text reads as a quiet placeholder. */
+  empty?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <div className='flex min-w-0 items-start gap-2.5'>
-      <IconBadge tone={tone} size='sm'>
+    <div className='flex min-w-0 items-start gap-3'>
+      <IconBadge tone={empty ? 'neutral' : tone} size='sm'>
         {icon}
       </IconBadge>
-      <div className='min-w-0'>
-        <p className='text-xs text-neutral-500'>{label}</p>
+      <div className='flex min-w-0 flex-col gap-0.5'>
+        <p className='text-xs font-medium tracking-wide text-neutral-500'>
+          {label}
+        </p>
         {loading ? (
-          <Skeleton className='mt-1 h-4 w-20 max-w-full' />
+          <Skeleton className='mt-0.5 h-4 w-20 max-w-full' />
         ) : (
-          <div className='text-sm font-medium text-neutral-800'>{children}</div>
+          <div
+            className={cn(
+              'text-sm leading-snug',
+              empty
+                ? 'font-normal text-neutral-400'
+                : 'font-medium text-neutral-900',
+            )}
+          >
+            {children}
+          </div>
         )}
       </div>
     </div>
@@ -251,7 +265,9 @@ export function ClientSummaryHeader({
   const phone = latest(contacts, 'phone');
   const email = latest(contacts, 'email');
   const name = toTitleCase(`${account.firstName} ${account.lastName}`);
-  const place = [account.city, account.state].filter(Boolean).join(', ');
+  const place = [toTitleCase(account.city), account.state?.toUpperCase()]
+    .filter(Boolean)
+    .join(', ');
 
   return (
     <div className='flex flex-col gap-3'>
@@ -305,12 +321,12 @@ export function ClientSummaryHeader({
               />
               <CopyValue
                 icon={<MailIcon size={14} />}
-                value={email}
-                href={email ? `mailto:${email}` : undefined}
+                value={email?.toLowerCase()}
+                href={email ? `mailto:${email.toLowerCase()}` : undefined}
               />
               {account.ssnLastFour && (
                 <span className='flex items-center gap-1.5'>
-                  <IdCardIcon size={14} className='text-neutral-400' />
+                  <IdCardIcon size={14} className='text-neutral-500' />
                   SSN •{account.ssnLastFour}
                 </span>
               )}
@@ -385,9 +401,10 @@ export function ClientSummaryHeader({
           </div>
         </div>
 
-        <div className='grid grid-cols-2 gap-x-3 gap-y-4 border-t pt-4 xl:grid-cols-4'>
+        <div className='-mx-4 -mb-4 grid grid-cols-2 gap-x-4 gap-y-5 rounded-b-xl border-t bg-neutral-50/60 px-4 py-4 sm:-mx-6 sm:-mb-6 sm:px-6 xl:grid-cols-4'>
           <Stat
             loading={isLoading}
+            empty={!summary || summary.workingOn.length === 0}
             tone='purple'
             icon={<UsersIcon size={14} />}
             label='Assigned to'
@@ -403,6 +420,7 @@ export function ClientSummaryHeader({
           </Stat>
           <Stat
             loading={isLoading}
+            empty={!summary?.nextAppointment}
             tone='blue'
             icon={<CalendarIcon size={14} />}
             label='Next appointment'
@@ -413,6 +431,7 @@ export function ClientSummaryHeader({
           </Stat>
           <Stat
             loading={isLoading}
+            empty={!summary?.lastPayment}
             tone='green'
             icon={<CreditCardIcon size={14} />}
             label='Last payment'
@@ -426,9 +445,10 @@ export function ClientSummaryHeader({
           </Stat>
           <Stat
             loading={isLoading}
+            empty={!summary?.lastContactAt}
             tone='amber'
             icon={<ClockIcon size={14} />}
-            label='Last contact'
+            label='Last touchpoint'
           >
             {summary?.lastContactAt
               ? fmtDateTime(summary.lastContactAt)

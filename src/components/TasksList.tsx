@@ -195,6 +195,10 @@ function RowStatus({ task }: { task: Task }) {
                 value={String(s.id)}
                 className='h-auto min-h-9 whitespace-normal [overflow-wrap:anywhere]'
               >
+                <TaskStatusIcon
+                  status={s.isTerminal ? 'done' : 'stage'}
+                  stage={s.name}
+                />
                 {s.name}
               </SelectItem>
             ))}
@@ -395,10 +399,13 @@ function WorkResults({
   params,
   showParty,
   onOpen,
+  empty,
 }: {
   params: FetchTasksParams;
   showParty: boolean;
   onOpen: (id: number) => void;
+  /** Empty-state copy for the current filters. */
+  empty: { title: string; hint: string };
 }) {
   const [page, setPage] = useState(0);
   const { data, isPending, isError, refetch } = useTasks({
@@ -441,12 +448,10 @@ function WorkResults({
             aria-hidden='true'
           />
           <p className='font-medium'>
-            {page > 0 ? 'No items on this page' : 'No matching work'}
+            {page > 0 ? 'No items on this page' : empty.title}
           </p>
           <p className='text-sm text-neutral-600'>
-            {page > 0
-              ? 'Go back to see the remaining items.'
-              : 'Try another status, date range, or search.'}
+            {page > 0 ? 'Go back to see the remaining items.' : empty.hint}
           </p>
         </div>
       ) : (
@@ -547,6 +552,32 @@ export function TasksList({
     service !== 'any' ||
     party !== 'any' ||
     picked !== null;
+
+  // Only the status filter is set: say what's missing in plain words.
+  const onlyStatus =
+    !search &&
+    date === 'any' &&
+    service === 'any' &&
+    party === 'any' &&
+    picked === null;
+  const statusLabel =
+    STATUS_OPTIONS.find((o) => o.value === status)?.label ?? '';
+  const emptyCopy = !onlyStatus
+    ? {
+        title: 'No matching work',
+        hint: 'Try another status, date range, or search.',
+      }
+    : status === 'open'
+      ? {
+          title: 'No open work items',
+          hint: 'Everything here is done. New work items show up here.',
+        }
+      : status === 'all'
+        ? { title: 'No work items yet', hint: 'New work items show up here.' }
+        : {
+            title: `No ${statusLabel.toLowerCase()} work items`,
+            hint: 'Try another status.',
+          };
 
   const params: FetchTasksParams = {
     accountId: picked?.kind === 'client' ? picked.id : accountId,
@@ -665,9 +696,16 @@ export function TasksList({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value='any'>Any stage</SelectItem>
+                <SelectItem value='any'>
+                  <TaskStatusIcon status='all' />
+                  Any stage
+                </SelectItem>
                 {stages.map((item) => (
                   <SelectItem key={item.id} value={String(item.id)}>
+                    <TaskStatusIcon
+                      status={item.isTerminal ? 'done' : 'stage'}
+                      stage={item.name}
+                    />
                     {item.name}
                   </SelectItem>
                 ))}
@@ -754,6 +792,7 @@ export function TasksList({
           params={params}
           showParty={showParty}
           onOpen={setOpenTaskId}
+          empty={emptyCopy}
         />
       )}
       <TaskSheet
