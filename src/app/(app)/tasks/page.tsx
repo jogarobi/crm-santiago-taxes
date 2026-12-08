@@ -12,7 +12,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { TasksList } from '@/components/TasksList';
-import { OPEN_WHATS_NEW_EVENT } from '@/components/WhatsNewWorkItems';
+import { openWhatsNew } from '@/components/WhatsNew';
 import { CreateTaskDialog } from '@/components/CreateTaskDialog';
 import { useStaff } from '@/hooks/use-staff';
 import { cn } from '@/lib/utils';
@@ -95,9 +95,7 @@ function WorkPage() {
           <button
             type='button'
             className='cursor-pointer text-sm text-purple hover:underline'
-            onClick={() =>
-              window.dispatchEvent(new Event(OPEN_WHATS_NEW_EVENT))
-            }
+            onClick={() => openWhatsNew(0)}
           >
             What&apos;s new
           </button>

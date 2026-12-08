@@ -3,6 +3,7 @@
 import { differenceInCalendarDays, format } from 'date-fns';
 import { useCurrentUser } from '@/hooks/use-current-user';
 import { useMonthContext } from '@/hooks/use-dashboard';
+import { openWhatsNew } from '@/components/WhatsNew';
 
 /** Next April 15 on or after today (federal filing deadline). */
 function nextTaxDay(now: Date): Date {
@@ -27,10 +28,19 @@ export function HomeGreeting() {
 
   return (
     <div>
-      <h1 className='text-2xl font-semibold tracking-tight text-neutral-900'>
-        {greeting(now.getHours())}
-        {firstName ? `, ${firstName}` : ''}
-      </h1>
+      <div className='flex flex-wrap items-baseline justify-between gap-2'>
+        <h1 className='text-2xl font-semibold tracking-tight text-neutral-900'>
+          {greeting(now.getHours())}
+          {firstName ? `, ${firstName}` : ''}
+        </h1>
+        <button
+          type='button'
+          className='cursor-pointer text-sm text-purple hover:underline'
+          onClick={() => openWhatsNew(0)}
+        >
+          What&apos;s new
+        </button>
+      </div>
       <p className='mt-1 text-sm text-neutral-500'>
         {format(now, 'EEEE, MMMM d')}
         <span className='mx-1.5 text-neutral-300'>·</span>
