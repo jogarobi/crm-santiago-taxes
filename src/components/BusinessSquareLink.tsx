@@ -6,7 +6,7 @@ import { usePermissions } from '@/hooks/use-permissions';
 import { useUnlinkBusinessSquare } from '@/hooks/use-square-customers';
 
 /**
- * Whether the business is linked to a Square customer, with Unlink. Links
+ * Whether the business is linked to a Square customer, with Disconnect. Links
  * are made from the Payments page ("Link client" → business).
  */
 export function BusinessSquareLink({
@@ -37,7 +37,7 @@ export function BusinessSquareLink({
       {can('business', 'update') &&
         (confirming ? (
           <span className='text-xs text-neutral-600'>
-            · Unlink?{' '}
+            · Disconnect from Square?{' '}
             <button
               type='button'
               className='cursor-pointer text-purple hover:underline'
@@ -64,7 +64,7 @@ export function BusinessSquareLink({
             className='cursor-pointer text-xs text-neutral-500 hover:underline'
             onClick={() => setConfirming(true)}
           >
-            Unlink
+            Disconnect
           </button>
         ))}
     </span>

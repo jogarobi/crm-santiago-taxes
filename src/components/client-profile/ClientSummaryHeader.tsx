@@ -176,7 +176,7 @@ function SquareLinkAction({ account }: { account: Account }) {
             Creating in Square…
           </span>
         ) : confirming ? (
-          // Writes to Square, so ask first. Mirrors "Unlink Square".
+          // Writes to Square, so ask first. Mirrors "Disconnect from Square".
           <span className='block text-xs font-normal text-neutral-600'>
             Link a Square customer with the same phone or email, or create a
             new one?{' '}
@@ -223,7 +223,7 @@ function SquareLinkAction({ account }: { account: Account }) {
     <span className='block'>
       {confirming ? (
         <span className='text-xs font-normal text-neutral-600'>
-          Unlink from Square?{' '}
+          Disconnect from Square? Their Square payments stop showing here.{' '}
           <button
             type='button'
             className={linkClass}
@@ -250,7 +250,7 @@ function SquareLinkAction({ account }: { account: Account }) {
           className={cn(linkClass, 'text-neutral-500')}
           onClick={() => setConfirming(true)}
         >
-          Unlink Square
+          Disconnect from Square
         </button>
       )}
       {error && (
