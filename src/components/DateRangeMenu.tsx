@@ -25,7 +25,7 @@ import {
 } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 
-type Preset = 'week' | 'month' | 'year';
+type Preset = 'today' | 'week' | 'month' | 'year';
 
 /** A date filter: a preset up to now, or a custom range. ISO timestamps. */
 export type DateFilterValue = {
@@ -35,6 +35,7 @@ export type DateFilterValue = {
 };
 
 const PRESETS: { value: Preset; label: string; start: (d: Date) => Date }[] = [
+  { value: 'today', label: 'Today', start: startOfDay },
   { value: 'week', label: 'This week', start: (d) => startOfWeek(d) },
   { value: 'month', label: 'This month', start: startOfMonth },
   { value: 'year', label: 'This year', start: startOfYear },
@@ -51,8 +52,8 @@ function presetValue(preset: Preset): DateFilterValue {
 }
 
 /**
- * One compact button for filtering by date: Any time, This week, This month,
- * This year or a custom range. `null` means any time.
+ * One compact button for filtering by date: Any time, Today, This week,
+ * This month, This year or a custom range. `null` means any time.
  */
 export function DateRangeMenu({
   value,
