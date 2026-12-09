@@ -471,12 +471,6 @@ const Calendar: React.FC<CalendarProps> = ({
 
         <div className='flex flex-wrap items-center gap-2'>
           {headerActions}
-          {view !== 'month' && onTimeSlotClick && (
-            <span className='flex items-center gap-1 text-xs text-neutral-600'>
-              <PlusIcon className='size-3 text-brand' aria-hidden='true' />{' '}
-              Available start
-            </span>
-          )}
           <Segmented
             label='Calendar view'
             value={view}

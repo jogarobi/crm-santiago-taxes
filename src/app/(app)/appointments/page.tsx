@@ -30,6 +30,8 @@ import {
   ArrowLeft,
   RefreshCwIcon,
   List as ListIcon,
+  PlusIcon,
+  UsersIcon,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
@@ -467,32 +469,53 @@ export default function Appointments() {
   const syncButton = (
     <Button
       variant='outline'
-      size='sm'
       onClick={handleSyncFromSquare}
       disabled={syncFromSquare.isPending}
-      className='h-9 text-sm'
+      className='h-9 cursor-pointer bg-white px-3 font-normal'
+      title='Pull the latest bookings from Square'
     >
       <RefreshCwIcon
-        className={clsx('w-4 h-4 mr-1', {
+        className={clsx('size-4 text-neutral-500', {
           'animate-spin': syncFromSquare.isPending,
         })}
       />
-      {syncFromSquare.isPending ? 'Syncing...' : 'Sync with Square'}
+      {syncFromSquare.isPending ? 'Syncing…' : 'Sync'}
+    </Button>
+  );
+
+  const bookButton = (
+    <Button
+      className='h-9 cursor-pointer'
+      onClick={() => {
+        setSelectedTimeSlot(null);
+        setIsBookingDialogOpen(true);
+      }}
+    >
+      <PlusIcon /> Book appointment
     </Button>
   );
 
   const staffSelector =
     staffWithSquareId.length > 0 ? (
       <Select value={selectedStaffId} onValueChange={setSelectedStaffId}>
-        <SelectTrigger className='h-10 bg-white data-[size=default]:h-9'>
+        <SelectTrigger
+          aria-label='Staff'
+          className='h-9 min-w-40 bg-white data-[size=default]:h-9'
+        >
           <SelectValue placeholder='Select staff member' />
         </SelectTrigger>
         <SelectContent>
           <SelectItem value='all' className='h-10'>
-            All Staff
+            <UsersIcon className='size-4 text-neutral-500' />
+            All staff
           </SelectItem>
           {staffWithSquareId.map((staff) => (
             <SelectItem className='h-10' key={staff.id} value={staff.squareId!}>
+              <span
+                aria-hidden
+                className='size-2.5 shrink-0 rounded-full'
+                style={{ backgroundColor: getStaffColor(staff.id) }}
+              />
               {staff.firstName} {staff.lastName}
             </SelectItem>
           ))}
@@ -515,9 +538,12 @@ export default function Appointments() {
         )}
         <Select value={activeServiceId} onValueChange={setAvailabilityServiceId}>
           <SelectTrigger
-            className='h-10 max-w-56 bg-white data-[size=default]:h-9'
-            aria-label='Show availability for service'
+            className='h-9 max-w-72 justify-start gap-1.5 bg-white data-[size=default]:h-9 [&>svg:last-child]:ml-auto'
+            aria-label='Show open times for service'
+            title='The + marks on the calendar are open start times for this service'
           >
+            <PlusIcon className='size-4 text-brand' aria-hidden />
+            <span className='shrink-0 text-neutral-500'>Open times:</span>
             <SelectValue placeholder='Service' />
           </SelectTrigger>
           <SelectContent>
@@ -537,37 +563,34 @@ export default function Appointments() {
     ) : null;
 
   const viewToggle = (
-    <div className='flex items-center rounded-md border border-neutral-200 bg-white p-0.5'>
-      <button
-        onClick={() => setDisplayMode('calendar')}
-        className={clsx(
-          'flex items-center gap-1.5 rounded px-2.5 py-1.5 text-sm font-medium transition-colors',
-          displayMode === 'calendar'
-            ? 'bg-white text-purple shadow-sm'
-            : 'text-neutral-600 hover:text-neutral-900',
-        )}
-      >
-        <CalendarIcon className='w-4 h-4' />
-        Calendar
-      </button>
-      <button
-        onClick={() => setDisplayMode('list')}
-        className={clsx(
-          'flex items-center gap-1.5 rounded px-2.5 py-1.5 text-sm font-medium transition-colors',
-          displayMode === 'list'
-            ? 'bg-white text-purple shadow-sm'
-            : 'text-neutral-600 hover:text-neutral-900',
-        )}
-      >
-        <ListIcon className='w-4 h-4' />
-        List
-      </button>
-    </div>
+    <Segmented
+      label='Show as'
+      value={displayMode}
+      onChange={setDisplayMode}
+      options={[
+        {
+          value: 'calendar',
+          label: (
+            <span className='flex items-center gap-1.5'>
+              <CalendarIcon className='size-4' /> Calendar
+            </span>
+          ),
+        },
+        {
+          value: 'list',
+          label: (
+            <span className='flex items-center gap-1.5'>
+              <ListIcon className='size-4' /> List
+            </span>
+          ),
+        },
+      ]}
+    />
   );
 
   const legend =
     legendStaff.length > 0 ? (
-      <div className='flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 py-2'>
+      <div className='flex flex-wrap items-center gap-x-4 gap-y-1.5'>
         {legendStaff.map((staff) => (
           <div key={staff.id} className='flex items-center gap-1.5'>
             <span
@@ -582,20 +605,28 @@ export default function Appointments() {
       </div>
     ) : null;
 
+  // Same header for calendar and list: title and color legend, then the
+  // page's actions.
+  const pageHeader = (
+    <div className='flex flex-wrap items-center justify-between gap-3'>
+      <div className='flex flex-wrap items-center gap-x-6 gap-y-1'>
+        <h1 className='text-2xl font-semibold tracking-tight'>Appointments</h1>
+        {legend}
+      </div>
+      <div className='flex flex-wrap items-center gap-2'>
+        {syncButton}
+        {viewToggle}
+        {bookButton}
+      </div>
+    </div>
+  );
+
   return (
     <>
       <div className='h-screen'>
         {displayMode === 'calendar' ? (
           <div className='h-[calc(100vh-120px)] pt-2 flex flex-col gap-2'>
-            <div className='flex flex-wrap items-center justify-between gap-3'>
-              <div className='flex flex-wrap items-center gap-x-6 gap-y-1'>
-                <h1 className='text-2xl font-semibold tracking-tight'>
-                  Appointments
-                </h1>
-                {legend}
-              </div>
-              {viewToggle}
-            </div>
+            {pageHeader}
             <div className='flex-1 min-h-0'>
               <Calendar
                 events={events}
@@ -609,23 +640,17 @@ export default function Appointments() {
                 onDateChange={handleDateChange}
                 onViewChange={handleViewChange}
                 headerActions={
-                  <div className='flex items-center gap-2 mr-4'>
-                    {syncButton}
-                    {serviceSelector}
+                  <>
                     {staffSelector}
-                  </div>
+                    {serviceSelector}
+                  </>
                 }
               />
             </div>
           </div>
         ) : (
           <div className='h-[calc(100vh-120px)] pt-2 flex flex-col gap-3'>
-            <div className='flex items-center justify-between gap-3'>
-              <h1 className='text-2xl font-semibold tracking-tight'>
-                Appointments
-              </h1>
-              {viewToggle}
-            </div>
+            {pageHeader}
             <div className='flex items-center justify-between gap-3 flex-wrap'>
               <div className='flex items-center gap-2 flex-wrap'>
                 <div className='flex items-center gap-1'>
@@ -668,13 +693,8 @@ export default function Appointments() {
                   {rangeLabel}
                 </span>
               </div>
-              <div className='flex items-center gap-2'>
-                {syncButton}
-                {staffSelector}
-              </div>
+              <div className='flex items-center gap-2'>{staffSelector}</div>
             </div>
-
-            {legend}
 
             <div className='flex-1 min-h-0 overflow-y-auto'>
               {listAppointments.length === 0 ? (
