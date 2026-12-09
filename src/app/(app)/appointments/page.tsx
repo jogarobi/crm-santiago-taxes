@@ -239,15 +239,6 @@ export default function Appointments() {
   );
 
   // Which staff appear in the current view, for the color legend.
-  const legendStaff = useMemo(() => {
-    const ids = new Set(
-      filteredAppointments
-        .map((a) => a.staffId)
-        .filter((id): id is number => id != null),
-    );
-    return (staffData?.data ?? []).filter((s) => ids.has(s.id));
-  }, [filteredAppointments, staffData]);
-
   const { data: catalogItems } = useCatalogList();
 
   // Availability is shown for one service at a time, so a highlighted slot
@@ -469,17 +460,18 @@ export default function Appointments() {
   const syncButton = (
     <Button
       variant='outline'
+      size='icon'
       onClick={handleSyncFromSquare}
       disabled={syncFromSquare.isPending}
-      className='h-9 cursor-pointer bg-white px-3 font-normal'
-      title='Pull the latest bookings from Square'
+      className='size-9 cursor-pointer bg-white'
+      aria-label='Sync with Square'
+      title='Sync with Square: pull the latest bookings'
     >
       <RefreshCwIcon
-        className={clsx('size-4 text-neutral-500', {
+        className={clsx('size-4 text-neutral-600', {
           'animate-spin': syncFromSquare.isPending,
         })}
       />
-      {syncFromSquare.isPending ? 'Syncing…' : 'Sync'}
     </Button>
   );
 
@@ -502,7 +494,22 @@ export default function Appointments() {
           aria-label='Staff'
           className='h-9 min-w-40 bg-white data-[size=default]:h-9'
         >
-          <SelectValue placeholder='Select staff member' />
+          <SelectValue placeholder='Select staff member'>
+            {selectedStaffId === 'all' ? (
+              <span className='flex items-center gap-2'>
+                <span className='flex -space-x-1' aria-hidden>
+                  {staffWithSquareId.map((staff) => (
+                    <span
+                      key={staff.id}
+                      className='size-2.5 rounded-full ring-2 ring-white'
+                      style={{ backgroundColor: getStaffColor(staff.id) }}
+                    />
+                  ))}
+                </span>
+                All staff
+              </span>
+            ) : undefined}
+          </SelectValue>
         </SelectTrigger>
         <SelectContent>
           <SelectItem value='all' className='h-10'>
@@ -562,57 +569,48 @@ export default function Appointments() {
       </div>
     ) : null;
 
+  // Quiet icon switch: the page's one filled button is Book appointment.
   const viewToggle = (
-    <Segmented
-      label='Show as'
-      value={displayMode}
-      onChange={setDisplayMode}
-      options={[
-        {
-          value: 'calendar',
-          label: (
-            <span className='flex items-center gap-1.5'>
-              <CalendarIcon className='size-4' /> Calendar
-            </span>
-          ),
-        },
-        {
-          value: 'list',
-          label: (
-            <span className='flex items-center gap-1.5'>
-              <ListIcon className='size-4' /> List
-            </span>
-          ),
-        },
-      ]}
-    />
+    <div
+      role='radiogroup'
+      aria-label='Show as'
+      className='flex h-9 items-center rounded-md border bg-white p-0.5'
+    >
+      {(
+        [
+          { value: 'calendar', label: 'Calendar', Icon: CalendarIcon },
+          { value: 'list', label: 'List', Icon: ListIcon },
+        ] as const
+      ).map(({ value, label, Icon }) => {
+        const active = displayMode === value;
+        return (
+          <button
+            key={value}
+            type='button'
+            role='radio'
+            aria-checked={active}
+            aria-label={label}
+            title={label}
+            onClick={() => setDisplayMode(value)}
+            className={clsx(
+              'flex size-8 cursor-pointer items-center justify-center rounded-[5px] transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
+              active
+                ? 'bg-neutral-100 text-neutral-900'
+                : 'text-neutral-400 hover:text-neutral-700',
+            )}
+          >
+            <Icon className='size-4' />
+          </button>
+        );
+      })}
+    </div>
   );
 
-  const legend =
-    legendStaff.length > 0 ? (
-      <div className='flex flex-wrap items-center gap-x-4 gap-y-1.5'>
-        {legendStaff.map((staff) => (
-          <div key={staff.id} className='flex items-center gap-1.5'>
-            <span
-              className='inline-block w-3 h-3 rounded-full'
-              style={{ backgroundColor: getStaffColor(staff.id) }}
-            />
-            <span className='text-xs text-neutral-600'>
-              {staff.firstName} {staff.lastName}
-            </span>
-          </div>
-        ))}
-      </div>
-    ) : null;
-
-  // Same header for calendar and list: title and color legend, then the
-  // page's actions.
+  // Same header for calendar and list. Staff colors live in the staff
+  // picker in the toolbar.
   const pageHeader = (
     <div className='flex flex-wrap items-center justify-between gap-3'>
-      <div className='flex flex-wrap items-center gap-x-6 gap-y-1'>
-        <h1 className='text-2xl font-semibold tracking-tight'>Appointments</h1>
-        {legend}
-      </div>
+      <h1 className='text-2xl font-semibold tracking-tight'>Appointments</h1>
       <div className='flex flex-wrap items-center gap-2'>
         {syncButton}
         {viewToggle}
