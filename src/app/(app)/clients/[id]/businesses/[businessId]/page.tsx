@@ -21,6 +21,7 @@ import {
   MoreHorizontalIcon,
   MessageSquarePlusIcon,
   MapPinIcon,
+  StickyNoteIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import {
@@ -320,6 +321,13 @@ export default function BusinessDetailPage({ params }: Props) {
             <DropdownMenuContent align='end'>
               <DropdownMenuItem
                 className='cursor-pointer'
+                onClick={() => setCreateNoteDialogOpen(true)}
+              >
+                <StickyNoteIcon /> Add note
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className='cursor-pointer'
                 onClick={() => setEditBusinessDialogOpen(true)}
               >
                 <Edit2Icon /> Edit business
@@ -496,6 +504,8 @@ export default function BusinessDetailPage({ params }: Props) {
                 businessId={businessIdInt}
                 variant='strip'
                 onStart={() => setCreateTaskDialogOpen(true)}
+                onLogTouchpoint={() => setLogTouchpointDialogOpen(true)}
+                onAddNote={() => setCreateNoteDialogOpen(true)}
               />
               <RecentActivity
                 businessId={businessIdInt}

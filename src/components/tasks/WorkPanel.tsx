@@ -1,7 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { Loader2, PlusIcon } from 'lucide-react';
+import {
+  Loader2,
+  MessageSquarePlusIcon,
+  PlusIcon,
+  StickyNoteIcon,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Segmented } from '@/components/ui/segmented';
 import { TaskSheet } from '@/components/tasks/TaskSheet';
@@ -21,9 +26,14 @@ export function WorkPanel({
   businessId,
   variant,
   onStart,
+  onLogTouchpoint,
+  onAddNote,
 }: {
   accountId?: number;
   businessId?: number;
+  /** Strip only: quick actions shown next to "Start service". */
+  onLogTouchpoint?: () => void;
+  onAddNote?: () => void;
 } & (
   | { variant: 'strip'; onStart?: () => void }
   | { variant: 'full'; onStart: () => void }
@@ -62,16 +72,38 @@ export function WorkPanel({
           <h3 id='work-strip' className='text-base font-semibold'>
             Open work
           </h3>
-          {onStart && (
-            <Button
-              variant='outline'
-              size='sm'
-              className='cursor-pointer'
-              onClick={onStart}
-            >
-              <PlusIcon /> Start service
-            </Button>
-          )}
+          <div className='flex flex-wrap items-center justify-end gap-2'>
+            {onLogTouchpoint && (
+              <Button
+                variant='outline'
+                size='sm'
+                className='cursor-pointer'
+                onClick={onLogTouchpoint}
+              >
+                <MessageSquarePlusIcon /> Log touchpoint
+              </Button>
+            )}
+            {onAddNote && (
+              <Button
+                variant='outline'
+                size='sm'
+                className='cursor-pointer'
+                onClick={onAddNote}
+              >
+                <StickyNoteIcon /> Add note
+              </Button>
+            )}
+            {onStart && (
+              <Button
+                variant='outline'
+                size='sm'
+                className='cursor-pointer'
+                onClick={onStart}
+              >
+                <PlusIcon /> Start service
+              </Button>
+            )}
+          </div>
         </div>
         {isError ? (
           <p className='rounded-xl border bg-white px-4 py-3 text-sm text-neutral-500'>

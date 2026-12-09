@@ -106,18 +106,28 @@ function ClientServices({ accountId }: { accountId: number }) {
 export function OverviewTab({
   account,
   onNewWork,
+  onLogTouchpoint,
+  onAddNote,
   onSeeHistory,
   onNoteClick,
 }: {
   account: Account;
   onNewWork: () => void;
+  onLogTouchpoint: () => void;
+  onAddNote: () => void;
   onSeeHistory: () => void;
   onNoteClick?: (note: Note) => void;
 }) {
   return (
     <div className='grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]'>
       <div className='flex min-w-0 flex-col gap-6'>
-        <WorkPanel accountId={account.id} variant='strip' onStart={onNewWork} />
+        <WorkPanel
+          accountId={account.id}
+          variant='strip'
+          onStart={onNewWork}
+          onLogTouchpoint={onLogTouchpoint}
+          onAddNote={onAddNote}
+        />
         <RecentActivity
           accountId={account.id}
           onSeeAll={onSeeHistory}

@@ -144,6 +144,8 @@ export default function AccountDetailPage({ params }: Props) {
           <OverviewTab
             account={account}
             onNewWork={() => setCreateTaskDialogOpen(true)}
+            onLogTouchpoint={() => openLogTouchpoint()}
+            onAddNote={() => setCreateNoteDialogOpen(true)}
             onSeeHistory={() => setActiveTab('history')}
             onNoteClick={setSelectedNote}
           />
