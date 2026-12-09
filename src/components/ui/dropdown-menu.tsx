@@ -6,10 +6,22 @@ import { CheckIcon, ChevronRightIcon, CircleIcon } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 
+/**
+ * Non-modal by default. Many menu items open a dialog; a modal menu closing
+ * while a dialog opens can leave `pointer-events: none` stuck on <body>, and
+ * then nothing on the page responds to clicks. Pass `modal` to opt back in.
+ */
 function DropdownMenu({
+  modal = false,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
-  return <DropdownMenuPrimitive.Root data-slot='dropdown-menu' {...props} />;
+  return (
+    <DropdownMenuPrimitive.Root
+      data-slot='dropdown-menu'
+      modal={modal}
+      {...props}
+    />
+  );
 }
 
 function DropdownMenuPortal({

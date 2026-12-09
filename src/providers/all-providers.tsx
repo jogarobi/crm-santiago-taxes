@@ -1,5 +1,6 @@
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { QueryProvider } from '@/providers/query-provider';
+import { PointerEventsGuard } from '@/providers/pointer-events-guard';
 
 export default function AllProviders({
   children,
@@ -8,6 +9,7 @@ export default function AllProviders({
 }) {
   return (
     <QueryProvider>
+      <PointerEventsGuard />
       <SidebarProvider>{children}</SidebarProvider>
     </QueryProvider>
   );
