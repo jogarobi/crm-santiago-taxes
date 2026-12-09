@@ -43,6 +43,7 @@ import {
   type DateFilterValue,
 } from '@/components/DateRangeMenu';
 import { TaskSheet } from '@/components/tasks/TaskSheet';
+import { TouchpointDetailDialog } from '@/components/TouchpointDetailDialog';
 import type { HistoryCategory, HistoryEntry } from '@/lib/types/history';
 import type { Note } from '@/lib/types/note';
 
@@ -326,6 +327,7 @@ export function HistoryTab({
   const entries = data?.pages.flatMap((p) => p.entries) ?? [];
   const standalone = !!(onLogContact || onAddNote || onNewWork);
   const [openTaskId, setOpenTaskId] = useState<number | null>(null);
+  const [touchpoint, setTouchpoint] = useState<HistoryEntry | null>(null);
 
   /** What clicking an entry opens: its work item, note or appointment. */
   const opener = (entry: HistoryEntry): (() => void) | undefined => {
@@ -339,6 +341,9 @@ export function HistoryTab({
     }
     if (entry.entity === 'appointment' && id !== null) {
       return () => setAppointmentId(String(id));
+    }
+    if (entry.category === 'contact') {
+      return () => setTouchpoint(entry);
     }
     return undefined;
   };
@@ -477,6 +482,10 @@ export function HistoryTab({
       <AppointmentDetailsById
         id={appointmentId}
         onClose={() => setAppointmentId(null)}
+      />
+      <TouchpointDetailDialog
+        entry={touchpoint}
+        onClose={() => setTouchpoint(null)}
       />
       {taskId === undefined && (
         <TaskSheet
