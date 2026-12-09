@@ -149,7 +149,7 @@ Known permission issues:
   `tasks_fill_title` trigger fills `title` from `content` for any writer that only sends
   `content`. Visibility: everyone sees all tasks. `GET /api/tasks?scope=mine|assigned|created`
   narrows to tasks assigned to you (`staffId`) or created by you (`createdByStaffId`). The Work
-  page offers All (default, optionally one team member) / Assigned to me / Created by me;
+  page offers Assigned to me (default) / Created by me / All (optionally one team member);
   Home's Work card uses `mine`. Completing a recurring task (`recurrenceFreq`/`recurrenceInterval`)
   creates the next one. Tasks has two FKs to Staff, so embed the assignee as
   `Staff!tasks_staffid_fkey(...)`.

@@ -23,9 +23,9 @@ import type { TaskScope } from '@/lib/types/task';
 type View = 'all' | 'assigned' | 'created';
 
 const VIEWS: { value: View; label: string }[] = [
-  { value: 'all', label: 'All' },
   { value: 'assigned', label: 'Assigned to me' },
   { value: 'created', label: 'Created by me' },
+  { value: 'all', label: 'All' },
 ];
 
 const isStaffId = (v: string | null): v is string =>
@@ -44,8 +44,13 @@ function WorkPage() {
   const staffParam = params.get('staff');
   const viewParam = params.get('view');
   const { data: staffData } = useStaff({ pageSize: 100 });
+  // Default: your own work. A team member or "everyone" link opens All.
   const [view, setView] = useState<View>(
-    viewParam === 'assigned' || viewParam === 'created' ? viewParam : 'all',
+    viewParam === 'all' || viewParam === 'assigned' || viewParam === 'created'
+      ? viewParam
+      : staffParam === 'everyone' || isStaffId(staffParam)
+        ? 'all'
+        : 'assigned',
   );
   // One team member's work, within "All".
   const [member, setMember] = useState<string | null>(
