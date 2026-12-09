@@ -171,15 +171,45 @@ function SquareLinkAction({ account }: { account: Account }) {
   if (!account.squareId) {
     return (
       <span className='block'>
-        <button
-          type='button'
-          className={linkClass}
-          disabled={busy}
-          onClick={() => ensure.mutate(account.id)}
-          title='Links an existing Square customer with the same phone or email, or creates one'
-        >
-          {ensure.isPending ? 'Creating in Square…' : 'Create in Square'}
-        </button>
+        {ensure.isPending ? (
+          <span className='text-xs font-normal text-neutral-600'>
+            Creating in Square…
+          </span>
+        ) : confirming ? (
+          // Writes to Square, so ask first. Mirrors "Unlink Square".
+          <span className='block text-xs font-normal text-neutral-600'>
+            Link a Square customer with the same phone or email, or create a
+            new one?{' '}
+            <button
+              type='button'
+              className={linkClass}
+              disabled={busy}
+              onClick={() =>
+                ensure.mutate(account.id, {
+                  onSettled: () => setConfirming(false),
+                })
+              }
+            >
+              Yes
+            </button>{' '}
+            <button
+              type='button'
+              className={linkClass}
+              onClick={() => setConfirming(false)}
+            >
+              No
+            </button>
+          </span>
+        ) : (
+          <button
+            type='button'
+            className={linkClass}
+            onClick={() => setConfirming(true)}
+            title='Links an existing Square customer with the same phone or email, or creates one'
+          >
+            Create in Square
+          </button>
+        )}
         {error && (
           <span className='block text-xs font-normal text-red-600'>
             {error.message}
