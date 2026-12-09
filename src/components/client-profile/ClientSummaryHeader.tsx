@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { differenceInYears, format, isValid } from 'date-fns';
+import { differenceInYears, format } from 'date-fns';
 import {
   Building2Icon,
   CakeIcon,
@@ -43,7 +43,12 @@ import {
   useEnsureSquareCustomer,
   useUnlinkSquareCustomer,
 } from '@/hooks/use-square-customers';
-import { fmtDate, fmtDateTime } from '@/lib/dates';
+import {
+  fmtBirthDate,
+  fmtDate,
+  fmtDateTime,
+  parseBirthDate,
+} from '@/lib/dates';
 import { formatPhoneNumber } from '@/lib/utils/phone';
 import { toTitleCase } from '@/lib/utils/string';
 import { cn } from '@/lib/utils';
@@ -329,9 +334,7 @@ export function ClientSummaryHeader({
     .filter(Boolean)
     .join(', ')
     .replace(/, (\d{5})$/, ' $1');
-  const dobDate = account.dateOfBirth ? new Date(account.dateOfBirth) : null;
-  // Some rows hold an empty or invalid date; treat those as missing.
-  const dob = dobDate && isValid(dobDate) ? dobDate : null;
+  const dob = parseBirthDate(account.dateOfBirth);
 
   return (
     <div className='flex flex-col gap-3'>
@@ -408,7 +411,7 @@ export function ClientSummaryHeader({
                 missing={dob ? undefined : 'No date of birth'}
               >
                 {dob &&
-                  `${fmtDate(account.dateOfBirth)} (${differenceInYears(new Date(), dob)})`}
+                  `${fmtBirthDate(account.dateOfBirth)} (${differenceInYears(new Date(), dob)})`}
               </Fact>
               <Fact
                 icon={<IdCardIcon size={14} />}

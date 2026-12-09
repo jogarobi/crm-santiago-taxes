@@ -1,5 +1,6 @@
 'use client';
 
+import { parseBirthDate, toDateOnly } from '@/lib/dates';
 import { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
 import { Input } from './ui/input';
@@ -104,7 +105,7 @@ function EditClientDialogForm({
   });
 
   const [dateOfBirth, setDateOfBirth] = useState<Date | undefined>(
-    account?.dateOfBirth ? new Date(account.dateOfBirth) : undefined,
+    parseBirthDate(account?.dateOfBirth) ?? undefined,
   );
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -123,7 +124,7 @@ function EditClientDialogForm({
         id: account.id,
         data: {
           ...formData,
-          dateOfBirth: dateOfBirth.toISOString().split('T')[0],
+          dateOfBirth: toDateOnly(dateOfBirth),
         },
       });
 

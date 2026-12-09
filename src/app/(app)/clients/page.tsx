@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtBirthDate, fmtDate } from '@/lib/dates';
 import { useState, useEffect } from 'react';
 import { useAccounts, useAccountCreators } from '@/hooks/use-accounts';
 import {
@@ -105,28 +106,6 @@ export default function ClientsPage() {
     return phone;
   };
 
-  const formatDate = (dateString: string | null | undefined) => {
-    if (!dateString) return '—';
-
-    let d = new Date(dateString);
-
-    // Handle DD/M/YY or DD/MM/YYYY stored as slash-separated strings
-    if (isNaN(d.getTime()) && dateString.includes('/')) {
-      const [dayStr, monthStr, yearStr] = dateString.split('/');
-      const day = parseInt(dayStr, 10);
-      const month = parseInt(monthStr, 10) - 1;
-      let year = parseInt(yearStr, 10);
-      if (year < 100) year += year < 30 ? 2000 : 1900;
-      d = new Date(year, month, day);
-    }
-
-    if (isNaN(d.getTime())) return '—';
-    return d.toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    });
-  };
 
   return (
     <div className='flex flex-col gap-6'>
@@ -206,7 +185,7 @@ export default function ClientsPage() {
                   formatPhone(account.phoneNumber),
                   account.ssnLastFour && `SSN •${account.ssnLastFour}`,
                   account.dateOfBirth &&
-                    `Born ${formatDate(account.dateOfBirth)}`,
+                    `Born ${fmtBirthDate(account.dateOfBirth)}`,
                 ]}
               />
             ))}
@@ -307,7 +286,7 @@ export default function ClientsPage() {
                       </div>
                     </TableCell>
                     <TableCell className='px-4 py-3 text-neutral-700 tabular-nums'>
-                      {formatDate(account.dateOfBirth)}
+                      {fmtBirthDate(account.dateOfBirth)}
                     </TableCell>
                     <TableCell className='px-4 py-3'>
                       {account.ssnLastFour ? (
@@ -325,7 +304,7 @@ export default function ClientsPage() {
                       )}
                     </TableCell>
                     <TableCell className='px-4 py-3 text-neutral-600 tabular-nums'>
-                      {formatDate(account.createdAt)}
+                      {fmtDate(account.createdAt)}
                     </TableCell>
                     <TableCell className='px-4 py-3 text-neutral-600'>
                       <StaffName id={account.createdBy} />

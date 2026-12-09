@@ -223,6 +223,8 @@ Known permission issues:
   Colors are stored in `Services.color` and edited from the Services page (Stages). Chart
   colors must pass the dataviz palette validator.
 - Use the date helpers in `src/lib/dates.ts` (such as `fmtDate`) for display formatting.
+  `Clients.dateOfBirth` is text `YYYY-MM-DD`: read it with `parseBirthDate`/`fmtBirthDate`
+  and write picker dates with `toDateOnly`, never `new Date(dob)` or `toISOString()`.
 
 ## Environment variables
 

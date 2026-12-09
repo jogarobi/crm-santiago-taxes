@@ -25,3 +25,32 @@ export const fmtDateTime = (v?: string | Date | null): string => {
     ? format(d, 'MMM d, yyyy, h:mm a', { locale: enUS })
     : '—';
 };
+
+/**
+ * Reads a stored date of birth as a local date. Accepts "YYYY-MM-DD" and,
+ * as a safety net, the legacy imported day-first form ("28/2/64", years
+ * 00-26 = 2000s). Never use `new Date(dob)`: it reads ISO dates as UTC (a
+ * day early in the US) and slash dates month-first.
+ */
+export function parseBirthDate(v?: string | null): Date | null {
+  if (!v) return null;
+  const slash = /^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/.exec(v.trim());
+  if (slash) {
+    const [, d, m, y] = slash;
+    let year = Number(y);
+    if (y.length === 2) year += year <= 26 ? 2000 : 1900;
+    const date = new Date(year, Number(m) - 1, Number(d));
+    return date.getMonth() === Number(m) - 1 ? date : null;
+  }
+  const date = parseISO(v);
+  return isValid(date) ? date : null;
+}
+
+/** A date of birth as "Feb 28, 1964", or "—" when missing or invalid. */
+export const fmtBirthDate = (v?: string | null): string => {
+  const d = parseBirthDate(v);
+  return d ? format(d, 'MMM d, yyyy', { locale: enUS }) : '—';
+};
+
+/** A Date (from a date picker) as the stored "YYYY-MM-DD", in local time. */
+export const toDateOnly = (d: Date): string => format(d, 'yyyy-MM-dd');

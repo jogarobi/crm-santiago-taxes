@@ -7,7 +7,8 @@ import { PageHeader } from '@/components/PageHeader';
 import {
   ArrowUpRightIcon,
   CalendarIcon,
-  CheckCheckIcon,
+  BriefcaseIcon,
+  MessageSquarePlusIcon,
   PlusIcon,
   StickyNoteIcon,
   UserPlusIcon,
@@ -24,6 +25,7 @@ import { AppointmentDialog } from './AppointmentDialog';
 import { CreateNoteDialog } from './CreateNoteDialog';
 import { CreateClientDialog } from './CreateClientDialog';
 import { CreateTaskDialog } from './CreateTaskDialog';
+import { LogTouchpointDialog } from './LogTouchpointDialog';
 import { SearchTrigger } from './SearchTrigger';
 
 export function AppHeader() {
@@ -32,6 +34,8 @@ export function AppHeader() {
   const [createNoteDialogOpen, setCreateNoteDialogOpen] = useState(false);
   const [createClientDialogOpen, setCreateClientDialogOpen] = useState(false);
   const [createTaskDialogOpen, setCreateTaskDialogOpen] = useState(false);
+  const [logTouchpointDialogOpen, setLogTouchpointDialogOpen] =
+    useState(false);
 
   const handleClientCreated = (accountId: number) => {
     router.push(`/clients/${accountId}`);
@@ -65,32 +69,39 @@ export function AppHeader() {
             </DropdownMenuTrigger>
             <DropdownMenuContent align='end'>
               <DropdownMenuItem
-                className='px-4 py-3 cursor-pointer'
+                className='cursor-pointer px-4 py-3'
+                onClick={() => setCreateTaskDialogOpen(true)}
+              >
+                <BriefcaseIcon className='stroke-neutral-500' />
+                <span className='font-normal'>New work item</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className='cursor-pointer px-4 py-3'
+                onClick={() => setLogTouchpointDialogOpen(true)}
+              >
+                <MessageSquarePlusIcon className='stroke-neutral-500' />
+                <span className='font-normal'>Log touchpoint</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className='cursor-pointer px-4 py-3'
                 onClick={() => setCreateNoteDialogOpen(true)}
               >
                 <StickyNoteIcon className='stroke-neutral-500' />
-                <span className=' font-normal'>Create note</span>
+                <span className='font-normal'>Add note</span>
               </DropdownMenuItem>
               <DropdownMenuItem
-                className='px-4 py-3 cursor-pointer'
+                className='cursor-pointer px-4 py-3'
                 onClick={() => setAppointmentDialogOpen(true)}
               >
                 <CalendarIcon className='stroke-neutral-500' />
-                <span className=' font-normal'>Schedule appointment</span>
+                <span className='font-normal'>Book appointment</span>
               </DropdownMenuItem>
               <DropdownMenuItem
-                className='px-4 py-3 cursor-pointer'
+                className='cursor-pointer px-4 py-3'
                 onClick={() => setCreateClientDialogOpen(true)}
               >
                 <UserPlusIcon className='stroke-neutral-500' />
-                <span className=' font-normal'>Create client</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className='px-4 py-3 cursor-pointer'
-                onClick={() => setCreateTaskDialogOpen(true)}
-              >
-                <CheckCheckIcon className='stroke-neutral-500' />
-                <span className=' font-normal'>Create task</span>
+                <span className='font-normal'>New client</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -113,6 +124,10 @@ export function AppHeader() {
       <CreateTaskDialog
         open={createTaskDialogOpen}
         onOpenChange={setCreateTaskDialogOpen}
+      />
+      <LogTouchpointDialog
+        open={logTouchpointDialogOpen}
+        onOpenChange={setLogTouchpointDialogOpen}
       />
     </>
   );

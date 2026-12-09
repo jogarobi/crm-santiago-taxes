@@ -1,5 +1,6 @@
 'use client';
 
+import { parseBirthDate } from '@/lib/dates';
 import { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
 import {
@@ -133,7 +134,7 @@ export function LinkClientDialog({
                 <>
                   {accounts.map((account) => {
                     const dob = account.dateOfBirth
-                      ? new Date(account.dateOfBirth)
+                      ? parseBirthDate(account.dateOfBirth)
                       : null;
                     const formattedDob = dob
                       ? dob.toLocaleDateString('en-US', {

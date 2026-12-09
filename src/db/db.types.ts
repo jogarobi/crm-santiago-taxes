@@ -454,6 +454,28 @@ export type Database = {
           },
         ];
       };
+      ClientDobBackup: {
+        Row: {
+          backedUpAt: string;
+          clientId: number;
+          dateOfBirth: string;
+          id: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          backedUpAt?: string;
+          clientId: number;
+          dateOfBirth: string;
+          id?: never;
+        };
+        Update: {
+          backedUpAt?: string;
+          clientId?: number;
+          dateOfBirth?: string;
+          id?: never;
+        };
+        Relationships: [];
+      };
       ClientRelatives: {
         Row: {
           clientId: number;

@@ -1,5 +1,6 @@
 'use client';
 
+import { parseBirthDate, fmtBirthDate } from '@/lib/dates';
 import { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
 import { Input } from './ui/input';
@@ -215,7 +216,7 @@ export function EditRelationshipDialog({
                       {selectedAccount.firstName} {selectedAccount.lastName}
                     </p>
                     <p className='text-sm text-neutral-500'>
-                      DOB: {selectedAccount.dateOfBirth}
+                      DOB: {fmtBirthDate(selectedAccount.dateOfBirth)}
                     </p>
                   </div>
                   <Button
@@ -248,7 +249,7 @@ export function EditRelationshipDialog({
                       if (account.id === accountId) return null;
 
                       const dob = account.dateOfBirth
-                        ? new Date(account.dateOfBirth)
+                        ? parseBirthDate(account.dateOfBirth)
                         : null;
                       const formattedDob = dob
                         ? dob.toLocaleDateString('en-US', {

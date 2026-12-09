@@ -1,5 +1,6 @@
 'use client';
 
+import { toDateOnly } from '@/lib/dates';
 import { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
 import { Input } from './ui/input';
@@ -172,7 +173,7 @@ export function CreateClientDialog({
 
       const newAccount = await createAccount.mutateAsync({
         ...accountData,
-        dateOfBirth: dateOfBirth.toISOString().split('T')[0],
+        dateOfBirth: toDateOnly(dateOfBirth),
         squareId: customerId,
       });
 
