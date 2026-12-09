@@ -15,12 +15,12 @@ import {
   Loader2,
   PlusIcon,
   TrashIcon,
-  UserIcon,
   XIcon,
   LinkIcon,
   IdCardIcon,
   MoreHorizontalIcon,
   MessageSquarePlusIcon,
+  MapPinIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import {
@@ -30,7 +30,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { EntityBadge, entityLabel } from '@/components/EntityBadge';
+import { EntityBadge } from '@/components/EntityBadge';
 import { toTitleCase } from '@/lib/utils/string';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import {
@@ -56,6 +56,7 @@ import { LogTouchpointDialog } from '@/components/LogTouchpointDialog';
 import { WorkPanel } from '@/components/tasks/WorkPanel';
 import { BusinessSquareLink } from '@/components/BusinessSquareLink';
 import { CreateTaskDialog } from '@/components/CreateTaskDialog';
+import { RecentActivity } from '@/components/client-profile/RecentActivity';
 import { TasksList } from '@/components/TasksList';
 import type { Note } from '@/lib/types/note';
 import { fmtDate } from '@/lib/dates';
@@ -149,6 +150,8 @@ export default function BusinessDetailPage({ params }: Props) {
   const [logTouchpointDialogOpen, setLogTouchpointDialogOpen] = useState(false);
   const [createTaskDialogOpen, setCreateTaskDialogOpen] = useState(false);
 
+  const [tab, setTab] = useState('overview');
+
   const handleNoteClick = (note: Note) => {
     setSelectedNote(note);
     setNoteDetailDialogOpen(true);
@@ -192,6 +195,48 @@ export default function BusinessDetailPage({ params }: Props) {
     );
   }
 
+  // Linked people, primary owner first. Falls back to the owner alone for
+  // businesses with no ClientBusiness rows.
+  const primaryId = business.accountId ? Number(business.accountId) : null;
+  const people = (
+    linkedAccounts && linkedAccounts.length > 0
+      ? linkedAccounts.map((l) => ({
+          id: l.accountId,
+          first: l.account.firstName,
+          last: l.account.lastName,
+          linked: true,
+        }))
+      : business.account?.id
+        ? [
+            {
+              id: business.account.id,
+              first: business.account.firstName,
+              last: business.account.lastName,
+              linked: false,
+            },
+          ]
+        : []
+  )
+    .map((p) => ({
+      ...p,
+      name: toTitleCase(`${p.first} ${p.last}`),
+      initials: `${p.first[0] ?? ''}${p.last[0] ?? ''}`,
+      primary: p.id === primaryId,
+    }))
+    .sort((a, b) => Number(b.primary) - Number(a.primary));
+  // padStart guard: legacy rows stored zip as a number.
+  const zip = business.zipCode ? String(business.zipCode).padStart(5, '0') : '';
+  const address = [
+    business.address ? toTitleCase(business.address) : '',
+    [toTitleCase(business.city), business.state?.toUpperCase()]
+      .filter(Boolean)
+      .join(', '),
+    zip,
+  ]
+    .filter(Boolean)
+    .join(', ')
+    .replace(/, (\d{5})$/, ' $1');
+
   return (
     <div className='flex flex-col gap-6 pt-3'>
       <div className='flex flex-wrap items-start gap-4 rounded-2xl border border-neutral-200/80 bg-white p-6 shadow-xs'>
@@ -201,79 +246,54 @@ export default function BusinessDetailPage({ params }: Props) {
 
         <div className='flex min-w-0 flex-1 basis-56 flex-col gap-1.5'>
           <h1 className='text-2xl font-semibold tracking-tight text-neutral-900'>
-            {business.registeredName}
+            {toTitleCase(business.registeredName)}
           </h1>
-          {business.establishedDate && (
-            <p className='flex items-center gap-1.5 text-sm text-neutral-500'>
-              Incorporated {fmtDate(business.establishedDate)}
-              <span aria-hidden='true'>·</span>
-              <ClockIcon size={13} />
-              Anniversary{' '}
-              {getTimeUntilAnniversary(business.establishedDate).toLowerCase()}
-            </p>
-          )}
+          <p className='flex flex-wrap items-center gap-x-1.5 text-sm text-neutral-500'>
+            {business.establishedDate && (
+              <>
+                Incorporated {fmtDate(business.establishedDate)}
+                <span aria-hidden='true'>·</span>
+                <span className='inline-flex items-center gap-1'>
+                  <ClockIcon size={13} />
+                  Anniversary{' '}
+                  {getTimeUntilAnniversary(
+                    business.establishedDate,
+                  ).toLowerCase()}
+                </span>
+                <span aria-hidden='true'>·</span>
+              </>
+            )}
+            added {fmtDate(business.createdAt)} by{' '}
+            <StaffName id={business.createdBy} />
+          </p>
           <div className='mt-1 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm text-neutral-700'>
             {business.entity?.name && (
               <EntityBadge name={business.entity.name} />
             )}
             {business.ein && (
               <span className='flex items-center gap-1.5 tabular-nums'>
-                <IdCardIcon size={14} className='text-neutral-400' />
+                <IdCardIcon size={14} className='text-neutral-500' />
                 EIN {formatEIN(business.ein)}
+              </span>
+            )}
+            {address ? (
+              <span className='flex min-w-0 items-center gap-1.5'>
+                <MapPinIcon
+                  size={14}
+                  className='shrink-0 text-neutral-500'
+                />
+                {address}
+              </span>
+            ) : (
+              <span className='flex items-center gap-1.5 text-neutral-400'>
+                <MapPinIcon size={14} className='text-neutral-300' />
+                No address
               </span>
             )}
             <BusinessSquareLink
               businessId={business.id}
               squareId={business.squareId ?? null}
             />
-          </div>
-          <div className='mt-1 flex flex-wrap gap-2'>
-            {linkedAccounts && linkedAccounts.length > 0
-              ? linkedAccounts.map((link) => (
-                  <span
-                    key={link.id}
-                    className='flex max-w-full items-center gap-1.5 rounded-full bg-purple/5 py-0.5 pr-1 pl-2.5 text-sm text-purple ring-1 ring-purple/15'
-                  >
-                    <Link
-                      href={`/clients/${link.account.id}`}
-                      className='flex min-w-0 items-center gap-1.5 hover:underline'
-                    >
-                      <UserIcon size={13} className='shrink-0' />
-                      <span className='truncate'>
-                        {toTitleCase(
-                          `${link.account.firstName} ${link.account.lastName}`,
-                        )}
-                      </span>
-                    </Link>
-                    <button
-                      disabled={removeBusinessAccount.isPending}
-                      className='flex size-5 cursor-pointer items-center justify-center rounded-full text-purple/50 transition-colors hover:bg-purple/10 hover:text-red-600 disabled:opacity-40'
-                      aria-label={`Unlink ${link.account.firstName} ${link.account.lastName}`}
-                      title='Unlink person'
-                      onClick={() =>
-                        removeBusinessAccount.mutate({
-                          businessId: businessIdInt,
-                          accountId: link.accountId,
-                        })
-                      }
-                    >
-                      <XIcon size={12} />
-                    </button>
-                  </span>
-                ))
-              : business.account?.id && (
-                  <Link
-                    href={`/clients/${business.account.id}`}
-                    className='flex max-w-full items-center gap-1.5 rounded-full bg-purple/5 px-2.5 py-0.5 text-sm text-purple ring-1 ring-purple/15 hover:bg-purple/10'
-                  >
-                    <UserIcon size={13} className='shrink-0' />
-                    <span className='truncate'>
-                      {toTitleCase(
-                        `${business.account.firstName} ${business.account.lastName}`,
-                      )}
-                    </span>
-                  </Link>
-                )}
           </div>
         </div>
 
@@ -430,20 +450,14 @@ export default function BusinessDetailPage({ params }: Props) {
         businessId={businessIdInt}
       />
 
-      <WorkPanel
-        businessId={businessIdInt}
-        variant='strip'
-        onStart={() => setCreateTaskDialogOpen(true)}
-      />
-
-      <Tabs defaultValue='overview' className='w-full'>
+      <Tabs value={tab} onValueChange={setTab} className='w-full'>
         <ProfileTabsList>
           <ProfileTabsTrigger value='overview'>Overview</ProfileTabsTrigger>
           <ProfileTabsTrigger value='history'>History</ProfileTabsTrigger>
+          <ProfileTabsTrigger value='tasks'>Work</ProfileTabsTrigger>
           {can('login', 'read') && (
             <ProfileTabsTrigger value='logins'>Logins</ProfileTabsTrigger>
           )}
-          <ProfileTabsTrigger value='tasks'>Work</ProfileTabsTrigger>
         </ProfileTabsList>
 
         <TabsContent value='history'>
@@ -462,219 +476,97 @@ export default function BusinessDetailPage({ params }: Props) {
         )}
 
         <TabsContent value='tasks'>
-          <div className='bg-white border rounded-xl p-6'>
-            <div className='flex items-center justify-between mb-4'>
-              <h3 className='text-lg font-semibold'>Tasks</h3>
+          <TasksList
+            businessId={businessIdInt}
+            action={
               <Button
-                className='cursor-pointer'
+                className='h-9 cursor-pointer'
                 onClick={() => setCreateTaskDialogOpen(true)}
               >
-                <span>New Task</span>
-                <PlusIcon />
+                <PlusIcon /> New work item
               </Button>
-            </div>
-
-            <TasksList businessId={businessIdInt} />
-          </div>
+            }
+          />
         </TabsContent>
 
         <TabsContent value='overview'>
-          <div className='bg-white border rounded-xl p-6 flex flex-col gap-6'>
-            <h3 className='text-lg font-semibold'>Business Details</h3>
-            <div className='grid grid-cols-2 gap-6'>
-              <div>
-                <label className='text-sm text-neutral-500'>
-                  Registered Name
-                </label>
-                <p className='font-medium text-[15px]'>
-                  {business.registeredName}
-                </p>
-              </div>
-
-              {business.account?.id && (
-                <div>
-                  <label className='text-sm text-neutral-500'>
-                    Primary Owner
-                  </label>
-                  <button
-                    className='block font-medium text-[15px] text-purple hover:underline text-left'
-                    onClick={() => {
-                      window.location.href = `/clients/${business.account!.id}`;
-                    }}
-                  >
-                    {business.account.firstName} {business.account.lastName}
-                  </button>
-                </div>
-              )}
-
-              {business.entity?.name && (
-                <div>
-                  <label className='text-sm text-neutral-500'>
-                    Entity Type
-                  </label>
-                  <p className='font-medium text-[15px]'>
-                    {entityLabel(business.entity.name)}
-                  </p>
-                </div>
-              )}
-
-              {business.ein && (
-                <div>
-                  <label className='text-sm text-neutral-500'>EIN</label>
-                  <p className='font-medium text-[15px]'>
-                    {formatEIN(business.ein)}
-                  </p>
-                </div>
-              )}
-
-              {business.address && (
-                <div>
-                  <label className='text-sm text-neutral-500'>
-                    Address Line
-                  </label>
-                  <p className='font-medium text-[15px]'>{business.address}</p>
-                </div>
-              )}
-
-              {business.city && (
-                <div>
-                  <label className='text-sm text-neutral-500'>City</label>
-                  <p className='font-medium text-[15px]'>{business.city}</p>
-                </div>
-              )}
-
-              {business.state && (
-                <div>
-                  <label className='text-sm text-neutral-500'>State</label>
-                  <p className='font-medium text-[15px]'>{business.state}</p>
-                </div>
-              )}
-
-              {business.zipCode && (
-                <div>
-                  <label className='text-sm text-neutral-500'>Zip Code</label>
-                  <p className='font-medium text-[15px]'>{business.zipCode}</p>
-                </div>
-              )}
-
-              {business.establishedDate && (
-                <div>
-                  <label className='text-sm text-neutral-500'>
-                    Established Date
-                  </label>
-                  <p className='font-medium text-[15px]'>
-                    {fmtDate(business.establishedDate)}
-                  </p>
-                </div>
-              )}
-
-              <div>
-                <label className='text-sm text-neutral-500'>Created At</label>
-                <p className='font-medium text-[15px]'>
-                  {fmtDate(business.createdAt)}
-                </p>
-              </div>
-
-              <div>
-                <label className='text-sm text-neutral-500'>Created By</label>
-                <p className='font-medium text-[15px]'>
-                  <StaffName id={business.createdBy} />
-                </p>
-              </div>
-
-              {business.updatedAt && (
-                <div>
-                  <label className='text-sm text-neutral-500'>Updated At</label>
-                  <p className='font-medium text-[15px]'>
-                    {fmtDate(business.updatedAt)}
-                  </p>
-                </div>
-              )}
-
-              {business.updatedBy && (
-                <div>
-                  <label className='text-sm text-neutral-500'>Updated By</label>
-                  <p className='font-medium text-[15px]'>
-                    <StaffName id={business.updatedBy} />
-                  </p>
-                </div>
-              )}
+          <div className='grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]'>
+            <div className='flex min-w-0 flex-col gap-6'>
+              <WorkPanel
+                businessId={businessIdInt}
+                variant='strip'
+                onStart={() => setCreateTaskDialogOpen(true)}
+              />
+              <RecentActivity
+                businessId={businessIdInt}
+                onSeeAll={() => setTab('history')}
+                onNoteClick={handleNoteClick}
+              />
             </div>
-
-            <div className='border-t pt-6'>
-              <div className='flex items-center justify-between mb-4'>
-                <h4 className='text-base font-semibold'>Associated Accounts</h4>
+            <section className='flex min-w-0 flex-col gap-3 rounded-xl border bg-white p-5 sm:p-6'>
+              <div className='flex items-center justify-between gap-2'>
+                <h3 className='text-base font-semibold'>People</h3>
                 <Button
                   variant='outline'
                   size='sm'
                   className='cursor-pointer'
                   onClick={() => setAddAccountDialogOpen(true)}
                 >
-                  <LinkIcon size={14} />
-                  <span>Link Account</span>
+                  <LinkIcon /> Link
                 </Button>
               </div>
-
               {linkedAccountsLoading ? (
-                <div className='flex items-center gap-2 text-neutral-500 text-sm py-2'>
-                  <Loader2 size={14} className='animate-spin' />
-                  <span>Loading accounts...</span>
-                </div>
-              ) : linkedAccounts && linkedAccounts.length > 0 ? (
-                <div className='flex flex-col gap-2'>
-                  {linkedAccounts.map((link) => {
-                    const isPrimary =
-                      link.accountId ===
-                      parseInt(business.accountId?.toString() ?? '');
-                    return (
-                      <div
-                        key={link.id}
-                        className='flex items-center justify-between rounded-lg border px-4 py-3'
+                <Loader2 className='size-4 animate-spin text-purple' />
+              ) : people.length > 0 ? (
+                <ul className='-mx-2 flex flex-col'>
+                  {people.map((p) => (
+                    <li
+                      key={p.id}
+                      className='group flex items-center gap-1 rounded-lg hover:bg-neutral-50'
+                    >
+                      <Link
+                        href={`/clients/${p.id}`}
+                        className='flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none'
                       >
-                        <div className='flex items-center gap-3'>
-                          <div className='w-8 h-8 rounded-full bg-purple/10 flex items-center justify-center text-purple'>
-                            <UserIcon size={15} />
-                          </div>
-                          <div>
-                            <button
-                              className='font-medium text-[15px] text-purple hover:underline'
-                              onClick={() => {
-                                window.location.href = `/clients/${link.account.id}`;
-                              }}
-                            >
-                              {link.account.firstName} {link.account.lastName}
-                            </button>
-                            {isPrimary && (
-                              <span className='ml-2 text-xs bg-purple/10 text-purple rounded-full px-2 py-0.5'>
-                                Primary Owner
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        {!isPrimary && (
-                          <button
-                            className='text-neutral-400 hover:text-red-500 transition-colors'
-                            title='Remove association'
-                            onClick={() =>
-                              removeBusinessAccount.mutate({
-                                businessId: businessIdInt,
-                                accountId: link.accountId,
-                              })
-                            }
-                          >
-                            <XIcon size={16} />
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
+                        <span className='flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs font-semibold text-brand'>
+                          {p.initials}
+                        </span>
+                        <span className='min-w-0 flex-1'>
+                          <span className='block truncate text-sm font-medium text-neutral-900 group-hover:text-brand'>
+                            {p.name}
+                          </span>
+                          <span className='block text-xs text-neutral-500'>
+                            {p.primary ? 'Primary owner' : 'Linked person'}
+                          </span>
+                        </span>
+                      </Link>
+                      {!p.primary && p.linked && (
+                        <Button
+                          variant='ghost'
+                          size='icon'
+                          className='size-8 shrink-0 cursor-pointer text-neutral-400 hover:text-red-600'
+                          aria-label={`Unlink ${p.name}`}
+                          title='Unlink person'
+                          disabled={removeBusinessAccount.isPending}
+                          onClick={() =>
+                            removeBusinessAccount.mutate({
+                              businessId: businessIdInt,
+                              accountId: p.id,
+                            })
+                          }
+                        >
+                          <XIcon />
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
               ) : (
                 <p className='text-sm text-neutral-500'>
-                  No accounts linked yet.
+                  No one linked yet.
                 </p>
               )}
-            </div>
+            </section>
           </div>
         </TabsContent>
       </Tabs>

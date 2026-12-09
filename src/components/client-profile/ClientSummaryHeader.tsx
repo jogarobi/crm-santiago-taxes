@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { differenceInYears, format } from 'date-fns';
+import { differenceInYears, format, isValid } from 'date-fns';
 import {
   Building2Icon,
   CakeIcon,
@@ -329,7 +329,9 @@ export function ClientSummaryHeader({
     .filter(Boolean)
     .join(', ')
     .replace(/, (\d{5})$/, ' $1');
-  const dob = account.dateOfBirth ? new Date(account.dateOfBirth) : null;
+  const dobDate = account.dateOfBirth ? new Date(account.dateOfBirth) : null;
+  // Some rows hold an empty or invalid date; treat those as missing.
+  const dob = dobDate && isValid(dobDate) ? dobDate : null;
 
   return (
     <div className='flex flex-col gap-3'>

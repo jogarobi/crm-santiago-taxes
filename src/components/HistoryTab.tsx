@@ -41,7 +41,13 @@ import { TaskSheet } from '@/components/tasks/TaskSheet';
 import type { HistoryCategory, HistoryEntry } from '@/lib/types/history';
 import type { Note } from '@/lib/types/note';
 
-type View = 'all' | 'work' | 'touchpoints' | 'appointments' | 'payments';
+type View =
+  | 'all'
+  | 'work'
+  | 'notes'
+  | 'touchpoints'
+  | 'appointments'
+  | 'payments';
 
 const VIEWS: {
   value: View;
@@ -51,11 +57,12 @@ const VIEWS: {
 }[] = [
   { value: 'all', label: 'All activity', icon: LayersIcon },
   { value: 'work', label: 'Work', icon: BriefcaseIcon, categories: ['work'] },
+  { value: 'notes', label: 'Notes', icon: StickyNoteIcon, categories: ['note'] },
   {
     value: 'touchpoints',
-    label: 'Touchpoints & notes',
+    label: 'Touchpoints',
     icon: MessageCircleIcon,
-    categories: ['contact', 'note'],
+    categories: ['contact'],
   },
   {
     value: 'appointments',
@@ -264,6 +271,8 @@ export function HistoryTab({
   onNoteClick,
   upcoming,
   payments,
+  pageSize,
+  hideLoadMore,
 }: {
   accountId?: number;
   businessId?: number;
@@ -277,6 +286,10 @@ export function HistoryTab({
   upcoming?: ReactNode;
   /** The Payments view's content; without it the view isn't offered. */
   payments?: ReactNode;
+  /** Entries per page; "Load more" fetches the next page. */
+  pageSize?: number;
+  /** Preview mode: only the first page, no "Load more". */
+  hideLoadMore?: boolean;
 }) {
   const [view, setView] = useState<View>('all');
   // A client's history includes their businesses unless switched off.
@@ -297,6 +310,7 @@ export function HistoryTab({
     taskId,
     category: current.categories,
     includeBusinesses,
+    limit: pageSize,
   });
   const [appointmentId, setAppointmentId] = useState<string | null>(null);
   const entries = data?.pages.flatMap((p) => p.entries) ?? [];
@@ -411,7 +425,7 @@ export function HistoryTab({
               />
             ))}
           </ul>
-          {hasNextPage && (
+          {hasNextPage && !hideLoadMore && (
             <div className='flex justify-center pt-2'>
               <Button
                 variant='outline'

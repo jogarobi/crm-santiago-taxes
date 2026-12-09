@@ -17,7 +17,10 @@ import {
 } from '@/hooks/use-services';
 import { BusinessesCard } from '@/components/client-profile/BusinessesCard';
 import { RelationshipsCard } from '@/components/client-profile/RelationshipsCard';
+import { RecentActivity } from '@/components/client-profile/RecentActivity';
+import { WorkPanel } from '@/components/tasks/WorkPanel';
 import type { Account } from '@/lib/types/account';
+import type { Note } from '@/lib/types/note';
 
 function ClientServices({ accountId }: { accountId: number }) {
   const { data: clientServices } = useClientServices(accountId);
@@ -96,15 +99,36 @@ function ClientServices({ accountId }: { accountId: number }) {
 }
 
 /**
- * Services, businesses and relationships side by side. Contact details live
- * in the header.
+ * What needs attention first (open work, recent activity), with the client's
+ * services, businesses and relationships alongside. Contact details live in
+ * the header.
  */
-export function OverviewTab({ account }: { account: Account }) {
+export function OverviewTab({
+  account,
+  onNewWork,
+  onSeeHistory,
+  onNoteClick,
+}: {
+  account: Account;
+  onNewWork: () => void;
+  onSeeHistory: () => void;
+  onNoteClick?: (note: Note) => void;
+}) {
   return (
-    <div className='grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3'>
-      <ClientServices accountId={account.id} />
-      <BusinessesCard accountId={account.id} />
-      <RelationshipsCard accountId={account.id} />
+    <div className='grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]'>
+      <div className='flex min-w-0 flex-col gap-6'>
+        <WorkPanel accountId={account.id} variant='strip' onStart={onNewWork} />
+        <RecentActivity
+          accountId={account.id}
+          onSeeAll={onSeeHistory}
+          onNoteClick={onNoteClick}
+        />
+      </div>
+      <div className='flex min-w-0 flex-col gap-4'>
+        <ClientServices accountId={account.id} />
+        <BusinessesCard accountId={account.id} />
+        <RelationshipsCard accountId={account.id} />
+      </div>
     </div>
   );
 }

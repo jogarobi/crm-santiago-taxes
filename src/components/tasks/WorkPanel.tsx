@@ -60,7 +60,7 @@ export function WorkPanel({
       <section className='flex flex-col gap-3' aria-labelledby='work-strip'>
         <div className='flex items-center justify-between gap-2'>
           <h3 id='work-strip' className='text-base font-semibold'>
-            Where things stand
+            Open work
           </h3>
           {onStart && (
             <Button

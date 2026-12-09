@@ -18,7 +18,6 @@ import { OverviewTab } from '@/components/client-profile/OverviewTab';
 import { UpcomingAppointments } from '@/components/client-profile/UpcomingAppointments';
 import { PaymentsTab } from '@/components/client-profile/PaymentsTab';
 import { TasksTab } from '@/components/client-profile/TasksTab';
-import { WorkPanel } from '@/components/tasks/WorkPanel';
 import { AppointmentDialog } from '@/components/AppointmentDialog';
 import { CreateNoteDialog } from '@/components/CreateNoteDialog';
 import { NoteDetailDialog } from '@/components/NoteDetailDialog';
@@ -142,8 +141,12 @@ export default function AccountDetailPage({ params }: Props) {
         </ProfileTabsList>
 
         <TabsContent value='activity-overview' className='space-y-6'>
-          <WorkPanel accountId={accountId} variant='strip' />
-          <OverviewTab account={account} />
+          <OverviewTab
+            account={account}
+            onNewWork={() => setCreateTaskDialogOpen(true)}
+            onSeeHistory={() => setActiveTab('history')}
+            onNoteClick={setSelectedNote}
+          />
         </TabsContent>
         <TabsContent value='history'>
           <HistoryTab

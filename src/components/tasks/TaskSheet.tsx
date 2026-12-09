@@ -190,7 +190,7 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
   const [details, setDetails] = useState(task.details ?? '');
   const [waitingOn, setWaitingOn] = useState(task.waitingOn ?? '');
   const [pickedWaiting, setPickedWaiting] = useState(false);
-  const [activity, setActivity] = useState<'status' | 'all'>('status');
+  const [activity, setActivity] = useState<'status' | 'all'>('all');
   const [error, setError] = useState<string | null>(null);
   const [moveTo, setMoveTo] = useState<ServiceStage | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -467,6 +467,29 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
           </div>
         </section>
 
+        <section className='flex flex-col gap-3'>
+          <SectionHeading
+            action={
+              <Segmented
+                label='Show activity'
+                value={activity}
+                onChange={setActivity}
+                options={[
+                  { value: 'all', label: 'All' },
+                  { value: 'status', label: 'Status changes' },
+                ]}
+              />
+            }
+          >
+            Activity
+          </SectionHeading>
+          {activity === 'status' ? (
+            <StatusLog taskId={task.id} />
+          ) : (
+            <HistoryTab taskId={task.id} hideFilters pageSize={5} />
+          )}
+        </section>
+
         <section className='flex flex-col gap-2'>
           <SectionHeading>
             <Label htmlFor={`${fieldId}-details`} className='text-sm font-semibold'>
@@ -488,28 +511,6 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
 
         {!task.parentTaskId && <SubItems item={task} />}
 
-        <section className='flex flex-col gap-3'>
-          <SectionHeading
-            action={
-              <Segmented
-                label='Show activity'
-                value={activity}
-                onChange={setActivity}
-                options={[
-                  { value: 'status', label: 'Status changes' },
-                  { value: 'all', label: 'All' },
-                ]}
-              />
-            }
-          >
-            Activity
-          </SectionHeading>
-          {activity === 'status' ? (
-            <StatusLog taskId={task.id} />
-          ) : (
-            <HistoryTab taskId={task.id} hideFilters />
-          )}
-        </section>
       </div>
 
       <footer className='mt-auto flex items-center justify-between gap-3 border-t bg-neutral-50/60 px-4 py-3 text-xs text-neutral-500 sm:px-6'>
