@@ -28,7 +28,7 @@ import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 
 /** Bump for each release so everyone sees the card again. */
-const RELEASE = 'dec-2026';
+const RELEASE = 'dec-2026-profiles';
 const RELEASE_LABEL = 'December update';
 const HIDDEN_KEY = `whatsNew.${RELEASE}`;
 
@@ -163,6 +163,22 @@ type Highlight = {
 
 const HIGHLIGHTS: Highlight[] = [
   {
+    title: 'Client and business profiles, simplified',
+    summary: 'Four tabs, with what needs attention up front.',
+    details: [
+      'Profiles now have four tabs: Overview, History, Work and Logins. Businesses, relationships, appointments and payments moved into them.',
+      'The top card holds everything about the person: phones, email, address, date of birth and SSN. Missing info shows in grey, and “+2” opens all phones and emails.',
+      'Overview opens with their open work and recent activity. Services, businesses and relationships sit on the side.',
+      'History has one “Show” menu (work, notes, touchpoints, appointments, payments), upcoming appointments pinned at the top, and a client’s business activity included.',
+      'Business profiles follow the same layout, with a People card for the owner and linked clients.',
+    ],
+    icon: <UserRoundIcon size={16} />,
+    tone: 'blue',
+    href: '/clients',
+    cta: 'Open Clients',
+    visual: <WhereThingsStandPreview />,
+  },
+  {
     title: 'Tasks and cases are now Work',
     summary: 'One list for everything, with stages and statuses.',
     details: [
@@ -181,20 +197,6 @@ const HIGHLIGHTS: Highlight[] = [
         <StatusPreview />
       </div>
     ),
-  },
-  {
-    title: 'Clearer client profiles',
-    summary: 'See where each client stands at a glance.',
-    details: [
-      'The Overview opens with “Where things stand”: one card per open item, with its status, who has it, its stage progress and the next step.',
-      'Client details are a compact list. Missing info shows as “Not on file”, and you can edit details or manage phones and emails right there.',
-      'Services show as colored chips you can add or remove.',
-    ],
-    icon: <UserRoundIcon size={16} />,
-    tone: 'blue',
-    href: '/clients',
-    cta: 'Open Clients',
-    visual: <WhereThingsStandPreview />,
   },
   {
     title: 'Your day in one list',
