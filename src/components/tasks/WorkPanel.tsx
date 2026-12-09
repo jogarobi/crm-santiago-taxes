@@ -31,7 +31,7 @@ export function WorkPanel({
 }: {
   accountId?: number;
   businessId?: number;
-  /** Strip only: quick actions shown next to "Start service". */
+  /** Strip only: quick actions shown next to "New work item". */
   onLogTouchpoint?: () => void;
   onAddNote?: () => void;
 } & (
@@ -100,7 +100,7 @@ export function WorkPanel({
                 className='cursor-pointer'
                 onClick={onStart}
               >
-                <PlusIcon /> Start service
+                <PlusIcon /> New work item
               </Button>
             )}
           </div>
@@ -154,7 +154,7 @@ export function WorkPanel({
             ]}
           />
           <Button size='sm' className='cursor-pointer' onClick={onStart}>
-            <PlusIcon /> Start service
+            <PlusIcon /> New work item
           </Button>
         </div>
       </div>

@@ -310,7 +310,7 @@ export default function BusinessDetailPage({ params }: Props) {
             className='cursor-pointer'
             onClick={() => setCreateTaskDialogOpen(true)}
           >
-            <PlusIcon /> Start service
+            <PlusIcon /> New work item
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
