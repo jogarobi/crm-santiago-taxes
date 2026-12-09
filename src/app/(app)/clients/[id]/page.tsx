@@ -155,6 +155,7 @@ export default function AccountDetailPage({ params }: Props) {
             accountId={accountId}
             onLogContact={() => openLogTouchpoint()}
             onAddNote={() => setCreateNoteDialogOpen(true)}
+            onNewWork={() => setCreateTaskDialogOpen(true)}
             onNoteClick={setSelectedNote}
             upcoming={<UpcomingAppointments accountId={accountId} />}
             payments={

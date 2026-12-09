@@ -20,6 +20,7 @@ import {
   PlusIcon,
   SettingsIcon,
   StickyNoteIcon,
+  MessageSquarePlusIcon,
   UserIcon,
   LayersIcon,
   type LucideIcon,
@@ -37,6 +38,10 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { AppointmentDetailsById } from '@/components/AppointmentDetailsDialog';
+import {
+  DateRangeMenu,
+  type DateFilterValue,
+} from '@/components/DateRangeMenu';
 import { TaskSheet } from '@/components/tasks/TaskSheet';
 import type { HistoryCategory, HistoryEntry } from '@/lib/types/history';
 import type { Note } from '@/lib/types/note';
@@ -268,6 +273,7 @@ export function HistoryTab({
   hideFilters,
   onLogContact,
   onAddNote,
+  onNewWork,
   onNoteClick,
   upcoming,
   payments,
@@ -281,6 +287,7 @@ export function HistoryTab({
   hideFilters?: boolean;
   onLogContact?: () => void;
   onAddNote?: () => void;
+  onNewWork?: () => void;
   onNoteClick?: (note: Note) => void;
   /** Pinned above the timeline in the All and Appointments views. */
   upcoming?: ReactNode;
@@ -294,6 +301,7 @@ export function HistoryTab({
   const [view, setView] = useState<View>('all');
   // A client's history includes their businesses unless switched off.
   const [withBusinesses, setWithBusinesses] = useState(true);
+  const [dates, setDates] = useState<DateFilterValue | null>(null);
   const views = VIEWS.filter((v) => v.value !== 'payments' || payments);
   const current = views.find((v) => v.value === view) ?? views[0];
   const includeBusinesses = accountId !== undefined && withBusinesses;
@@ -310,11 +318,13 @@ export function HistoryTab({
     taskId,
     category: current.categories,
     includeBusinesses,
+    from: dates?.from,
+    to: dates?.to,
     limit: pageSize,
   });
   const [appointmentId, setAppointmentId] = useState<string | null>(null);
   const entries = data?.pages.flatMap((p) => p.entries) ?? [];
-  const standalone = !!(onLogContact || onAddNote);
+  const standalone = !!(onLogContact || onAddNote || onNewWork);
   const [openTaskId, setOpenTaskId] = useState<number | null>(null);
 
   /** What clicking an entry opens: its work item, note or appointment. */
@@ -342,7 +352,8 @@ export function HistoryTab({
     >
       {(standalone || !hideFilters) && (
         <div className='flex flex-wrap items-center justify-between gap-3 border-b pb-3'>
-          <div className='flex gap-2'>
+          {/* Same buttons, order and style as Open work on Overview. */}
+          <div className='flex flex-wrap items-center gap-2'>
             {onLogContact && (
               <Button
                 variant='outline'
@@ -350,12 +361,27 @@ export function HistoryTab({
                 className='cursor-pointer'
                 onClick={onLogContact}
               >
-                <PlusIcon /> Log touchpoint
+                <MessageSquarePlusIcon /> Log touchpoint
               </Button>
             )}
             {onAddNote && (
-              <Button size='sm' className='cursor-pointer' onClick={onAddNote}>
-                <PlusIcon /> Add note
+              <Button
+                variant='outline'
+                size='sm'
+                className='cursor-pointer'
+                onClick={onAddNote}
+              >
+                <StickyNoteIcon /> Add note
+              </Button>
+            )}
+            {onNewWork && (
+              <Button
+                variant='outline'
+                size='sm'
+                className='cursor-pointer'
+                onClick={onNewWork}
+              >
+                <PlusIcon /> New work item
               </Button>
             )}
           </div>
@@ -369,6 +395,9 @@ export function HistoryTab({
                   />
                   Include their businesses
                 </label>
+              )}
+              {current.value !== 'payments' && (
+                <DateRangeMenu value={dates} onChange={setDates} />
               )}
               <Select
                 value={current.value}
@@ -412,7 +441,9 @@ export function HistoryTab({
           Couldn&apos;t load history. Try again.
         </p>
       ) : entries.length === 0 ? (
-        <p className='py-12 text-center text-neutral-500'>Nothing here yet.</p>
+        <p className='py-12 text-center text-neutral-500'>
+          {dates ? 'Nothing in this date range.' : 'Nothing here yet.'}
+        </p>
       ) : (
         <>
           <ul className='divide-y divide-neutral-100'>

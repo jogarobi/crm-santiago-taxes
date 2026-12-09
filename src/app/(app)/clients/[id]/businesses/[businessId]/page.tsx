@@ -473,6 +473,7 @@ export default function BusinessDetailPage({ params }: Props) {
             businessId={businessIdInt}
             onLogContact={() => setLogTouchpointDialogOpen(true)}
             onAddNote={() => setCreateNoteDialogOpen(true)}
+            onNewWork={() => setCreateTaskDialogOpen(true)}
             onNoteClick={handleNoteClick}
           />
         </TabsContent>
