@@ -119,12 +119,12 @@ export function useBreadcrumbs(): PageInfo {
       };
     }
 
-    if (pathname === '/tasks') {
+    if (pathname === '/work') {
       return {
         title: 'Tasks',
         breadcrumbs: [
           { label: 'Home', href: '/' },
-          { label: 'Work', href: '/tasks' },
+          { label: 'Work', href: '/work' },
         ],
       };
     }

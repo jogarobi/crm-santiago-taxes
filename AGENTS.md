@@ -39,7 +39,7 @@ There is no test suite. Verify changes with `pnpm lint` and `pnpm build`.
 src/
   app/
     (app)/          Authenticated pages: dashboard, clients, businesses, appointments,
-                    payments, tasks, services, staff, reports, settings
+                    payments, work (redirected from /tasks), services, staff, reports, settings
     (auth)/login    Login page
     api/            Route handlers (REST-style), one folder per resource
       clients.ts    Shared Square client instance (`square`)
@@ -213,6 +213,10 @@ Known permission issues:
 ### UI
 
 - Pages under `(app)` are mostly `'use client'` components that use hooks.
+- Read the signed-in user on the client with `useSessionUser()` (one shared store). Never
+  call `supabase.auth.*` inside `onAuthStateChange`: it can deadlock the auth client.
+- `src/providers`: `VersionGuard` notices a new deployment (`/api/version`) and makes links
+  do full page loads; `PointerEventsGuard` clears a stuck `pointer-events: none` on body.
 - Use shadcn/ui components from `src/components/ui` and Tailwind classes. Use `cn()` from
   `src/lib/utils.ts` to merge class names.
 - **Brand and status styling.** Brand colors are CSS variables in `src/app/globals.css`

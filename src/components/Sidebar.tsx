@@ -38,6 +38,7 @@ import {
   DropdownMenuItem,
 } from './ui/dropdown-menu';
 import { createClient } from '@/lib/supabase/client';
+import { useSessionUser } from '@/lib/use-session-user';
 import { useState, useEffect, useMemo } from 'react';
 
 const items = [
@@ -73,7 +74,7 @@ const items = [
   },
   {
     title: 'Work',
-    url: '/tasks',
+    url: '/work',
     icon: CheckCheckIcon,
   },
   {
@@ -109,54 +110,13 @@ export default function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
-  const [session, setSession] = useState<{
-    user: { name: string; email: string };
-  } | null>(null);
-  const [isPending, setIsPending] = useState(true);
+  // Shared session store: no per-component Supabase calls (see useSessionUser).
+  const session = useSessionUser();
+  const isPending = session === null;
   const [userRole, setUserRole] = useState<string>('Member');
   const [staffName, setStaffName] = useState<string | null>(null);
   const [isLoadingRole, setIsLoadingRole] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-
-    async function loadUser() {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-
-      if (!active) return;
-
-      if (user) {
-        const metadata = user.user_metadata ?? {};
-        setSession({
-          user: {
-            name:
-              (metadata.name as string | undefined) ??
-              (metadata.full_name as string | undefined) ??
-              user.email ??
-              '',
-            email: user.email ?? '',
-          },
-        });
-      } else {
-        setSession(null);
-      }
-      setIsPending(false);
-    }
-
-    loadUser();
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(() => loadUser());
-
-    return () => {
-      active = false;
-      subscription.unsubscribe();
-    };
-  }, [supabase]);
 
   useEffect(() => {
     async function fetchUserInfo() {

@@ -43,7 +43,7 @@ export function TasksCard({ onCreate }: { onCreate: () => void }) {
 
   const tasks = data?.tasks ?? [];
   const workHref =
-    who === ME ? '/tasks?view=assigned' : `/tasks?staff=${who}`;
+    who === ME ? '/work?view=assigned' : `/work?staff=${who}`;
 
   return (
     <Card className='flex flex-col gap-3'>

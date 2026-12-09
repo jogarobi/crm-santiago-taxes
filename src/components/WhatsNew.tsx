@@ -189,7 +189,7 @@ const HIGHLIGHTS: Highlight[] = [
     ],
     icon: <BriefcaseIcon size={16} />,
     tone: 'purple',
-    href: '/tasks',
+    href: '/work',
     cta: 'Open Work',
     visual: (
       <div className='flex flex-col gap-3'>
