@@ -1,5 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Touchpoint, CreateTouchpointInput } from '@/lib/types/touchpoint';
+import type {
+  Touchpoint,
+  CreateTouchpointInput,
+  TouchpointType,
+} from '@/lib/types/touchpoint';
+import { historyKeys } from '@/hooks/use-history';
 
 // Query Keys
 export const touchpointKeys = {
@@ -90,6 +95,72 @@ export function useCreateTouchpoint() {
           queryKey: touchpointKeys.list({ businessId: variables.businessId }),
         });
       }
+    },
+  });
+}
+
+export type UpdateTouchpointInput = {
+  id: number;
+  type?: TouchpointType;
+  note?: string;
+  /** null unlinks the service. */
+  serviceId?: number | null;
+};
+
+export type UpdatedTouchpoint = {
+  id: number;
+  title: string;
+  entity: string | null;
+  entityId: number | null;
+  typeName?: string;
+  typeIcon?: string | null;
+  serviceName?: string | null;
+};
+
+async function updateTouchpoint({
+  id,
+  ...data
+}: UpdateTouchpointInput): Promise<UpdatedTouchpoint> {
+  const response = await fetch(`/api/touchpoints/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+  const json = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(json.error || 'Failed to update touchpoint');
+  }
+  return json.touchpoint;
+}
+
+export function useUpdateTouchpoint() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: updateTouchpoint,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: touchpointKeys.all });
+      queryClient.invalidateQueries({ queryKey: historyKeys.all });
+    },
+  });
+}
+
+async function deleteTouchpoint(id: number): Promise<void> {
+  const response = await fetch(`/api/touchpoints/${id}`, { method: 'DELETE' });
+  if (!response.ok) {
+    const json = await response.json().catch(() => ({}));
+    throw new Error(json.error || 'Failed to delete touchpoint');
+  }
+}
+
+export function useDeleteTouchpoint() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: deleteTouchpoint,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: touchpointKeys.all });
+      queryClient.invalidateQueries({ queryKey: historyKeys.all });
     },
   });
 }

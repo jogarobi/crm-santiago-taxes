@@ -486,6 +486,7 @@ export function HistoryTab({
       <TouchpointDetailDialog
         entry={touchpoint}
         onClose={() => setTouchpoint(null)}
+        onSaved={setTouchpoint}
       />
       {taskId === undefined && (
         <TaskSheet
