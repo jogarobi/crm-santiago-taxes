@@ -1,13 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import {
-  CheckIcon,
-  Edit2Icon,
-  Loader2,
-  TrashIcon,
-  XIcon,
-} from 'lucide-react';
+import { CheckIcon, Edit2Icon, Loader2, TrashIcon, XIcon } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
 import { Button } from './ui/button';
 import { Label } from './ui/label';
@@ -86,106 +80,110 @@ export function TouchpointDetailDialog({
 
   return (
     <>
-    <Dialog open={!!entry} onOpenChange={handleOpenChange}>
-      <DialogContent className='max-w-2xl'>
-        {entry && (
-          <>
-            <DialogHeader>
-              <DialogTitle className='mr-5 flex items-center justify-between text-xl'>
-                <span>
-                  {editing ? 'Edit touchpoint' : (entry.typeName ?? 'Touchpoint')}
-                </span>
-                {!editing && (
-                  <div className='flex items-center gap-2'>
-                    <Button
-                      variant='outline'
-                      size='sm'
-                      className='cursor-pointer'
-                      aria-label='Edit touchpoint'
-                      onClick={() => setEditing(true)}
-                    >
-                      <Edit2Icon size={14} />
-                    </Button>
-                    <Button
-                      variant='outline'
-                      size='sm'
-                      className='cursor-pointer text-red-600 hover:text-red-700'
-                      aria-label='Delete touchpoint'
-                      onClick={() => setConfirmDelete(true)}
-                      disabled={remove.isPending}
-                    >
-                      <TrashIcon size={14} />
-                    </Button>
-                  </div>
-                )}
-              </DialogTitle>
-            </DialogHeader>
-            {editing ? (
-              <EditForm
-                key={entry.id}
-                entry={entry}
-                onCancel={() => setEditing(false)}
-                onSaved={(next) => {
-                  setEditing(false);
-                  onSaved?.(next);
-                }}
-              />
-            ) : (
-              <div className='mt-2 flex flex-col gap-4'>
-                {deleteError && (
-                  <div className='rounded-lg border border-red-200 bg-red-50 p-3'>
-                    <p className='text-sm text-red-800'>{deleteError}</p>
-                  </div>
-                )}
-                <p className='text-[15px] leading-relaxed whitespace-pre-wrap text-neutral-800'>
-                  {entry.title}
-                </p>
-                {entry.body && (
-                  <p className='border-l-2 border-neutral-200 pl-2 text-sm whitespace-pre-wrap text-neutral-700'>
-                    {entry.body}
+      <Dialog open={!!entry} onOpenChange={handleOpenChange}>
+        <DialogContent className="max-w-2xl">
+          {entry && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="mr-5 flex items-center justify-between text-xl">
+                  <span>
+                    {editing
+                      ? 'Edit touchpoint'
+                      : (entry.typeName ?? 'Touchpoint')}
+                  </span>
+                  {!editing && (
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="cursor-pointer"
+                        aria-label="Edit touchpoint"
+                        onClick={() => setEditing(true)}
+                      >
+                        <Edit2Icon size={14} />
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="cursor-pointer text-red-600 hover:text-red-700"
+                        aria-label="Delete touchpoint"
+                        onClick={() => setConfirmDelete(true)}
+                        disabled={remove.isPending}
+                      >
+                        <TrashIcon size={14} />
+                      </Button>
+                    </div>
+                  )}
+                </DialogTitle>
+              </DialogHeader>
+              {editing ? (
+                <EditForm
+                  key={entry.id}
+                  entry={entry}
+                  onCancel={() => setEditing(false)}
+                  onSaved={(next) => {
+                    setEditing(false);
+                    onSaved?.(next);
+                  }}
+                />
+              ) : (
+                <div className="mt-2 flex flex-col gap-4">
+                  {deleteError && (
+                    <div className="rounded-lg border border-red-200 bg-red-50 p-3">
+                      <p className="text-sm text-red-800">{deleteError}</p>
+                    </div>
+                  )}
+                  <p className="text-[15px] leading-relaxed whitespace-pre-wrap text-neutral-800">
+                    {entry.title}
                   </p>
-                )}
-                <div className='mt-3 flex flex-col gap-2 border-t pt-6 text-sm text-neutral-500'>
-                  <p>Logged by: {entry.staffName ?? 'System'}</p>
-                  <p>Logged on: {fmtDateTime(entry.occurredAt)}</p>
-                  {entry.partyName && <p>For: {entry.partyName}</p>}
-                  {entry.serviceName && (
-                    <p className='flex items-center gap-1.5'>
-                      Service:{' '}
-                      <ServiceBadge name={entry.serviceName} variant='dot' />
+                  {entry.body && (
+                    <p className="border-l-2 border-neutral-200 pl-2 text-sm whitespace-pre-wrap text-neutral-700">
+                      {entry.body}
                     </p>
                   )}
+                  <div className="mt-3 flex flex-col gap-2 border-t pt-6 text-sm text-neutral-500">
+                    <p>Logged by: {entry.staffName ?? 'System'}</p>
+                    <p>Logged on: {fmtDateTime(entry.occurredAt)}</p>
+                    {entry.partyName && <p>For: {entry.partyName}</p>}
+                    {entry.serviceName && (
+                      <p className="flex items-center gap-1.5">
+                        Service:{' '}
+                        <ServiceBadge name={entry.serviceName} variant="dot" />
+                      </p>
+                    )}
+                  </div>
                 </div>
-              </div>
-            )}
-          </>
-        )}
-      </DialogContent>
-    </Dialog>
-    <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Delete this touchpoint?</AlertDialogTitle>
-          <AlertDialogDescription>
-            It will be removed from the history. This can&apos;t be undone.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={remove.isPending}>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            onClick={(e) => {
-              e.preventDefault();
-              handleDelete();
-            }}
-            disabled={remove.isPending}
-            className='bg-red-600 hover:bg-red-700'
-          >
-            {remove.isPending && <Loader2 className='animate-spin' />}
-            Delete
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+              )}
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this touchpoint?</AlertDialogTitle>
+            <AlertDialogDescription>
+              It will be removed from the history. This can&apos;t be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={remove.isPending}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                handleDelete();
+              }}
+              disabled={remove.isPending}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              {remove.isPending && <Loader2 className="animate-spin" />}
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
@@ -230,7 +228,10 @@ function EditForm({
       entry.serviceName &&
       !options.some((o) => String(o.id) === currentServiceId)
     ) {
-      options.unshift({ id: Number(currentServiceId), name: entry.serviceName });
+      options.unshift({
+        id: Number(currentServiceId),
+        name: entry.serviceName,
+      });
     }
     return options;
   }, [entry, currentServiceId, clientServicesData, servicesData]);
@@ -270,19 +271,19 @@ function EditForm({
   };
 
   return (
-    <div className='mt-2 flex flex-col gap-6'>
+    <div className="mt-2 flex flex-col gap-6">
       {error && (
-        <div className='rounded-lg border border-red-200 bg-red-50 p-3'>
-          <p className='text-sm text-red-800'>{error}</p>
+        <div className="rounded-lg border border-red-200 bg-red-50 p-3">
+          <p className="text-sm text-red-800">{error}</p>
         </div>
       )}
-      <div className='flex flex-col gap-3'>
+      <div className="flex flex-col gap-3">
         <Label>
-          Type <span className='text-red-500'>*</span>
+          Type <span className="text-red-500">*</span>
         </Label>
         <Select value={type} onValueChange={setType}>
-          <SelectTrigger className='w-full'>
-            <SelectValue placeholder='Select touchpoint type' />
+          <SelectTrigger className="w-full">
+            <SelectValue placeholder="Select touchpoint type" />
           </SelectTrigger>
           <SelectContent>
             {TOUCHPOINT_TYPES.map((t) => (
@@ -293,22 +294,22 @@ function EditForm({
           </SelectContent>
         </Select>
       </div>
-      <div className='flex flex-col gap-3'>
-        <Label htmlFor='touchpoint-note'>
-          Note <span className='text-red-500'>*</span>
+      <div className="flex flex-col gap-3">
+        <Label htmlFor="touchpoint-note">
+          Note <span className="text-red-500">*</span>
         </Label>
         <Textarea
-          id='touchpoint-note'
+          id="touchpoint-note"
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          className='min-h-40'
+          className="min-h-40"
         />
       </div>
-      <div className='flex flex-col gap-3'>
+      <div className="flex flex-col gap-3">
         <Label>Servicio (Opcional)</Label>
         <Select value={serviceId} onValueChange={setServiceId}>
-          <SelectTrigger className='w-full'>
-            <SelectValue placeholder='Seleccionar servicio' />
+          <SelectTrigger className="w-full">
+            <SelectValue placeholder="Seleccionar servicio" />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={NONE}>Ninguno</SelectItem>
@@ -320,23 +321,23 @@ function EditForm({
           </SelectContent>
         </Select>
       </div>
-      <div className='flex justify-end gap-3 border-t pt-4'>
+      <div className="flex justify-end gap-3 border-t pt-4">
         <Button
-          type='button'
-          variant='outline'
+          type="button"
+          variant="outline"
           onClick={onCancel}
           disabled={update.isPending}
         >
           <XIcon size={16} /> Cancel
         </Button>
         <Button
-          type='button'
-          className='cursor-pointer'
+          type="button"
+          className="cursor-pointer"
           onClick={handleSave}
           disabled={update.isPending}
         >
           {update.isPending ? (
-            <Loader2 className='animate-spin' />
+            <Loader2 className="animate-spin" />
           ) : (
             <CheckIcon size={16} />
           )}
