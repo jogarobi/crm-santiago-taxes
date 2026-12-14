@@ -6,6 +6,7 @@ import {
   getMembership,
   notFound,
   parseId,
+  logChatError,
   requireChat,
 } from '@/lib/server/chat';
 
@@ -59,7 +60,7 @@ export async function PUT(request: Request, { params }: Params) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error('Error marking conversation read:', error);
+    logChatError('mark read', error);
     return NextResponse.json(
       { error: 'Failed to mark as read' },
       { status: 500 },

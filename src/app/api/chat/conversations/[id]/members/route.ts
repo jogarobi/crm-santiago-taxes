@@ -9,6 +9,7 @@ import {
   loadConversation,
   notFound,
   parseId,
+  logChatError,
   requireChat,
 } from '@/lib/server/chat';
 
@@ -55,7 +56,7 @@ export async function POST(request: Request, { params }: Params) {
     const conversation = await loadConversation(id, me.id);
     return NextResponse.json({ conversation });
   } catch (error) {
-    console.error('Error adding conversation members:', error);
+    logChatError('add members', error);
     return NextResponse.json(
       { error: 'Failed to add members' },
       { status: 500 },

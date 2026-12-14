@@ -7,6 +7,7 @@ import {
   badRequest,
   loadConversation,
   loadInbox,
+  logChatError,
   requireChat,
 } from '@/lib/server/chat';
 
@@ -19,7 +20,7 @@ export async function GET() {
     const conversations = await loadInbox(auth.me.id);
     return NextResponse.json({ conversations });
   } catch (error) {
-    console.error('Error loading chat inbox:', error);
+    logChatError('load inbox', error);
     return NextResponse.json(
       { error: 'Failed to load conversations' },
       { status: 500 },
@@ -57,7 +58,8 @@ export async function POST(request: Request) {
     }
 
     let conversationId: number;
-    if (others.length === 1 && !parsed.data.title) {
+    // One other person is always the direct chat (a title is ignored).
+    if (others.length === 1) {
       const { data, error } = await supabaseAdmin.rpc('chat_open_direct', {
         p_staff_id: me.id,
         p_other_staff_id: others[0],
@@ -79,7 +81,7 @@ export async function POST(request: Request) {
     const conversation = await loadConversation(conversationId, me.id);
     return NextResponse.json({ conversation }, { status: 201 });
   } catch (error) {
-    console.error('Error creating conversation:', error);
+    logChatError('create conversation', error);
     return NextResponse.json(
       { error: 'Failed to create conversation' },
       { status: 500 },

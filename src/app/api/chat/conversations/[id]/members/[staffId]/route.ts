@@ -6,6 +6,7 @@ import {
   getMembership,
   notFound,
   parseId,
+  logChatError,
   requireChat,
 } from '@/lib/server/chat';
 
@@ -49,7 +50,7 @@ export async function DELETE(_request: Request, { params }: Params) {
     }
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error('Error removing conversation member:', error);
+    logChatError('remove member', error);
     return NextResponse.json(
       { error: 'Failed to remove member' },
       { status: 500 },

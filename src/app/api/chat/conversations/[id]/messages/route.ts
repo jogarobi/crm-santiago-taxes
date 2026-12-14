@@ -3,12 +3,13 @@ import { z } from 'zod';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import {
   MAX_BODY,
-  MESSAGE_SELECT,
   badRequest,
   chatRpcError,
   getMembership,
   linksSchema,
   loadMessage,
+  loadMessagesPage,
+  logChatError,
   mapMessages,
   notFound,
   parseId,
@@ -40,24 +41,13 @@ export async function GET(request: Request, { params }: Params) {
       100,
     );
 
-    let query = supabaseAdmin
-      .from('ChatMessages')
-      .select(MESSAGE_SELECT)
-      .eq('conversationId', id)
-      .order('id', { ascending: false })
-      .limit(limit + 1);
-    if (before) query = query.lt('id', before);
-
-    const { data, error } = await query;
-    if (error) throw error;
-
-    const rows = data ?? [];
+    const rows = await loadMessagesPage(id, auth.me.id, before, limit + 1);
     const hasMore = rows.length > limit;
     const page = rows.slice(0, limit).reverse();
     const messages = await mapMessages(page, auth.role);
     return NextResponse.json({ messages, hasMore });
   } catch (error) {
-    console.error('Error loading chat messages:', error);
+    logChatError('load messages', error);
     return NextResponse.json(
       { error: 'Failed to load messages' },
       { status: 500 },
@@ -110,21 +100,15 @@ export async function POST(request: Request, { params }: Params) {
       throw error;
     }
 
-    // Sending marks the conversation read up to this message. Never moves
-    // the marker backwards when two sends race.
-    const { error: readError } = await supabaseAdmin
-      .from('ConversationMembers')
-      .update({ lastReadMessageId: messageId })
-      .eq('conversationId', id)
-      .eq('staffId', me.id)
-      .is('leftAt', null)
-      .or(`lastReadMessageId.is.null,lastReadMessageId.lt.${messageId}`);
-    if (readError) throw readError;
-
-    const message = await loadMessage(messageId, role);
-    return NextResponse.json({ message }, { status: 201 });
+    // The message is saved (and marked read) at this point. If reloading it
+    // fails, still answer 201 so the client doesn't resend it.
+    const message = await loadMessage(messageId, role).catch((error) => {
+      logChatError('reload sent message', error);
+      return null;
+    });
+    return NextResponse.json({ message, messageId }, { status: 201 });
   } catch (error) {
-    console.error('Error sending chat message:', error);
+    logChatError('send message', error);
     return NextResponse.json(
       { error: 'Failed to send message' },
       { status: 500 },

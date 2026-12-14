@@ -54,23 +54,41 @@ export type ChatAuth =
   | { ok: false; response: NextResponse };
 
 /**
- * Checks the chat permission and resolves the caller's Staff row. People
- * without a Staff record can't chat.
+ * Checks the chat permission and resolves the caller's Staff row. Only active
+ * staff can chat. The Staff row must be linked to this login, or not linked
+ * at all (matched by email): a row linked to another login is someone else,
+ * even if its email matches.
  */
 export async function requireChat(actions: Action[]): Promise<ChatAuth> {
   const auth = await apiRequirePermission({ chat: actions });
   if (!auth.ok) return auth;
   const me = await getCurrentStaff(auth.session);
-  if (!me) {
+  if (
+    !me ||
+    (me.userId != null && me.userId !== auth.session.user.id) ||
+    !isActiveStatus(me.status)
+  ) {
     return {
       ok: false,
       response: NextResponse.json(
-        { error: 'Forbidden', message: 'No staff record for this user' },
+        { error: 'Forbidden', message: 'Chat is not available for this user' },
         { status: 403 },
       ),
     };
   }
   return { ok: true, me, role: auth.role };
+}
+
+/**
+ * Logs a chat route failure without the error's details or hint, which can
+ * contain row values such as message text.
+ */
+export function logChatError(operation: string, error: unknown) {
+  const code =
+    error && typeof error === 'object' && 'code' in error
+      ? String((error as { code?: unknown }).code)
+      : undefined;
+  console.error(`Chat: ${operation} failed`, code ? { code } : '');
 }
 
 export const notFound = () =>
@@ -407,6 +425,43 @@ type MessageRow = {
   Staff: { firstName: string; lastName: string } | null;
   ChatMessageLinks: { entityType: string; entityId: number }[] | null;
 };
+
+/**
+ * A page of messages (newest first), read with the membership check in the
+ * same statement. Empty when the caller isn't an active member.
+ */
+export async function loadMessagesPage(
+  conversationId: number,
+  meId: number,
+  before: number | null,
+  limit: number,
+): Promise<MessageRow[]> {
+  const { data, error } = await supabaseAdmin.rpc('chat_messages_page', {
+    p_conversation_id: conversationId,
+    p_staff_id: meId,
+    p_before: before,
+    p_limit: limit,
+  });
+  if (error) throw error;
+  return (data ?? []).map((r) => ({
+    id: r.id,
+    conversationId: r.conversationId,
+    kind: r.kind,
+    senderStaffId: r.senderStaffId,
+    body: r.body,
+    createdAt: r.createdAt,
+    editedAt: r.editedAt,
+    deletedAt: r.deletedAt,
+    Staff:
+      r.senderFirstName != null
+        ? { firstName: r.senderFirstName, lastName: r.senderLastName ?? '' }
+        : null,
+    ChatMessageLinks: (r.links ?? []) as {
+      entityType: string;
+      entityId: number;
+    }[],
+  }));
+}
 
 /** Maps message rows, resolving every link in one pass. */
 export async function mapMessages(

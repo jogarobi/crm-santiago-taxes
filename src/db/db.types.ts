@@ -1459,6 +1459,27 @@ export type Database = {
         Args: { p_message_id: number; p_staff_id: number };
         Returns: undefined;
       };
+      chat_messages_page: {
+        Args: {
+          p_before: number | null;
+          p_conversation_id: number;
+          p_limit: number;
+          p_staff_id: number;
+        };
+        Returns: {
+          body: string;
+          conversationId: number;
+          createdAt: string;
+          deletedAt: string | null;
+          editedAt: string | null;
+          id: number;
+          kind: string;
+          links: Json;
+          senderFirstName: string | null;
+          senderLastName: string | null;
+          senderStaffId: number | null;
+        }[];
+      };
       chat_open_direct: {
         Args: { p_other_staff_id: number; p_staff_id: number };
         Returns: number;

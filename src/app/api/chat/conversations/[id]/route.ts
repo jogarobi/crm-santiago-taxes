@@ -9,6 +9,7 @@ import {
   loadConversation,
   notFound,
   parseId,
+  logChatError,
   requireChat,
 } from '@/lib/server/chat';
 
@@ -27,7 +28,7 @@ export async function GET(_request: Request, { params }: Params) {
     if (!conversation) return notFound();
     return NextResponse.json({ conversation });
   } catch (error) {
-    console.error('Error loading conversation:', error);
+    logChatError('load conversation', error);
     return NextResponse.json(
       { error: 'Failed to load conversation' },
       { status: 500 },
@@ -90,7 +91,7 @@ export async function PATCH(request: Request, { params }: Params) {
     const conversation = await loadConversation(id, me.id);
     return NextResponse.json({ conversation });
   } catch (error) {
-    console.error('Error updating conversation:', error);
+    logChatError('update conversation', error);
     return NextResponse.json(
       { error: 'Failed to update conversation' },
       { status: 500 },

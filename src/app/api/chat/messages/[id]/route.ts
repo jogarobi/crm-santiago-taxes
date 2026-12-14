@@ -7,6 +7,7 @@ import {
   chatRpcError,
   loadMessage,
   parseId,
+  logChatError,
   requireChat,
 } from '@/lib/server/chat';
 
@@ -46,7 +47,7 @@ export async function PATCH(request: Request, { params }: Params) {
     const message = await loadMessage(id, auth.role);
     return NextResponse.json({ message });
   } catch (error) {
-    console.error('Error editing chat message:', error);
+    logChatError('edit message', error);
     return NextResponse.json(
       { error: 'Failed to edit message' },
       { status: 500 },
@@ -78,7 +79,7 @@ export async function DELETE(_request: Request, { params }: Params) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error('Error deleting chat message:', error);
+    logChatError('delete message', error);
     return NextResponse.json(
       { error: 'Failed to delete message' },
       { status: 500 },
