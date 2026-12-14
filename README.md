@@ -91,6 +91,7 @@ can do, edit that matrix and deploy. (`case` covers service work items, which us
 | service | create, read, update, delete | create, read, update, delete |
 | case | create, read, update, delete | create, read, update, delete |
 | login | create, read, update, delete, reveal | create, read, update, delete, reveal |
+| chat | create, read | create, read |
 
 ## Database
 

@@ -408,6 +408,85 @@ export type Database = {
           },
         ];
       };
+      ChatMessageLinks: {
+        Row: {
+          entityId: number;
+          entityType: string;
+          id: number;
+          messageId: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          entityId: number;
+          entityType: string;
+          id?: never;
+          messageId: number;
+        };
+        Update: {
+          entityId?: number;
+          entityType?: string;
+          id?: never;
+          messageId?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'ChatMessageLinks_messageId_fkey';
+            columns: ['messageId'];
+            isOneToOne: false;
+            referencedRelation: 'ChatMessages';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      ChatMessages: {
+        Row: {
+          body: string;
+          conversationId: number;
+          createdAt: string;
+          deletedAt: string | null;
+          editedAt: string | null;
+          id: number;
+          kind: string;
+          senderStaffId: number | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          body: string;
+          conversationId: number;
+          createdAt?: string;
+          deletedAt?: string | null;
+          editedAt?: string | null;
+          id?: never;
+          kind?: string;
+          senderStaffId?: number | null;
+        };
+        Update: {
+          body?: string;
+          conversationId?: number;
+          createdAt?: string;
+          deletedAt?: string | null;
+          editedAt?: string | null;
+          id?: never;
+          kind?: string;
+          senderStaffId?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'ChatMessages_conversationId_fkey';
+            columns: ['conversationId'];
+            isOneToOne: false;
+            referencedRelation: 'Conversations';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'ChatMessages_senderStaffId_fkey';
+            columns: ['senderStaffId'];
+            isOneToOne: false;
+            referencedRelation: 'Staff';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       ClientBusiness: {
         Row: {
           businessId: number;
@@ -628,6 +707,101 @@ export type Database = {
             columns: ['clientId'];
             isOneToOne: false;
             referencedRelation: 'Clients';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      ConversationMembers: {
+        Row: {
+          addedByStaffId: number | null;
+          conversationId: number;
+          id: number;
+          joinedAt: string;
+          lastReadMessageId: number | null;
+          leftAt: string | null;
+          mutedAt: string | null;
+          staffId: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          addedByStaffId?: number | null;
+          conversationId: number;
+          id?: never;
+          joinedAt?: string;
+          lastReadMessageId?: number | null;
+          leftAt?: string | null;
+          mutedAt?: string | null;
+          staffId: number;
+        };
+        Update: {
+          addedByStaffId?: number | null;
+          conversationId?: number;
+          id?: never;
+          joinedAt?: string;
+          lastReadMessageId?: number | null;
+          leftAt?: string | null;
+          mutedAt?: string | null;
+          staffId?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'ConversationMembers_addedByStaffId_fkey';
+            columns: ['addedByStaffId'];
+            isOneToOne: false;
+            referencedRelation: 'Staff';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'ConversationMembers_conversationId_fkey';
+            columns: ['conversationId'];
+            isOneToOne: false;
+            referencedRelation: 'Conversations';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'ConversationMembers_staffId_fkey';
+            columns: ['staffId'];
+            isOneToOne: false;
+            referencedRelation: 'Staff';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      Conversations: {
+        Row: {
+          createdAt: string;
+          createdByStaffId: number | null;
+          directKey: string | null;
+          id: number;
+          kind: string;
+          lastMessageAt: string | null;
+          title: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          createdAt?: string;
+          createdByStaffId?: number | null;
+          directKey?: string | null;
+          id?: never;
+          kind: string;
+          lastMessageAt?: string | null;
+          title?: string | null;
+        };
+        Update: {
+          createdAt?: string;
+          createdByStaffId?: number | null;
+          directKey?: string | null;
+          id?: never;
+          kind?: string;
+          lastMessageAt?: string | null;
+          title?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'Conversations_createdByStaffId_fkey';
+            columns: ['createdByStaffId'];
+            isOneToOne: false;
+            referencedRelation: 'Staff';
             referencedColumns: ['id'];
           },
         ];
@@ -1230,6 +1404,68 @@ export type Database = {
           linked: number;
         }[];
       };
+      chat_add_members: {
+        Args: {
+          p_conversation_id: number;
+          p_member_ids: number[];
+          p_staff_id: number;
+        };
+        Returns: undefined;
+      };
+      chat_broadcast: {
+        Args: {
+          p_conversation_id: number;
+          p_event: string;
+          p_extra_staff_ids?: number[];
+          p_payload: Json;
+        };
+        Returns: undefined;
+      };
+      chat_create_group: {
+        Args: { p_member_ids: number[]; p_staff_id: number; p_title: string };
+        Returns: number;
+      };
+      chat_inbox: {
+        Args: { p_staff_id: number };
+        Returns: {
+          conversation_id: number;
+          created_at: string;
+          kind: string;
+          last_message_at: string;
+          last_message_body: string;
+          last_message_deleted: boolean;
+          last_message_id: number;
+          last_message_kind: string;
+          last_message_sender_staff_id: number;
+          last_read_message_id: number;
+          muted: boolean;
+          title: string;
+          unread_count: number;
+        }[];
+      };
+      chat_open_direct: {
+        Args: { p_other_staff_id: number; p_staff_id: number };
+        Returns: number;
+      };
+      chat_remove_member: {
+        Args: {
+          p_conversation_id: number;
+          p_member_id: number;
+          p_staff_id: number;
+        };
+        Returns: boolean;
+      };
+      chat_send_message: {
+        Args: {
+          p_body: string;
+          p_conversation_id: number;
+          p_links?: Json;
+          p_staff_id: number;
+        };
+        Returns: number;
+      };
+      chat_staff_name: { Args: { p_staff_id: number }; Returns: string };
+      chat_staff_topic: { Args: { p_staff_id: number }; Returns: string };
       complete_recurring_task: {
         Args: {
           p_expected_updated_at: string | null;

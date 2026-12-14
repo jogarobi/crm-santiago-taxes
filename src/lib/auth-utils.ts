@@ -17,7 +17,8 @@ export type Resource =
   | 'note'
   | 'service'
   | 'case'
-  | 'login';
+  | 'login'
+  | 'chat';
 
 export type Action =
   | 'create'
@@ -47,6 +48,7 @@ const DEFAULT_PERMISSIONS: Record<Role, PermissionCheck> = {
     service: ['create', 'read', 'update', 'delete'],
     case: ['create', 'read', 'update', 'delete'],
     login: ['create', 'read', 'update', 'delete', 'reveal'],
+    chat: ['create', 'read'],
   },
   staff: {
     client: ['create', 'read', 'update', 'delete'],
@@ -60,6 +62,7 @@ const DEFAULT_PERMISSIONS: Record<Role, PermissionCheck> = {
     service: ['create', 'read', 'update', 'delete'],
     case: ['create', 'read', 'update', 'delete'],
     login: ['create', 'read', 'update', 'delete', 'reveal'],
+    chat: ['create', 'read'],
   },
 };
 
@@ -159,7 +162,7 @@ export async function requireGuest() {
   }
 }
 
-function checkPermissions(role: Role, permissions: PermissionCheck): boolean {
+export function checkPermissions(role: Role, permissions: PermissionCheck): boolean {
   for (const [resource, actions] of Object.entries(permissions)) {
     if (!actions || actions.length === 0) continue;
 
