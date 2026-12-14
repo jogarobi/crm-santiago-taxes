@@ -1,12 +1,15 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import {
   CalendarPlusIcon,
   CreditCardIcon,
+  ClipboardCheckIcon,
   MessageSquarePlusIcon,
   UserPlusIcon,
 } from 'lucide-react';
+import { DueDiligenceDialog } from '@/components/due-diligence/DueDiligenceDialog';
 import { Card, IconBadge, type Tone } from '@/components/home/ui';
 
 function Action({
@@ -15,15 +18,16 @@ function Action({
   label,
   onClick,
   href,
+  className: extraClassName,
 }: {
   icon: React.ReactNode;
   tone: Tone;
   label: string;
   onClick?: () => void;
   href?: string;
+  className?: string;
 }) {
-  const className =
-    'flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border border-neutral-200 px-3 py-2.5 text-sm font-medium text-neutral-700 transition-all hover:-translate-y-px hover:border-purple/40 hover:shadow-sm';
+  const className = `flex cursor-pointer items-center gap-1.5 rounded-xl border border-neutral-200 px-3 py-2.5 text-sm font-medium text-neutral-700 transition-all hover:-translate-y-px hover:border-purple/40 hover:shadow-sm ${extraClassName ?? 'flex-col'}`;
   const body = (
     <>
       <IconBadge tone={tone}>{icon}</IconBadge>
@@ -50,8 +54,11 @@ export function QuickActions({
   onBook: () => void;
   onLogContact: () => void;
 }) {
+  const [interviewOpen, setInterviewOpen] = useState(false);
+
   return (
     <Card className='flex flex-col gap-3'>
+      <DueDiligenceDialog open={interviewOpen} onOpenChange={setInterviewOpen} />
       <h2 className='font-semibold text-neutral-900'>Quick actions</h2>
       <div className='grid grid-cols-2 gap-2.5'>
         <Action
@@ -77,6 +84,13 @@ export function QuickActions({
           icon={<CreditCardIcon size={16} />}
           label='Payments'
           href='/payments'
+        />
+        <Action
+          tone='purple'
+          icon={<ClipboardCheckIcon size={16} />}
+          label='Due diligence interview'
+          className='col-span-2 flex-row justify-center'
+          onClick={() => setInterviewOpen(true)}
         />
       </div>
       <p className='text-center text-xs text-neutral-400'>

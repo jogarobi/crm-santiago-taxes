@@ -26,7 +26,9 @@ import {
   TrashIcon,
   UsersIcon,
   MessageSquareShareIcon,
+  ClipboardCheckIcon,
 } from 'lucide-react';
+import { DueDiligenceDialog } from '@/components/due-diligence/DueDiligenceDialog';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -348,6 +350,7 @@ export function ClientSummaryHeader({
   onRemoveFlag: () => void;
   onDelete: () => void;
 }) {
+  const [interviewOpen, setInterviewOpen] = useState(false);
   const { data: summary, isLoading } = useAccountSummary(account.id);
   const phones = ofKind(contacts, 'phone');
   const emails = ofKind(contacts, 'email');
@@ -370,6 +373,11 @@ export function ClientSummaryHeader({
 
   return (
     <div className='flex flex-col gap-3'>
+      <DueDiligenceDialog
+        open={interviewOpen}
+        onOpenChange={setInterviewOpen}
+        client={toTitleCase(account.lastName)}
+      />
       {account.flag && (
         <div className='flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-3'>
           <FlagIcon className='mt-0.5 size-4 shrink-0 text-rose-500' />
@@ -503,6 +511,9 @@ export function ClientSummaryHeader({
                   }
                 >
                   <MessageSquareShareIcon /> Share in chat
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setInterviewOpen(true)}>
+                  <ClipboardCheckIcon /> Due diligence interview
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem className='cursor-pointer' onClick={onEdit}>
