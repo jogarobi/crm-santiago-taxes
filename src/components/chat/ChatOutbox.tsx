@@ -36,7 +36,14 @@ export function ChatOutbox() {
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ body: next.body, clientKey: next.clientKey }),
+            body: JSON.stringify({
+              body: next.body,
+              clientKey: next.clientKey,
+              links: next.links.map(({ entityType, entityId }) => ({
+                entityType,
+                entityId,
+              })),
+            }),
           },
         );
         if (!response.ok) {

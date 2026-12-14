@@ -1,6 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
+import type { ChatLinkInput } from '@/lib/types/chat';
 
 /*
  * Small client-side stores for chat UI state, shared by the floating panel,
@@ -128,6 +129,8 @@ export type OutgoingMessage = {
   clientKey: string;
   conversationId: number;
   body: string;
+  /** Linked records, with labels for showing them before the send lands. */
+  links: (ChatLinkInput & { label: string })[];
   status: 'queued' | 'sending' | 'failed' | 'sent';
   /** Set once the server stored it; shown until the thread's refetch has it. */
   sentId?: number;
@@ -150,10 +153,14 @@ export function newClientKey() {
 export const outboxStore = {
   get: outbox.get,
   subscribe: outbox.subscribe,
-  enqueue(conversationId: number, body: string) {
+  enqueue(
+    conversationId: number,
+    body: string,
+    links: (ChatLinkInput & { label: string })[] = [],
+  ) {
     outbox.set([
       ...outbox.get(),
-      { clientKey: newClientKey(), conversationId, body, status: 'queued' },
+      { clientKey: newClientKey(), conversationId, body, links, status: 'queued' },
     ]);
   },
   update(clientKey: string, patch: Partial<OutgoingMessage>) {
@@ -256,4 +263,41 @@ export function browserNotificationsOn() {
     notify.get() &&
     Notification.permission === 'granted'
   );
+}
+
+// Sharing a record ----------------------------------------------------------------
+
+export type ShareTarget = ChatLinkInput & {
+  /** Shown in the share dialog, e.g. "Note · Maria Lopez". */
+  label: string;
+};
+
+const share = createStore<ShareTarget | null>(null, null);
+
+/** Opens the "Share in chat" dialog for a record. */
+export function shareInChat(target: ShareTarget) {
+  share.set(target);
+}
+
+const closeShare = () => share.set(null);
+
+export function useShareTarget() {
+  const target = useSyncExternalStore(share.subscribe, share.get, () => null);
+  return { target, close: closeShare };
+}
+
+// Opening a linked record --------------------------------------------------------
+
+const viewer = createStore<ChatLinkInput | null>(null, null);
+
+/** Opens a work item, note or touchpoint linked from chat in its own dialog. */
+export function viewRecord(link: ChatLinkInput) {
+  viewer.set(link);
+}
+
+const closeViewer = () => viewer.set(null);
+
+export function useViewedRecord() {
+  const link = useSyncExternalStore(viewer.subscribe, viewer.get, () => null);
+  return { link, close: closeViewer };
 }

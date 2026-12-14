@@ -36,6 +36,7 @@ export async function GET(
 
     const serializedAppointment = {
       id: apt.squareId || apt.id?.toString() || '',
+      recordId: apt.id,
       status: apt.status,
       startAt: apt.startAt,
       endAt: apt.endAt,

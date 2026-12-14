@@ -22,6 +22,7 @@ import {
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { ShareInChatButton } from '@/components/chat/ShareInChat';
 
 export default function AppointmentDetailPage({
   params,
@@ -183,6 +184,19 @@ export default function AppointmentDetailPage({
             Booking ID: {appointment.id}
           </p>
         </div>
+        {appointment.recordId != null && (
+          <ShareInChatButton
+            size='sm'
+            className='h-9'
+            target={{
+              entityType: 'appointment',
+              entityId: appointment.recordId,
+              label: [appointment.service || 'Appointment', appointment.accountName]
+                .filter(Boolean)
+                .join(' · '),
+            }}
+          />
+        )}
         {appointment.status !== ('CANCELLED' as unknown) && (
           <Button
             variant='outline'

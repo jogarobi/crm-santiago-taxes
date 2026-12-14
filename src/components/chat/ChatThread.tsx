@@ -17,6 +17,7 @@ import {
   StickyNoteIcon,
   Trash2Icon,
   UserIcon,
+  XIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -60,9 +61,11 @@ import {
   sameDay,
 } from './chat-format';
 import { ConversationMenu } from './ConversationMenu';
+import { AttachPicker, type Attachment } from './AttachPicker';
 import {
   markViewing,
   outboxStore,
+  viewRecord,
   useOutbox,
   type OutgoingMessage,
 } from './chat-state';
@@ -389,7 +392,19 @@ function MessageList({
                 p.status !== 'failed' && 'opacity-70',
               )}
             >
-              <MessageText text={p.body} />
+              {p.body && <MessageText text={p.body} />}
+              {p.links.length > 0 && (
+                <div className={cn('flex flex-wrap gap-1.5', p.body && 'mt-1.5')}>
+                  {p.links.map((l) => (
+                    <span
+                      key={`${l.entityType}:${l.entityId}`}
+                      className='inline-flex max-w-full items-center rounded-md border border-white/30 bg-white/15 px-2 py-1 text-xs'
+                    >
+                      <span className='truncate'>{l.label}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
             {p.status === 'failed' ? (
               <button
@@ -424,7 +439,7 @@ function linkHref(link: ChatLink): string | null {
       return `/appointments/${link.entityId}`;
     case 'task':
     case 'activity':
-      return link.clientId ? `/clients/${link.clientId}` : null;
+      return null;
   }
 }
 
@@ -447,19 +462,37 @@ function LinkChip({
 }) {
   const Icon = LINK_ICONS[link.entityType];
   const href = linkHref(link);
+  // Work items, notes and touchpoints open in their own dialog.
+  const opensDialog =
+    link.available &&
+    (link.entityType === 'task' || link.entityType === 'activity');
   const body = (
     <>
       <Icon className='size-3.5 shrink-0' />
-      <span className='truncate'>{link.title}</span>
+      <span className='truncate'>{link.available ? link.title : 'Unavailable'}</span>
     </>
   );
   const cls = cn(
-    'inline-flex max-w-full items-center gap-1.5 rounded-md border px-2 py-1 text-xs',
+    'inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-md border px-2 py-1 text-xs',
     mine
       ? 'border-white/30 bg-white/15 text-brand-foreground'
       : 'border-neutral-200 bg-white text-foreground',
-    !href && 'opacity-60',
+    !href && !opensDialog && 'opacity-60',
   );
+  if (opensDialog) {
+    return (
+      <button
+        type='button'
+        className={cn(cls, 'hover:underline')}
+        onClick={() => {
+          onClick?.();
+          viewRecord({ entityType: link.entityType, entityId: link.entityId });
+        }}
+      >
+        {body}
+      </button>
+    );
+  }
   return href ? (
     <Link href={href} className={cn(cls, 'hover:underline')} onClick={onClick}>
       {body}
@@ -635,8 +668,11 @@ function MessageBubble({
   );
 }
 
+const MAX_ATTACHMENTS = 10;
+
 function Composer({ conversationId }: { conversationId: number }) {
   const [text, setText] = useState('');
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
   const ref = useRef<HTMLTextAreaElement>(null);
 
   // Grow with the text, up to a few lines.
@@ -647,47 +683,93 @@ function Composer({ conversationId }: { conversationId: number }) {
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
   }, [text]);
 
+  const canSend = text.trim().length > 0 || attachments.length > 0;
+
   const submit = () => {
-    const body = text.trim();
-    if (!body) return;
-    outboxStore.enqueue(conversationId, body);
+    if (!canSend) return;
+    outboxStore.enqueue(conversationId, text.trim(), attachments);
     setText('');
+    setAttachments([]);
     ref.current?.focus();
   };
 
+  const attach = (a: Attachment) =>
+    setAttachments((list) =>
+      list.some((x) => x.entityType === a.entityType && x.entityId === a.entityId)
+        ? list
+        : [...list, a].slice(0, MAX_ATTACHMENTS),
+    );
+
   return (
     <form
-      className='flex items-end gap-2 border-t p-2'
+      className='border-t p-2'
       onSubmit={(e) => {
         e.preventDefault();
         submit();
       }}
     >
-      <Textarea
-        ref={ref}
-        rows={1}
-        value={text}
-        maxLength={4000}
-        onChange={(e) => setText(e.target.value)}
-        placeholder='Write a message'
-        aria-label='Message'
-        className='max-h-40 min-h-10 resize-none py-2 text-base sm:text-sm'
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && !e.shiftKey && !isCoarsePointer()) {
-            e.preventDefault();
-            submit();
-          }
-        }}
-      />
-      <Button
-        type='submit'
-        size='icon'
-        disabled={!text.trim()}
-        aria-label='Send'
-        className='shrink-0'
-      >
-        <SendHorizontalIcon />
-      </Button>
+      {attachments.length > 0 && (
+        <ul className='mb-2 flex flex-wrap gap-1.5' aria-label='Attached records'>
+          {attachments.map((a) => {
+            const Icon = LINK_ICONS[a.entityType];
+            return (
+              <li
+                key={`${a.entityType}:${a.entityId}`}
+                className='inline-flex max-w-full items-center gap-1 rounded-md border bg-neutral-50 py-0.5 pr-0.5 pl-2 text-xs'
+              >
+                <Icon className='size-3.5 shrink-0 text-muted-foreground' />
+                <span className='truncate'>{a.label}</span>
+                <button
+                  type='button'
+                  className='inline-flex size-7 items-center justify-center rounded text-muted-foreground hover:bg-neutral-200 hover:text-foreground'
+                  aria-label={`Remove ${a.label}`}
+                  onClick={() =>
+                    setAttachments((list) =>
+                      list.filter(
+                        (x) =>
+                          !(x.entityType === a.entityType && x.entityId === a.entityId),
+                      ),
+                    )
+                  }
+                >
+                  <XIcon className='size-3.5' />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <div className='flex items-end gap-1'>
+        <AttachPicker
+          onPick={attach}
+          disabled={attachments.length >= MAX_ATTACHMENTS}
+        />
+        <Textarea
+          ref={ref}
+          rows={1}
+          value={text}
+          maxLength={4000}
+          onChange={(e) => setText(e.target.value)}
+          placeholder='Write a message'
+          aria-label='Message'
+          className='max-h-40 min-h-10 resize-none py-2 text-base sm:text-sm'
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !isCoarsePointer()) {
+              e.preventDefault();
+              submit();
+            }
+          }}
+        />
+        <Button
+          type='submit'
+          size='icon'
+          disabled={!canSend}
+          aria-label='Send'
+          className='shrink-0'
+        >
+          <SendHorizontalIcon />
+        </Button>
+      </div>
     </form>
   );
 }

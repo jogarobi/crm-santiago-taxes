@@ -6,6 +6,8 @@ import { requireAuth } from '@/lib/auth-utils';
 import { ChatRealtime } from '@/components/chat/ChatRealtime';
 import { ChatLauncher } from '@/components/chat/ChatLauncher';
 import { ChatOutbox } from '@/components/chat/ChatOutbox';
+import { ChatRecordViewer } from '@/components/chat/ChatRecordViewer';
+import { ShareInChatHost } from '@/components/chat/ShareInChat';
 
 export default async function AppLayout({
   children,
@@ -26,6 +28,8 @@ export default async function AppLayout({
       <WhatsNewTour />
       <ChatRealtime />
       <ChatOutbox />
+      <ShareInChatHost />
+      <ChatRecordViewer />
       <ChatLauncher />
     </>
   );

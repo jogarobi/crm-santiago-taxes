@@ -20,7 +20,10 @@ export type DbAppointment = {
 };
 
 export type Appointment = Partial<Booking> & {
+  /** Square booking id when there is one, else the CRM id as a string. */
   id?: string;
+  /** The CRM Appointments row id (used for chat links). */
+  recordId?: number;
   status?: string;
   startAt?: string;
   endAt?: string;

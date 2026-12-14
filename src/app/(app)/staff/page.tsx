@@ -1,7 +1,10 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useStaff, useDeleteStaff } from '@/hooks/use-staff';
+import { useStaff, useDeleteStaff, useCurrentStaff } from '@/hooks/use-staff';
+import { useCreateConversation } from '@/hooks/use-chat';
+import { openConversation } from '@/components/chat/chat-state';
+import { toast } from 'sonner';
 import { useCurrentUser } from '@/hooks/use-current-user';
 import {
   Table,
@@ -38,7 +41,7 @@ import { Badge } from '@/components/ui/badge';
 import { CreateStaffDialog } from '@/components/CreateStaffDialog';
 import { EditStaffDialog } from '@/components/EditStaffDialog';
 import { DeleteStaffDialog } from '@/components/DeleteStaffDialog';
-import { Pencil, Trash2 } from 'lucide-react';
+import { MessageCircleIcon, Pencil, Trash2 } from 'lucide-react';
 import type { Staff } from '@/hooks/use-staff';
 import { fmtDate as formatDate } from '@/lib/dates';
 import { StaffName } from '@/components/StaffName';
@@ -53,6 +56,18 @@ export default function StaffPage() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [selectedStaff, setSelectedStaff] = useState<Staff | null>(null);
   const deleteStaff = useDeleteStaff();
+  const { data: meStaff } = useCurrentStaff();
+  const startChat = useCreateConversation();
+
+  // Opens (or starts) my direct chat with this person.
+  const messageMember = (memberId: number) =>
+    startChat.mutate(
+      { memberStaffIds: [memberId] },
+      {
+        onSuccess: ({ conversation }) => openConversation(conversation.id),
+        onError: (e) => toast.error(e.message),
+      },
+    );
   const { data: me } = useCurrentUser();
   const isOwner = me?.role === 'owner';
 
@@ -118,6 +133,23 @@ export default function StaffPage() {
 
   const staffActions = (member: (typeof staffMembers)[number]) => (
     <div className='flex gap-2'>
+      {member.id !== meStaff?.id &&
+        member.userId &&
+        member.status?.toLowerCase() === 'active' && (
+          <Button
+            variant='outline'
+            size='sm'
+            className='h-8'
+            disabled={startChat.isPending}
+            onClick={(e) => {
+              e.stopPropagation();
+              messageMember(member.id);
+            }}
+          >
+            <MessageCircleIcon className='mr-1 h-4 w-4' />
+            Message
+          </Button>
+        )}
       <Button
         variant='outline'
         size='sm'

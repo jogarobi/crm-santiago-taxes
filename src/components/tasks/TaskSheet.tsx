@@ -49,6 +49,7 @@ import {
   StatusLog,
   SubItems,
 } from '@/components/tasks/WorkItemParts';
+import { ShareInChatButton } from '@/components/chat/ShareInChat';
 import { fmtDate } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 import { toTitleCase } from '@/lib/utils/string';
@@ -518,6 +519,11 @@ function TaskBody({ task, onClose }: { task: Task; onClose: () => void }) {
           Created {fmtDate(task.createdAt)}
           {task.completedAt && ` · Completed ${fmtDate(task.completedAt)}`}
         </span>
+        <ShareInChatButton
+          variant='ghost'
+          className='ml-auto cursor-pointer'
+          target={{ entityType: 'task', entityId: task.id, label: task.title }}
+        />
         <Button
           variant='ghost'
           size='sm'

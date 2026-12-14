@@ -33,6 +33,7 @@ import { useAppointment, useSyncAppointment } from '@/hooks/use-appointments';
 import { fmtDateTime } from '@/lib/dates';
 import { getRelativeDate } from '@/lib/utils/string';
 import type { Appointment } from '@/lib/types/appointment';
+import { ShareInChatButton } from '@/components/chat/ShareInChat';
 
 const CANCELLED = ['CANCELLED_BY_CUSTOMER', 'CANCELLED_BY_SELLER'];
 
@@ -106,6 +107,24 @@ export function AppointmentDetailsDialog({
             <DialogTitle className='text-xl'>
               {appointment?.service || 'Appointment details'}
             </DialogTitle>
+            {appointment?.recordId != null && (
+              <div>
+                <ShareInChatButton
+                  target={{
+                    entityType: 'appointment',
+                    entityId: appointment.recordId,
+                    label: [
+                      appointment.service || 'Appointment',
+                      appointment.accountName,
+                      appointment.startAt &&
+                        formatAppointmentTime(appointment.startAt).date,
+                    ]
+                      .filter(Boolean)
+                      .join(' · '),
+                  }}
+                />
+              </div>
+            )}
           </DialogHeader>
 
           {!appointment ? (
