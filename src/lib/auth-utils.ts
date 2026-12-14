@@ -245,8 +245,9 @@ type SessionUser = { id: string; email: string };
 
 /**
  * Resolves the Staff record for an auth user: by linked userId first, then by
- * email (case-insensitive exact match), since a Staff row's userId may be
- * unset or stale. Returns null when no row matches.
+ * email (case-insensitive exact match) among rows with no linked login. A row
+ * linked to another login is someone else, even if its email matches.
+ * Returns null when no row matches.
  *
  * Pass the session when the caller already has it. React's cache() does not
  * memoize in route handlers, so this saves a second auth lookup there.
@@ -274,6 +275,7 @@ export async function getCurrentStaff(
     .from('Staff')
     .select('*')
     .ilike('email', emailPattern)
+    .is('userId', null)
     .maybeSingle();
   if (emailError) throw emailError;
 

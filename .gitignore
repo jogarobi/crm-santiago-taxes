@@ -50,3 +50,6 @@ next-env.d.ts
 /.github/hooks/
 /.codex/
 docs/project-map.html
+
+# Planning notes stay local
+docs/plans/

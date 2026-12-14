@@ -58,6 +58,8 @@ export async function GET(request: Request, { params }: Params) {
 const sendSchema = z.object({
   body: z.string().max(MAX_BODY),
   links: linksSchema,
+  /** Sent again on retry, so a retried send never duplicates the message. */
+  clientKey: z.string().uuid().optional(),
 });
 
 /** POST /api/chat/conversations/[id]/messages { body, links? } */
@@ -92,6 +94,7 @@ export async function POST(request: Request, { params }: Params) {
         p_staff_id: me.id,
         p_body: body,
         p_links: links,
+        p_client_key: parsed.data.clientKey ?? null,
       },
     );
     if (error) {

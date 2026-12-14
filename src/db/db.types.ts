@@ -441,6 +441,7 @@ export type Database = {
       ChatMessages: {
         Row: {
           body: string;
+          clientKey: string | null;
           conversationId: number;
           createdAt: string;
           deletedAt: string | null;
@@ -452,6 +453,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           body: string;
+          clientKey?: string | null;
           conversationId: number;
           createdAt?: string;
           deletedAt?: string | null;
@@ -462,6 +464,7 @@ export type Database = {
         };
         Update: {
           body?: string;
+          clientKey?: string | null;
           conversationId?: number;
           createdAt?: string;
           deletedAt?: string | null;
@@ -1503,6 +1506,7 @@ export type Database = {
       chat_send_message: {
         Args: {
           p_body: string;
+          p_client_key?: string | null;
           p_conversation_id: number;
           p_links?: Json;
           p_staff_id: number;

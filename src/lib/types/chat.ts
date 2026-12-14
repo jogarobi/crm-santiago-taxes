@@ -34,6 +34,10 @@ export interface ChatLink extends ChatLinkInput {
 export interface ChatMember {
   staffId: number;
   name: string;
+  /** Inactive staff can't chat; a direct chat with them is read-only. */
+  active: boolean;
+  /** For read receipts. */
+  lastReadMessageId: number | null;
 }
 
 export interface ChatMessage {

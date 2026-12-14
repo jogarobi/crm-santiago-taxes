@@ -55,19 +55,13 @@ export type ChatAuth =
 
 /**
  * Checks the chat permission and resolves the caller's Staff row. Only active
- * staff can chat. The Staff row must be linked to this login, or not linked
- * at all (matched by email): a row linked to another login is someone else,
- * even if its email matches.
+ * staff can chat.
  */
 export async function requireChat(actions: Action[]): Promise<ChatAuth> {
   const auth = await apiRequirePermission({ chat: actions });
   if (!auth.ok) return auth;
   const me = await getCurrentStaff(auth.session);
-  if (
-    !me ||
-    (me.userId != null && me.userId !== auth.session.user.id) ||
-    !isActiveStatus(me.status)
-  ) {
+  if (!me || !isActiveStatus(me.status)) {
     return {
       ok: false,
       response: NextResponse.json(
@@ -110,6 +104,18 @@ export function chatRpcError(
   if (error?.code === 'P0002') return notFoundResponse();
   if (error?.code === '22023') {
     return badRequest('Not allowed for this conversation');
+  }
+  if (error?.code === 'CH001') {
+    return NextResponse.json(
+      { error: 'Messages can only be edited for 15 minutes' },
+      { status: 409 },
+    );
+  }
+  if (error?.code === 'CH002') {
+    return NextResponse.json(
+      { error: 'This person is no longer active' },
+      { status: 409 },
+    );
   }
   return null;
 }
@@ -175,7 +181,7 @@ export async function loadMembers(
   const { data, error } = await supabaseAdmin
     .from('ConversationMembers')
     .select(
-      'conversationId, staffId, Staff!ConversationMembers_staffId_fkey(firstName, lastName)',
+      'conversationId, staffId, lastReadMessageId, Staff!ConversationMembers_staffId_fkey(firstName, lastName, status)',
     )
     .in('conversationId', conversationIds)
     .is('leftAt', null);
@@ -185,6 +191,8 @@ export async function loadMembers(
     list.push({
       staffId: row.staffId,
       name: staffName(row.Staff) ?? 'Former staff',
+      active: isActiveStatus(row.Staff?.status),
+      lastReadMessageId: row.lastReadMessageId,
     });
     result.set(row.conversationId, list);
   }
