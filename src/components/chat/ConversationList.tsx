@@ -79,6 +79,8 @@ export function ConversationList({
         ) : (
           <ul>
             {data.map((c) => {
+              // Muted: only unread @mentions stand out.
+              const badge = c.muted ? c.unreadMentions : c.unreadCount;
               const unread = c.unreadCount > 0;
               return (
                 <li key={c.id}>
@@ -125,11 +127,17 @@ export function ConversationList({
                           <span
                             className={cn(
                               'ml-auto inline-flex min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold',
-                              c.muted
-                                ? 'bg-neutral-200 text-neutral-700'
-                                : 'bg-brand text-brand-foreground',
+                              badge > 0
+                                ? 'bg-brand text-brand-foreground'
+                                : 'bg-neutral-200 text-neutral-700',
                             )}
+                            aria-label={
+                              c.unreadMentions > 0
+                                ? `${c.unreadCount} unread, ${c.unreadMentions} mentioning you`
+                                : `${c.unreadCount} unread`
+                            }
                           >
+                            {c.unreadMentions > 0 && '@'}
                             {c.unreadCount > 99 ? '99+' : c.unreadCount}
                           </span>
                         )}

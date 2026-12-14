@@ -11,6 +11,7 @@ import {
   type Role,
 } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { humanize } from '@/lib/chat-markup';
 import type {
   ChatConversation,
   ChatLink,
@@ -23,6 +24,17 @@ import type {
 
 export const MAX_BODY = 4000;
 export const MAX_LINKS = 10;
+/** Attached plus inline-referenced records in one message. */
+export const MAX_TOTAL_LINKS = 25;
+
+/** Union of link lists, without duplicates, in order. */
+export function mergeLinks(...lists: ChatLinkInput[][]): ChatLinkInput[] {
+  const seen = new Map<string, ChatLinkInput>();
+  for (const list of lists) {
+    for (const l of list) seen.set(`${l.entityType}:${l.entityId}`, l);
+  }
+  return [...seen.values()];
+}
 export const MAX_GROUP_TITLE = 100;
 
 export const LINK_TYPES: ChatLinkType[] = [
@@ -228,11 +240,13 @@ type InboxRow = {
   muted: boolean;
   last_read_message_id: number | null;
   unread_count: number;
+  unread_mentions: number;
   last_message_id: number | null;
   last_message_kind: string | null;
   last_message_body: string | null;
   last_message_sender_staff_id: number | null;
   last_message_deleted: boolean | null;
+  last_message_mentions: number[] | null;
 };
 
 /** The caller's conversations, newest activity first. */
@@ -277,6 +291,7 @@ export async function loadInbox(meId: number): Promise<ChatConversation[]> {
       muted: r.muted,
       lastReadMessageId: r.last_read_message_id,
       unreadCount: r.unread_count,
+      unreadMentions: r.unread_mentions,
       lastMessage:
         r.last_message_id == null
           ? null
@@ -288,8 +303,13 @@ export async function loadInbox(meId: number): Promise<ChatConversation[]> {
                 r.last_message_sender_staff_id == null
                   ? null
                   : (names.get(r.last_message_sender_staff_id) ?? null),
-              preview: r.last_message_body,
+              // References show as "@Label", trimmed to a preview.
+              preview:
+                r.last_message_body == null
+                  ? null
+                  : humanize(r.last_message_body).slice(0, 200),
               deleted: !!r.last_message_deleted,
+              mentionsMe: (r.last_message_mentions ?? []).includes(meId),
             },
       members: list,
     };

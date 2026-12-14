@@ -4,14 +4,15 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRightIcon,
-  BriefcaseIcon,
-  CalendarClockIcon,
+  AtSignIcon,
+  BellIcon,
+  CheckCheckIcon,
   CheckIcon,
-  CreditCardIcon,
-  LayoutDashboardIcon,
-  SearchIcon,
+  MessageCircleIcon,
+  MessageSquareShareIcon,
+  PanelBottomOpenIcon,
   SparklesIcon,
-  UserRoundIcon,
+  UserIcon,
   XIcon,
 } from 'lucide-react';
 import {
@@ -22,14 +23,13 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { StatusBadge } from '@/components/StatusBadge';
 import { Card, IconBadge, type Tone } from '@/components/home/ui';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 
 /** Bump for each release so everyone sees the card again. */
-const RELEASE = 'dec-2026-profiles';
-const RELEASE_LABEL = 'December update';
+const RELEASE = 'dec-2026-chat';
+const RELEASE_LABEL = 'Team chat';
 const HIDDEN_KEY = `whatsNew.${RELEASE}`;
 
 /** Fired by "What's new" links to open the tour; `detail` is a step index. */
@@ -39,112 +39,51 @@ export function openWhatsNew(step = 0) {
   window.dispatchEvent(new CustomEvent(OPEN_WHATS_NEW_EVENT, { detail: step }));
 }
 
-function WorkStepper() {
-  const stages = ['Documents', 'Prep', 'Review', 'Filed'];
-  const current = 2;
-  return (
-    <ol className='flex flex-wrap items-center gap-1' aria-hidden>
-      {stages.map((name, i) => (
-        <li key={name} className='flex items-center gap-1'>
-          {i > 0 && (
-            <span
-              className={cn(
-                'h-px w-3',
-                i <= current ? 'bg-purple' : 'bg-neutral-200',
-              )}
-            />
-          )}
-          <span
-            className={cn(
-              'flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs',
-              i === current && 'border-purple bg-purple text-white',
-              i < current && 'border-purple/40 bg-purple/5 text-purple',
-              i > current && 'bg-white text-neutral-500',
-            )}
-          >
-            {i < current && <CheckIcon size={11} />}
-            {name}
-          </span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-function StatusPreview() {
-  return (
-    <div className='flex flex-wrap gap-2' aria-hidden>
-      <StatusBadge kind='task' status='todo' />
-      <StatusBadge kind='task' status='in_progress' />
-      <StatusBadge kind='task' status='waiting' />
-      <StatusBadge kind='task' status='done' />
-      <StatusBadge kind='case' stage='Review' closed={false} />
-    </div>
-  );
-}
-
-function WhereThingsStandPreview() {
+function ChatPreview() {
   return (
     <div className='flex flex-col gap-2 text-sm' aria-hidden>
-      <div className='flex items-center justify-between gap-2'>
-        <span className='flex items-center gap-2 font-semibold'>
-          <span className='size-2 rounded-full bg-purple' />
-          IRS notice CP05A · 2025
+      <div className='flex flex-col items-start'>
+        <span className='px-1 pb-0.5 text-xs font-medium text-neutral-500'>
+          Ana
         </span>
-        <StatusBadge kind='case' stage='Waiting on IRS' closed={false} />
+        <p className='max-w-[85%] rounded-2xl rounded-bl-md bg-neutral-100 px-3 py-2'>
+          <span className='rounded px-0.5 font-semibold text-brand'>@Luis</span>{' '}
+          can you check{' '}
+          <span className='inline-flex items-baseline gap-1 rounded bg-white px-1 font-medium text-brand ring-1 ring-neutral-200'>
+            <UserIcon size={12} className='self-center' />
+            Maria Lopez
+          </span>{' '}
+          before Friday?
+        </p>
       </div>
-      <div className='flex gap-1'>
-        {[0, 1, 2, 3, 4].map((i) => (
-          <span
-            key={i}
-            className={cn(
-              'h-1.5 flex-1 rounded-full',
-              i < 3 ? 'bg-purple' : 'bg-neutral-200',
-            )}
-          />
-        ))}
+      <div className='flex flex-col items-end'>
+        <p className='max-w-[85%] rounded-2xl rounded-br-md bg-brand px-3 py-2 text-brand-foreground'>
+          On it. Her W-2 came in this morning.
+        </p>
+        <span className='flex items-center gap-1 pt-0.5 text-[11px] text-neutral-500'>
+          <CheckCheckIcon size={13} /> Seen
+        </span>
       </div>
-      <p className='flex items-center gap-1.5 rounded-lg bg-neutral-50 px-2.5 py-1.5 text-xs text-neutral-700'>
-        <ArrowRightIcon size={12} /> Check IRS status on Dec 18
-      </p>
     </div>
   );
 }
 
-function TimelinePreview() {
-  const rows = [
-    {
-      time: '10:00 AM',
-      icon: <CalendarClockIcon size={13} />,
-      cls: 'bg-indigo-50 text-indigo-600',
-      text: 'Appointment: Tax preparation',
-    },
-    {
-      time: '10:49 AM',
-      icon: <CheckIcon size={13} />,
-      cls: 'bg-emerald-50 text-emerald-600',
-      text: 'Task completed: Request W-2s',
-    },
-  ];
+function ReferencePreview() {
+  const kinds = ['Clients', 'Businesses', 'Work items', 'Notes', 'Touchpoints', 'Appointments'];
   return (
-    <ul className='flex flex-col gap-2 text-sm' aria-hidden>
-      {rows.map((r) => (
-        <li key={r.time} className='flex items-center gap-2.5'>
-          <span className='w-16 text-xs text-neutral-500 tabular-nums'>
-            {r.time}
-          </span>
-          <span
-            className={cn(
-              'flex size-6 items-center justify-center rounded-full',
-              r.cls,
-            )}
-          >
-            {r.icon}
-          </span>
-          {r.text}
-        </li>
+    <div className='flex flex-wrap gap-1.5' aria-hidden>
+      {kinds.map((k, i) => (
+        <span
+          key={k}
+          className={cn(
+            'rounded-full border px-2.5 py-0.5 text-xs',
+            i === 0 ? 'border-brand bg-brand text-brand-foreground' : 'bg-white text-neutral-600',
+          )}
+        >
+          {k}
+        </span>
       ))}
-    </ul>
+    </div>
   );
 }
 
@@ -163,92 +102,71 @@ type Highlight = {
 
 const HIGHLIGHTS: Highlight[] = [
   {
-    title: 'Client and business profiles, simplified',
-    summary: 'Four tabs, with what needs attention up front.',
+    title: 'Team chat',
+    summary: 'Message a teammate, or a group, inside the CRM.',
     details: [
-      'Profiles now have four tabs: Overview, History, Work and Logins. Businesses, relationships, appointments and payments moved into them.',
-      'The top card holds everything about the person: phones, email, address, date of birth and SSN. Missing info shows in grey, and “+2” opens all phones and emails.',
-      'Overview opens with their open work and recent activity. Services, businesses and relationships sit on the side.',
-      'History has one “Show” menu (work, notes, touchpoints, appointments, payments), upcoming appointments pinned at the top, and a client’s business activity included.',
-      'Business profiles follow the same layout, with a People card for the owner and linked clients.',
+      'Open Messages in the sidebar to chat with one person or start a group. Anyone in a group can add or remove people, rename it, or leave.',
+      'You see “Seen” under your latest message once it’s been read, and you can edit a message for 15 minutes or delete it any time.',
+      'Chats are private to the people in them; owners can’t read chats they’re not in. Messages older than 4 months are deleted.',
     ],
-    icon: <UserRoundIcon size={16} />,
-    tone: 'blue',
-    href: '/clients',
-    cta: 'Open Clients',
-    visual: <WhereThingsStandPreview />,
-  },
-  {
-    title: 'Tasks and cases are now Work',
-    summary: 'One list for everything, with stages and statuses.',
-    details: [
-      '“Tasks” is now “Work” in the sidebar. Your existing tasks are all still there, as you left them.',
-      'Link an item to a service (tax return, bookkeeping…) and it moves through that service’s stages. The last stage finishes it.',
-      'Other items use To do, In progress, Waiting or Done. Click the badge in the list to change it.',
-      'Stages can add sub-items automatically, and every status change is logged with who and when.',
-    ],
-    icon: <BriefcaseIcon size={16} />,
+    icon: <MessageCircleIcon size={16} />,
     tone: 'purple',
-    href: '/work',
-    cta: 'Open Work',
-    visual: (
-      <div className='flex flex-col gap-3'>
-        <WorkStepper />
-        <StatusPreview />
-      </div>
-    ),
+    href: '/chat',
+    cta: 'Open Messages',
+    visual: <ChatPreview />,
   },
   {
-    title: 'Your day in one list',
-    summary: 'Appointments and activity together on Home.',
+    title: 'Chat from any page',
+    summary: 'The chat button opens your conversations wherever you are.',
     details: [
-      'Home shows the day’s appointments and everything the office logged (calls, notes, work, payments) in one list.',
-      'Switch between All, Appointments and Activity. Week, Month and Year views include activity too.',
-      'Each icon tells you what happened, and every row is clickable: it opens the work item, the note or the client.',
+      'The round button at the bottom right opens a chat panel without leaving the page. On a phone it opens full screen.',
+      'Unread messages show on that button and next to Messages in the sidebar.',
+      'The panel remembers which conversation you had open.',
     ],
-    icon: <LayoutDashboardIcon size={16} />,
-    tone: 'green',
-    href: '/',
-    cta: 'Back to Home',
-    visual: <TimelinePreview />,
-  },
-  {
-    title: 'Square customers, linked',
-    summary: 'Payments and appointments match the right client.',
-    details: [
-      'Clients are linked to their Square customer by phone or email, so their payments and appointments show on their profile.',
-      'A client without one gets a “Create in Square” link under Last payment.',
-      'Payments from a business can be linked to an existing business, or used to create a new one, from the Payments page.',
-      'Owners can review uncertain matches in Settings → Square customers.',
-    ],
-    icon: <CreditCardIcon size={16} />,
-    tone: 'green',
-    href: '/payments',
-    cta: 'Open Payments',
-  },
-  {
-    title: 'Real open times when booking',
-    summary: 'Booking shows only times that are free in Square.',
-    details: [
-      'The booking dialog lists the times that are actually open for the chosen service and team member.',
-      'On the Calendar, pick a service to highlight its open slots in day and week view.',
-    ],
-    icon: <CalendarClockIcon size={16} />,
-    tone: 'amber',
-    href: '/appointments',
-    cta: 'Open Calendar',
-  },
-  {
-    title: 'Smarter search',
-    summary: 'Search with several words, in any order.',
-    details: [
-      'Press Ctrl+K (⌘K on Mac) and type a first and last name in any order, a phone number, an email, or the last 4 of an SSN.',
-      'Every word has to match, so “maria lopez” finds Maria Lopez and skips other Marias.',
-    ],
-    icon: <SearchIcon size={16} />,
-    tone: 'rose',
+    icon: <PanelBottomOpenIcon size={16} />,
+    tone: 'blue',
     href: '/',
     cta: 'Got it',
+  },
+  {
+    title: 'Mention people and records with @',
+    summary: 'Type @ to mention a teammate or point to a client, note or work item.',
+    details: [
+      'Type @ and a name to mention someone in the conversation. They get notified, even if they muted it.',
+      'Type @ and a client or business to reference them, or open one to pick their work items, notes, touchpoints or upcoming appointments. Work items can be found by title too.',
+      'References show as links in the message: click one to open the record.',
+    ],
+    icon: <AtSignIcon size={16} />,
+    tone: 'green',
+    href: '/chat',
+    cta: 'Open Messages',
+  },
+  {
+    title: 'Share records in chat',
+    summary: 'Attach any record, or share it from where you are.',
+    details: [
+      'The paperclip attaches records to a message: choose Clients, Businesses, Work items, Notes, Touchpoints or Appointments, then search.',
+      '“Share in chat” on a client, business, note, touchpoint, work item or appointment sends it to a conversation with an optional message.',
+      'On the Staff page, “Message” opens your chat with that person.',
+    ],
+    icon: <MessageSquareShareIcon size={16} />,
+    tone: 'amber',
+    href: '/chat',
+    cta: 'Open Messages',
+    visual: <ReferencePreview />,
+  },
+  {
+    title: 'Notifications',
+    summary: 'Know when a message arrives, and mute what you don’t need.',
+    details: [
+      'A message pops up in the corner when it arrives in a chat you don’t have open.',
+      'Turn on the bell in Messages to also get desktop notifications when the CRM is in the background. They show who wrote, never the message.',
+      'Mute a busy conversation from its menu: it stops notifying you unless someone @mentions you.',
+    ],
+    icon: <BellIcon size={16} />,
+    tone: 'rose',
+    href: '/chat',
+    cta: 'Open Messages',
   },
 ];
 

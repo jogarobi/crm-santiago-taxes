@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { extractRefs } from '@/lib/chat-markup';
 import {
   MAX_BODY,
+  MAX_TOTAL_LINKS,
+  mergeLinks,
   badRequest,
   chatRpcError,
   getMembership,
@@ -76,8 +79,14 @@ export async function POST(request: Request, { params }: Params) {
     const parsed = sendSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return badRequest('Invalid message');
     const body = parsed.data.body.trim();
-    const links = parsed.data.links;
+    // Records referenced inline (@[Label](type:id)) are linked too; people
+    // referenced inline are mentions.
+    const inline = extractRefs(body);
+    const links = mergeLinks(parsed.data.links, inline.links);
     if (!body && links.length === 0) return badRequest('Message is empty');
+    if (links.length > MAX_TOTAL_LINKS) {
+      return badRequest('Too many linked records in one message');
+    }
 
     // Only link records that exist and the sender can read.
     if (links.length > 0) {
@@ -93,8 +102,9 @@ export async function POST(request: Request, { params }: Params) {
         p_conversation_id: id,
         p_staff_id: me.id,
         p_body: body,
-        p_links: links,
+        p_links: links.map((l) => ({ ...l })),
         p_client_key: parsed.data.clientKey ?? null,
+        p_mentions: inline.mentions,
       },
     );
     if (error) {

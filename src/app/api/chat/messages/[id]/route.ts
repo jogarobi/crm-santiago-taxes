@@ -1,8 +1,13 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { extractRefs } from '@/lib/chat-markup';
+import type { ChatLinkType } from '@/lib/types/chat';
 import {
   MAX_BODY,
+  MAX_TOTAL_LINKS,
+  mergeLinks,
+  resolveLinks,
   badRequest,
   chatRpcError,
   loadMessage,
@@ -32,11 +37,47 @@ export async function PATCH(request: Request, { params }: Params) {
 
     const parsed = editSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return badRequest('Invalid message');
+    const body = parsed.data.body;
+
+    // Keep the links in step with the text: attached records stay, records
+    // referenced inline follow the new text. (Ownership, membership and the
+    // edit window are checked again inside chat_edit_message.)
+    const { data: current, error: currentError } = await supabaseAdmin
+      .from('ChatMessages')
+      .select('body, ChatMessageLinks(entityType, entityId)')
+      .eq('id', id)
+      .eq('senderStaffId', auth.me.id)
+      .is('deletedAt', null)
+      .maybeSingle();
+    if (currentError) throw currentError;
+    if (!current) return messageNotFound();
+
+    const oldInline = new Set(
+      extractRefs(current.body).links.map((l) => `${l.entityType}:${l.entityId}`),
+    );
+    const attached = (current.ChatMessageLinks ?? [])
+      .map((l) => ({
+        entityType: l.entityType as ChatLinkType,
+        entityId: l.entityId,
+      }))
+      .filter((l) => !oldInline.has(`${l.entityType}:${l.entityId}`));
+    const newInline = extractRefs(body).links;
+    const links = mergeLinks(attached, newInline);
+    if (links.length > MAX_TOTAL_LINKS) {
+      return badRequest('Too many linked records in one message');
+    }
+    if (newInline.length > 0) {
+      const resolved = await resolveLinks(newInline, auth.role);
+      if ([...resolved.values()].some((l) => !l.available)) {
+        return badRequest('One of the linked records is unavailable');
+      }
+    }
 
     const { error } = await supabaseAdmin.rpc('chat_edit_message', {
       p_message_id: id,
       p_staff_id: auth.me.id,
-      p_body: parsed.data.body,
+      p_body: body,
+      p_links: links.map((l) => ({ ...l })),
     });
     if (error) {
       const handled = chatRpcError(error, messageNotFound);

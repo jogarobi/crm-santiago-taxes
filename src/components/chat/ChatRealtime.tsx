@@ -73,9 +73,10 @@ export function ChatRealtime() {
       }
       const conversation = inbox.find((c) => c.id === payload.conversationId);
       const last = conversation?.lastMessage;
+      // Muted conversations stay quiet unless the message @mentions me.
       if (
         !conversation ||
-        conversation.muted ||
+        (conversation.muted && !last?.mentionsMe) ||
         !last ||
         last.id !== payload.messageId ||
         last.kind !== 'message' ||
@@ -87,7 +88,8 @@ export function ChatRealtime() {
 
       const from = last.senderName ?? 'Someone';
       const where = conversation.kind === 'group' ? conversation.title : null;
-      const heading = where ? `${from} · ${where}` : from;
+      const who = last.mentionsMe ? `${from} mentioned you` : from;
+      const heading = where ? `${who} · ${where}` : who;
 
       toast(heading, {
         description: last.preview ?? undefined,
@@ -101,7 +103,7 @@ export function ChatRealtime() {
       // and not the group name (it may name a client).
       if (document.visibilityState === 'hidden' && browserNotificationsOn()) {
         try {
-          const n = new Notification(from, {
+          const n = new Notification(last.mentionsMe ? `${from} mentioned you` : from, {
             body: 'New message',
             tag: `chat-${conversation.id}`,
             icon: '/santiago-taxes-square-logo.png',
