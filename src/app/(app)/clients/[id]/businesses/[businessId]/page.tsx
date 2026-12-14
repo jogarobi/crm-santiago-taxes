@@ -23,6 +23,7 @@ import {
   MapPinIcon,
   StickyNoteIcon,
   MessageSquareShareIcon,
+  ClipboardCheckIcon,
 } from 'lucide-react';
 import { shareInChat } from '@/components/chat/chat-state';
 import Link from 'next/link';
@@ -40,6 +41,7 @@ import {
   ProfileTabsList,
   ProfileTabsTrigger,
 } from '@/components/client-profile/ProfileTabs';
+import { DueDiligenceDialog } from '@/components/due-diligence/DueDiligenceDialog';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -138,6 +140,7 @@ export default function BusinessDetailPage({ params }: Props) {
   const { can } = usePermissions();
   const removeBusinessAccount = useRemoveBusinessAccount();
 
+  const [interviewOpen, setInterviewOpen] = useState(false);
   const [addAccountDialogOpen, setAddAccountDialogOpen] = useState(false);
   const [accountSearch, setAccountSearch] = useState('');
   const { data: accountsData } = useAccounts(
@@ -242,6 +245,11 @@ export default function BusinessDetailPage({ params }: Props) {
 
   return (
     <div className='flex flex-col gap-6 pt-3'>
+      <DueDiligenceDialog
+        open={interviewOpen}
+        onOpenChange={setInterviewOpen}
+        client={toTitleCase(business.registeredName)}
+      />
       <div className='flex flex-wrap items-start gap-4 rounded-2xl border border-neutral-200/80 bg-white p-6 shadow-xs'>
         <div className='flex size-12 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand sm:size-16'>
           <Building2Icon className='size-6 sm:size-7' strokeWidth={1.6} />
@@ -338,6 +346,9 @@ export default function BusinessDetailPage({ params }: Props) {
                 }
               >
                 <MessageSquareShareIcon /> Share in chat
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setInterviewOpen(true)}>
+                <ClipboardCheckIcon /> Due diligence interview
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
