@@ -6,7 +6,6 @@ import {
 } from '@tanstack/react-query';
 import type {
   ChatConversation,
-  ChatLinkInput,
   ChatMessage,
   ChatMessagesPage,
 } from '@/lib/types/chat';
@@ -87,34 +86,6 @@ export function useMessages(conversationId: number | null) {
     // Pages go newest to oldest; the next page is before the oldest loaded.
     getNextPageParam: (last) =>
       last.hasMore && last.messages.length > 0 ? last.messages[0].id : null,
-  });
-}
-
-export interface SendMessageInput {
-  conversationId: number;
-  body: string;
-  links?: ChatLinkInput[];
-  /** Reused on retry so the server never stores the message twice. */
-  clientKey: string;
-}
-
-export function useSendMessage() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ conversationId, ...input }: SendMessageInput) =>
-      json<{ message: ChatMessage | null; messageId: number }>(
-        await fetch(
-          `/api/chat/conversations/${conversationId}/messages`,
-          send('POST', input),
-        ),
-        'Failed to send message',
-      ),
-    onSettled: (_data, _error, { conversationId }) => {
-      queryClient.invalidateQueries({
-        queryKey: chatKeys.messages(conversationId),
-      });
-      queryClient.invalidateQueries({ queryKey: chatKeys.inbox() });
-    },
   });
 }
 

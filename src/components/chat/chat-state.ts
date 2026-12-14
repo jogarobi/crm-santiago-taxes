@@ -94,6 +94,93 @@ export function closeChatPanel() {
   panel.set({ ...panel.get(), open: false });
 }
 
+// Opening a conversation from anywhere --------------------------------------
+
+let chatNavigator: ((conversationId: number) => void) | null = null;
+
+/** Registered by ChatRealtime: navigates within the /chat page. */
+export function setChatNavigator(fn: ((conversationId: number) => void) | null) {
+  chatNavigator = fn;
+}
+
+/**
+ * Opens a conversation: on the /chat page it switches the page's thread;
+ * anywhere else it opens the floating panel.
+ */
+export function openConversation(conversationId: number) {
+  const onChatPage =
+    typeof window !== 'undefined' &&
+    (window.location.pathname === '/chat' ||
+      window.location.pathname.startsWith('/chat/'));
+  if (onChatPage && chatNavigator) chatNavigator(conversationId);
+  else openChatPanel(conversationId);
+}
+
+// Outgoing messages ----------------------------------------------------------
+
+/**
+ * Messages being sent. Kept here (not in the thread) so a send keeps going,
+ * and a failed one keeps its Retry, when the thread closes or you switch
+ * conversations. In memory only: message text is never stored in the
+ * browser.
+ */
+export type OutgoingMessage = {
+  clientKey: string;
+  conversationId: number;
+  body: string;
+  status: 'queued' | 'sending' | 'failed' | 'sent';
+  /** Set once the server stored it; shown until the thread's refetch has it. */
+  sentId?: number;
+};
+
+const outbox = createStore<OutgoingMessage[]>(null, []);
+
+/** A random v4 UUID, also where crypto.randomUUID isn't available. */
+export function newClientKey() {
+  const c: Crypto = globalThis.crypto;
+  // randomUUID only exists in secure contexts (https, localhost).
+  if (typeof c.randomUUID === 'function') return c.randomUUID();
+  const b = c.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+export const outboxStore = {
+  get: outbox.get,
+  subscribe: outbox.subscribe,
+  enqueue(conversationId: number, body: string) {
+    outbox.set([
+      ...outbox.get(),
+      { clientKey: newClientKey(), conversationId, body, status: 'queued' },
+    ]);
+  },
+  update(clientKey: string, patch: Partial<OutgoingMessage>) {
+    outbox.set(
+      outbox.get().map((m) => (m.clientKey === clientKey ? { ...m, ...patch } : m)),
+    );
+  },
+  retry(clientKey: string) {
+    outboxStore.update(clientKey, { status: 'queued' });
+  },
+  /** Drops sent messages the thread has loaded. */
+  removeSent(ids: Set<number>) {
+    const list = outbox.get();
+    if (list.some((m) => m.sentId != null && ids.has(m.sentId))) {
+      outbox.set(list.filter((m) => m.sentId == null || !ids.has(m.sentId)));
+    }
+  },
+};
+
+const EMPTY: OutgoingMessage[] = [];
+
+/** Outgoing messages for one conversation. */
+export function useOutbox(conversationId: number) {
+  const all = useSyncExternalStore(outbox.subscribe, outbox.get, () => EMPTY);
+  return all.filter((m) => m.conversationId === conversationId);
+}
+
 // Conversations on screen -----------------------------------------------------
 
 const viewing = new Map<number, number>();
@@ -111,7 +198,7 @@ export function markViewing(conversationId: number) {
   };
 }
 
-/** True when the thread is open and the tab is visible. */
+/** True when the thread is open, scrolled to the newest message, and the tab is visible. */
 export function isViewing(conversationId: number) {
   return (
     viewing.has(conversationId) &&
@@ -128,13 +215,24 @@ export function notificationsSupported() {
   return typeof window !== 'undefined' && 'Notification' in window;
 }
 
+const noSubscribe = () => () => {};
+
 /** Whether this device shows browser notifications for new messages. */
 export function useChatNotifications() {
   const enabled = useSyncExternalStore(notify.subscribe, notify.get, () => false);
-  const permission =
-    notificationsSupported() ? Notification.permission : 'denied';
+  // Read browser capabilities only after hydration (the server says "no").
+  const supported = useSyncExternalStore(
+    noSubscribe,
+    notificationsSupported,
+    () => false,
+  );
+  const permission = useSyncExternalStore(
+    notify.subscribe,
+    () => (notificationsSupported() ? Notification.permission : 'denied'),
+    () => 'default' as NotificationPermission,
+  );
   return {
-    supported: notificationsSupported(),
+    supported,
     enabled: enabled && permission === 'granted',
     permission,
     async enable() {

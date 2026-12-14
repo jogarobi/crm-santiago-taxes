@@ -111,6 +111,12 @@ export function chatRpcError(
       { status: 409 },
     );
   }
+  if (error?.code === 'CH003') {
+    return NextResponse.json(
+      { error: 'This message key was already used' },
+      { status: 409 },
+    );
+  }
   if (error?.code === 'CH002') {
     return NextResponse.json(
       { error: 'This person is no longer active' },

@@ -1458,6 +1458,10 @@ export type Database = {
           unread_count: number;
         }[];
       };
+      chat_lock_active_staff: {
+        Args: { p_staff_ids: number[] };
+        Returns: undefined;
+      };
       chat_lock_own_message: {
         Args: { p_message_id: number; p_staff_id: number };
         Returns: undefined;

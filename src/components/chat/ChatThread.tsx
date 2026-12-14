@@ -43,7 +43,6 @@ import {
   useEditMessage,
   useMarkRead,
   useMessages,
-  useSendMessage,
 } from '@/hooks/use-chat';
 import { useCurrentStaff } from '@/hooks/use-staff';
 import type {
@@ -61,24 +60,18 @@ import {
   sameDay,
 } from './chat-format';
 import { ConversationMenu } from './ConversationMenu';
-import { markViewing } from './chat-state';
+import {
+  markViewing,
+  outboxStore,
+  useOutbox,
+  type OutgoingMessage,
+} from './chat-state';
 
 /** Messages from one sender within this gap are grouped together. */
 const GROUP_GAP_MS = 5 * 60 * 1000;
 
-type Pending = {
-  clientKey: string;
-  body: string;
-  failed: boolean;
-  /** Set once the server stored it; shown until the refetch brings it in. */
-  sentId?: number;
-};
-
-function newKey() {
-  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
+/** A failed mark-read is retried after this long (no tight retry loop). */
+const READ_RETRY_MS = 30_000;
 
 /** Touch screens: Enter adds a new line and the send button sends. */
 function isCoarsePointer() {
@@ -124,29 +117,41 @@ export function ChatThread({
     [messagesQuery.data],
   );
 
-  // Callers key this component by conversation, so state resets on switch.
-  const [pending, setPending] = useState<Pending[]>([]);
+  // Whether the newest message is scrolled into view.
+  const [atBottom, setAtBottom] = useState(true);
 
-  // On screen: no toasts for this conversation.
-  useEffect(() => markViewing(conversationId), [conversationId]);
+  // Only counts as "on screen" (no toast) when scrolled to the newest message.
+  useEffect(() => {
+    if (!atBottom) return;
+    return markViewing(conversationId);
+  }, [conversationId, atBottom]);
 
-  // Mark read when the newest message is on screen and the tab is visible.
+  // Mark read when the newest message is in view and the tab is visible.
+  // Each message id is attempted once per READ_RETRY_MS, so a failing
+  // request can't loop.
   const newestId = messages.length ? messages[messages.length - 1].id : null;
   const lastRead = conversation?.lastReadMessageId ?? null;
   const markReadRef = useRef(markRead.mutate);
+  const attempted = useRef<{ id: number; at: number } | null>(null);
   useEffect(() => {
     markReadRef.current = markRead.mutate;
   }, [markRead.mutate]);
   useEffect(() => {
-    if (newestId == null || (lastRead != null && lastRead >= newestId)) return;
+    if (!atBottom || newestId == null) return;
+    if (lastRead != null && lastRead >= newestId) return;
     const mark = () => {
       if (document.visibilityState !== 'visible') return;
+      const last = attempted.current;
+      if (last && last.id >= newestId && Date.now() - last.at < READ_RETRY_MS) {
+        return;
+      }
+      attempted.current = { id: newestId, at: Date.now() };
       markReadRef.current({ conversationId, messageId: newestId });
     };
     mark();
     document.addEventListener('visibilitychange', mark);
     return () => document.removeEventListener('visibilitychange', mark);
-  }, [conversationId, newestId, lastRead]);
+  }, [conversationId, newestId, lastRead, atBottom]);
 
   if (!conversation) {
     return (
@@ -211,16 +216,14 @@ export function ChatThread({
       <MessageList
         conversation={conversation}
         messages={messages}
-        pending={pending}
         meId={meId}
         loading={messagesQuery.isLoading}
         error={messagesQuery.isError}
         hasOlder={!!messagesQuery.hasNextPage}
         loadingOlder={messagesQuery.isFetchingNextPage}
         onLoadOlder={() => messagesQuery.fetchNextPage()}
-        onRetry={(p) => setPending((list) => list.map((x) => (x.clientKey === p.clientKey ? { ...x, failed: false } : x)))}
         onLinkClick={onLinkClick}
-        sendPending={setPending}
+        onAtBottomChange={setAtBottom}
       />
 
       {readOnly ? (
@@ -229,7 +232,7 @@ export function ChatThread({
           this chat but not reply.
         </p>
       ) : (
-        <Composer onPending={setPending} />
+        <Composer conversationId={conversationId} />
       )}
     </div>
   );
@@ -238,77 +241,48 @@ export function ChatThread({
 function MessageList({
   conversation,
   messages,
-  pending,
   meId,
   loading,
   error,
   hasOlder,
   loadingOlder,
   onLoadOlder,
-  onRetry,
   onLinkClick,
-  sendPending,
+  onAtBottomChange,
 }: {
   conversation: ChatConversation;
   messages: ChatMessage[];
-  pending: Pending[];
   meId: number | undefined;
   loading: boolean;
   error: boolean;
   hasOlder: boolean;
   loadingOlder: boolean;
   onLoadOlder: () => void;
-  onRetry: (p: Pending) => void;
   onLinkClick?: () => void;
-  sendPending: React.Dispatch<React.SetStateAction<Pending[]>>;
+  onAtBottomChange: (atBottom: boolean) => void;
 }) {
-  const send = useSendMessage();
-  const sendMessage = send.mutate;
-  const sending = useRef(new Set<string>());
-
-  // Sends queued by the composer (and retries), one at a time, in order.
-  useEffect(() => {
-    const next = pending.find(
-      (p) => !p.failed && p.sentId == null && !sending.current.has(p.clientKey),
-    );
-    if (!next || sending.current.size > 0) return;
-    sending.current.add(next.clientKey);
-    sendMessage(
-      { conversationId: conversation.id, body: next.body, clientKey: next.clientKey },
-      {
-        onSuccess: ({ messageId }) => {
-          sending.current.delete(next.clientKey);
-          sendPending((list) =>
-            list.map((p) =>
-              p.clientKey === next.clientKey ? { ...p, sentId: messageId } : p,
-            ),
-          );
-        },
-        onError: (e) => {
-          sending.current.delete(next.clientKey);
-          toast.error(e.message);
-          sendPending((list) =>
-            list.map((p) =>
-              p.clientKey === next.clientKey ? { ...p, failed: true } : p,
-            ),
-          );
-        },
-      },
-    );
-  }, [pending, conversation.id, sendMessage, sendPending]);
-
-  // Drop sent messages once the list includes them.
+  // Outgoing messages (sent by ChatOutbox), shown until the refetch has them.
+  const outgoing = useOutbox(conversation.id);
   const loadedIds = useMemo(() => new Set(messages.map((m) => m.id)), [messages]);
-  useEffect(() => {
-    if (pending.some((p) => p.sentId != null && loadedIds.has(p.sentId))) {
-      sendPending((list) =>
-        list.filter((p) => p.sentId == null || !loadedIds.has(p.sentId)),
-      );
-    }
-  }, [loadedIds, pending, sendPending]);
-  const shownPending = pending.filter(
+  useEffect(() => outboxStore.removeSent(loadedIds), [loadedIds]);
+  const shownPending: OutgoingMessage[] = outgoing.filter(
     (p) => p.sentId == null || !loadedIds.has(p.sentId),
   );
+
+  // A sentinel after the newest message tells whether it's in view.
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = scrollerRef.current;
+    const target = bottomRef.current;
+    if (!root || !target || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      ([entry]) => onAtBottomChange(entry.isIntersecting),
+      { root, rootMargin: '0px 0px 48px 0px' },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [onAtBottomChange]);
 
   // Read receipt under my latest message.
   const myLatest = [...messages]
@@ -327,7 +301,10 @@ function MessageList({
 
   return (
     // column-reverse keeps the view pinned to the newest message.
-    <div className='flex min-h-0 flex-1 flex-col-reverse overflow-y-auto px-3 py-3'>
+    <div
+      ref={scrollerRef}
+      className='flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain px-3 py-3'
+    >
       <div className='space-y-1'>
         {hasOlder && (
           <div className='flex justify-center pb-2'>
@@ -409,16 +386,16 @@ function MessageList({
             <div
               className={cn(
                 'max-w-[85%] rounded-2xl rounded-br-md bg-brand px-3 py-2 text-sm text-brand-foreground',
-                !p.failed && 'opacity-70',
+                p.status !== 'failed' && 'opacity-70',
               )}
             >
               <MessageText text={p.body} />
             </div>
-            {p.failed ? (
+            {p.status === 'failed' ? (
               <button
                 type='button'
-                className='mt-0.5 flex items-center gap-1 text-[11px] text-destructive'
-                onClick={() => onRetry(p)}
+                className='mt-0.5 flex min-h-8 items-center gap-1 px-1 text-xs text-destructive'
+                onClick={() => outboxStore.retry(p.clientKey)}
               >
                 <AlertCircleIcon className='size-3.5' /> Not sent · Retry
                 <RotateCwIcon className='size-3' />
@@ -428,6 +405,7 @@ function MessageList({
             )}
           </div>
         ))}
+        <div ref={bottomRef} aria-hidden className='h-px' />
       </div>
     </div>
   );
@@ -657,11 +635,7 @@ function MessageBubble({
   );
 }
 
-function Composer({
-  onPending,
-}: {
-  onPending: React.Dispatch<React.SetStateAction<Pending[]>>;
-}) {
+function Composer({ conversationId }: { conversationId: number }) {
   const [text, setText] = useState('');
   const ref = useRef<HTMLTextAreaElement>(null);
 
@@ -676,10 +650,7 @@ function Composer({
   const submit = () => {
     const body = text.trim();
     if (!body) return;
-    onPending((list) => [
-      ...list,
-      { clientKey: newKey(), body, failed: false },
-    ]);
+    outboxStore.enqueue(conversationId, body);
     setText('');
     ref.current?.focus();
   };

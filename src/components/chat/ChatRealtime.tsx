@@ -12,10 +12,12 @@ import type {
   ChatRealtimeEvent,
   ChatRealtimePayload,
 } from '@/lib/types/chat';
+import { useRouter } from 'next/navigation';
 import {
   browserNotificationsOn,
   isViewing,
-  openChatPanel,
+  openConversation,
+  setChatNavigator,
 } from './chat-state';
 
 /** Polling interval for the inbox while the Realtime channel is down. */
@@ -38,6 +40,13 @@ export function ChatRealtime() {
     meIdRef.current = meId;
   }, [meId]);
   const [connected, setConnected] = useState(false);
+  const router = useRouter();
+
+  // Lets toasts and notifications switch the /chat page's thread.
+  useEffect(() => {
+    setChatNavigator((id) => router.push(`/chat/${id}`));
+    return () => setChatNavigator(null);
+  }, [router]);
 
   // While the channel is down, poll the inbox so badges stay roughly right.
   useInbox({ refetchInterval: connected ? false : FALLBACK_POLL_MS });
@@ -84,21 +93,22 @@ export function ChatRealtime() {
         description: last.preview ?? undefined,
         action: {
           label: 'Open',
-          onClick: () => openChatPanel(conversation.id),
+          onClick: () => openConversation(conversation.id),
         },
       });
 
-      // Browser notifications never include the message text.
+      // Browser notifications show only the sender: never the message text,
+      // and not the group name (it may name a client).
       if (document.visibilityState === 'hidden' && browserNotificationsOn()) {
         try {
-          const n = new Notification(heading, {
+          const n = new Notification(from, {
             body: 'New message',
             tag: `chat-${conversation.id}`,
             icon: '/santiago-taxes-square-logo.png',
           });
           n.onclick = () => {
             window.focus();
-            openChatPanel(conversation.id);
+            openConversation(conversation.id);
             n.close();
           };
         } catch {
