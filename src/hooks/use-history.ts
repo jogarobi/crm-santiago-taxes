@@ -1,4 +1,4 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import type { HistoryCategory, HistoryPage } from '@/lib/types/history';
 
 export interface HistoryParams {
@@ -19,6 +19,7 @@ export const historyKeys = {
   all: ['history'] as const,
   lists: () => [...historyKeys.all, 'list'] as const,
   list: (params: HistoryParams) => [...historyKeys.lists(), params] as const,
+  detail: (id: number) => [...historyKeys.all, 'detail', id] as const,
 };
 
 async function fetchHistory(
@@ -62,5 +63,22 @@ export function useHistory(params: HistoryParams) {
       params.taskId !== undefined ||
       (!!params.from && !!params.to),
     staleTime: 30_000,
+  });
+}
+
+/**
+ * One history entry by id (e.g. a note or touchpoint linked from chat).
+ * Null when it doesn't exist. Invalidated with the rest of history.
+ */
+export function useHistoryEntry(id: number | null) {
+  return useQuery({
+    queryKey: historyKeys.detail(id ?? 0),
+    enabled: id != null,
+    queryFn: async () => {
+      const res = await fetch(`/api/history?id=${id}&limit=1`);
+      if (!res.ok) throw new Error('Could not load this record');
+      const page: HistoryPage = await res.json();
+      return page.entries[0] ?? null;
+    },
   });
 }

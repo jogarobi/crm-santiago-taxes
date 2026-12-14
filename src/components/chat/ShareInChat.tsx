@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Loader2, MessageSquareShareIcon, PlusIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -68,10 +68,18 @@ export function ShareInChatButton({
  */
 export function ShareInChatHost() {
   const { target, close } = useShareTarget();
+  // While a new conversation is being created the dialog can't be dismissed,
+  // so a cancel can't race the send.
+  const [busy, setBusy] = useState(false);
   return (
-    <Dialog open={target != null} onOpenChange={(o) => !o && close()}>
+    <Dialog open={target != null} onOpenChange={(o) => !o && !busy && close()}>
       {target && (
-        <ShareDialogBody key={`${target.entityType}:${target.entityId}`} target={target} onDone={close} />
+        <ShareDialogBody
+          key={`${target.entityType}:${target.entityId}`}
+          target={target}
+          onDone={close}
+          onBusyChange={setBusy}
+        />
       )}
     </Dialog>
   );
@@ -80,10 +88,21 @@ export function ShareInChatHost() {
 function ShareDialogBody({
   target,
   onDone,
+  onBusyChange,
 }: {
   target: ShareTarget;
   onDone: () => void;
+  onBusyChange: (busy: boolean) => void;
 }) {
+  // Guards against finishing after this dialog closed (or another opened).
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      onBusyChange(false);
+    };
+  }, [onBusyChange]);
   const { data: inbox, isLoading } = useInbox();
   const { data: me } = useCurrentStaff();
   const create = useCreateConversation();
@@ -113,6 +132,7 @@ function ShareDialogBody({
     if (typeof choice === 'number') {
       conversationId = choice;
     } else {
+      onBusyChange(true);
       try {
         const { conversation } = await create.mutateAsync({
           memberStaffIds: people,
@@ -120,24 +140,48 @@ function ShareDialogBody({
         });
         conversationId = conversation.id;
       } catch (e) {
-        toast.error(e instanceof Error ? e.message : 'Could not start the chat');
+        if (mounted.current) {
+          toast.error(e instanceof Error ? e.message : 'Could not start the chat');
+        }
         return;
+      } finally {
+        onBusyChange(false);
       }
+      if (!mounted.current) return;
     }
     outboxStore.enqueue(conversationId, text.trim(), [target]);
     onDone();
-    toast.success('Shared in chat', {
+    // The send queue reports a failure itself.
+    toast('Sending to chat…', {
       action: { label: 'Open', onClick: () => openConversation(conversationId) },
     });
   };
 
   return (
-    <DialogContent className='sm:max-w-md'>
+    <DialogContent
+      className='max-h-[90dvh] overflow-y-auto sm:max-w-md'
+      onEscapeKeyDown={(e) => create.isPending && e.preventDefault()}
+      onPointerDownOutside={(e) => create.isPending && e.preventDefault()}
+    >
       <DialogHeader>
         <DialogTitle>Share in chat</DialogTitle>
         <DialogDescription className='truncate'>{target.label}</DialogDescription>
       </DialogHeader>
 
+      {isNew ? (
+        <div className='flex items-center justify-between rounded-md border bg-brand-soft px-3 py-2 text-sm'>
+          <span className='font-medium'>New conversation</span>
+          <Button
+            variant='link'
+            size='sm'
+            className='h-auto p-0'
+            disabled={create.isPending}
+            onClick={() => setChoice(null)}
+          >
+            Pick an existing one
+          </Button>
+        </div>
+      ) : (
       <div className='max-h-60 overflow-y-auto rounded-md border'>
         <button
           type='button'
@@ -175,8 +219,10 @@ function ShareDialogBody({
           ))
         )}
       </div>
+      )}
 
       {isNew && (
+        <fieldset disabled={create.isPending} className='contents'>
         <div className='space-y-2'>
           <StaffPicker selected={people} onChange={setPeople} />
           {needsTitle && (
@@ -191,6 +237,7 @@ function ShareDialogBody({
             </div>
           )}
         </div>
+        </fieldset>
       )}
 
       <div className='space-y-1.5'>
@@ -206,7 +253,7 @@ function ShareDialogBody({
       </div>
 
       <DialogFooter>
-        <Button variant='outline' onClick={onDone}>
+        <Button variant='outline' onClick={onDone} disabled={create.isPending}>
           Cancel
         </Button>
         <Button onClick={send} disabled={!canSend}>

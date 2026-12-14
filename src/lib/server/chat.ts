@@ -401,7 +401,7 @@ export async function resolveLinks(
       } else if (type === 'appointment') {
         const { data, error } = await supabaseAdmin
           .from('Appointments')
-          .select('id, service, startAt, clientId')
+          .select('id, squareId, service, startAt, clientId')
           .in('id', ids);
         if (error) throw error;
         for (const r of data ?? []) {
@@ -411,6 +411,7 @@ export async function resolveLinks(
             clientId: r.clientId,
             businessId: null,
             category: null,
+            pageId: r.squareId || String(r.id),
           });
         }
       }

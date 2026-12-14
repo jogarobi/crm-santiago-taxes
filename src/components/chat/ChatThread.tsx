@@ -436,7 +436,7 @@ function linkHref(link: ChatLink): string | null {
         ? `/clients/${link.clientId}/businesses/${link.entityId}`
         : null;
     case 'appointment':
-      return `/appointments/${link.entityId}`;
+      return `/appointments/${encodeURIComponent(link.pageId ?? String(link.entityId))}`;
     case 'task':
     case 'activity':
       return null;

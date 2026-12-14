@@ -2,39 +2,31 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { TaskSheet } from '@/components/tasks/TaskSheet';
 import { NoteDetailDialog } from '@/components/NoteDetailDialog';
 import { TouchpointDetailDialog } from '@/components/TouchpointDetailDialog';
-import { toNote } from '@/components/HistoryTab';
-import type { HistoryEntry, HistoryPage } from '@/lib/types/history';
+import { useHistoryEntry } from '@/hooks/use-history';
+import { useNote } from '@/hooks/use-notes';
 import { useViewedRecord } from './chat-state';
-
-async function fetchEntry(id: number): Promise<HistoryEntry | null> {
-  const res = await fetch(`/api/history?id=${id}&limit=1`);
-  if (!res.ok) throw new Error('Could not open this record');
-  const page: HistoryPage = await res.json();
-  return page.entries[0] ?? null;
-}
 
 /**
  * Opens records linked from chat in their own dialogs: work items in the
  * work item sheet, notes and touchpoints in their detail dialogs. Other
  * history entries go to the client or business page. Mounted once in the
  * (app) layout; opened with viewRecord().
+ *
+ * Data comes from the same query keys the edit dialogs invalidate (history
+ * entry, note detail), so saved changes show right away.
  */
 export function ChatRecordViewer() {
   const { link, close } = useViewedRecord();
   const router = useRouter();
   const activityId = link?.entityType === 'activity' ? link.entityId : null;
 
-  const entry = useQuery({
-    queryKey: ['chat', 'record', 'activity', activityId],
-    queryFn: () => fetchEntry(activityId!),
-    enabled: activityId != null,
-    staleTime: 0,
-  });
+  const entry = useHistoryEntry(activityId);
+  const isNote = entry.data?.category === 'note';
+  const note = useNote(isNote && activityId != null ? activityId : 0);
 
   // Entries without their own dialog, or that are gone.
   useEffect(() => {
@@ -54,19 +46,19 @@ export function ChatRecordViewer() {
   if (link?.entityType === 'task') {
     return <TaskSheet taskId={link.entityId} onOpenChange={(o) => !o && close()} />;
   }
+  if (activityId == null || !entry.data) return null;
 
-  const e = activityId != null ? entry.data : null;
-  if (e?.category === 'note') {
-    return (
+  if (isNote) {
+    return note.data ? (
       <NoteDetailDialog
         open
         onOpenChange={(o) => !o && close()}
-        note={toNote(e)}
+        note={note.data}
       />
-    );
+    ) : null;
   }
-  if (e?.category === 'contact') {
-    return <TouchpointDetailDialog entry={e} onClose={close} />;
+  if (entry.data.category === 'contact') {
+    return <TouchpointDetailDialog entry={entry.data} onClose={close} />;
   }
   return null;
 }

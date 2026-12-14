@@ -170,13 +170,13 @@ export default function AppointmentDetailPage({
   return (
     <div className='flex flex-col gap-6 max-w-4xl'>
       {/* Header */}
-      <div className='flex items-center gap-4'>
+      <div className='flex flex-wrap items-center gap-x-4 gap-y-3'>
         <Link href='/appointments'>
           <Button variant='outline' size='icon'>
             <ArrowLeftIcon className='w-4 h-4' />
           </Button>
         </Link>
-        <div className='flex-1'>
+        <div className='min-w-0 flex-1'>
           <h1 className='text-2xl font-semibold tracking-tight'>
             Appointment Details
           </h1>

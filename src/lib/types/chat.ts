@@ -29,6 +29,8 @@ export interface ChatLink extends ChatLinkInput {
   businessId: number | null;
   /** Activities: work, contact, note, appointment, payment or system. */
   category: string | null;
+  /** Appointments: the id used in /appointments/[id] (Square id if any). */
+  pageId?: string | null;
 }
 
 export interface ChatMember {

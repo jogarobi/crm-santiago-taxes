@@ -27,10 +27,12 @@ export function AttachPicker({
 }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
-  const { data, isFetching } = useSearch(q);
+  const { data, isFetching, isPlaceholderData } = useSearch(q);
   const term = q.trim();
-  const clients = term.length >= 2 ? (data?.clients ?? []) : [];
-  const businesses = term.length >= 2 ? (data?.businesses ?? []) : [];
+  // Never offer results from a previous search while the new one loads.
+  const current = term.length >= 2 && !isPlaceholderData ? data : undefined;
+  const clients = current?.clients ?? [];
+  const businesses = current?.businesses ?? [];
 
   const pick = (a: Attachment) => {
     onPick(a);
@@ -67,7 +69,7 @@ export function AttachPicker({
             <p className='px-2 py-3 text-sm text-muted-foreground'>
               Type at least 2 letters.
             </p>
-          ) : isFetching && !data ? (
+          ) : isFetching && !current ? (
             <div className='flex items-center gap-2 px-2 py-3 text-sm text-muted-foreground'>
               <Loader2 className='size-4 animate-spin' /> Searching…
             </div>
