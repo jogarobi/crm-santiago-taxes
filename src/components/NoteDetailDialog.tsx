@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
+import { ShareInChatButton } from './chat/ShareInChat';
 import { Button } from './ui/button';
 import { Label } from './ui/label';
 import { Textarea } from './ui/textarea';
@@ -116,6 +117,14 @@ export function NoteDetailDialog({
               <div className='flex items-center gap-2 mr-5'>
                 {!isEditing && (
                   <>
+                    <ShareInChatButton
+                      iconOnly
+                      target={{
+                        entityType: 'activity',
+                        entityId: note.id,
+                        label: `Note: ${(note.content ?? '').slice(0, 60)}`,
+                      }}
+                    />
                     <Button
                       variant='outline'
                       size='sm'

@@ -29,6 +29,7 @@ const RESOURCE_LABELS: Record<Resource, string> = {
   business: 'Businesses',
   case: 'Service work',
   login: 'Client portal logins',
+  chat: 'Chat',
   task: 'Tasks',
   note: 'Notes',
   appointment: 'Appointments',

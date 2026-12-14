@@ -129,6 +129,16 @@ export function useBreadcrumbs(): PageInfo {
       };
     }
 
+    if (pathname === '/chat' || pathname.startsWith('/chat/')) {
+      return {
+        title: 'Messages',
+        breadcrumbs: [
+          { label: 'Home', href: '/' },
+          { label: 'Messages', href: '/chat' },
+        ],
+      };
+    }
+
     if (pathname === '/settings') {
       return {
         title: 'Settings',

@@ -42,6 +42,7 @@ export async function GET(request: Request) {
 
     const serializedAppointments: Appointment[] = (data ?? []).map((apt) => ({
       id: apt.squareId || apt.id?.toString() || '',
+      recordId: apt.id,
       accountId: apt.clientId,
       status: apt.status,
       startAt: apt.startAt,

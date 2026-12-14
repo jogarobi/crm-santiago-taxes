@@ -1,5 +1,4 @@
-// Simple toast hook using browser alerts for now
-// Can be enhanced with a proper toast library later
+import { toast as sonner } from 'sonner';
 
 type ToastProps = {
   title: string;
@@ -7,14 +6,13 @@ type ToastProps = {
   variant?: 'default' | 'destructive';
 };
 
+/** Shows a toast (sonner). Kept for existing callers; new code can import `toast` from 'sonner'. */
 export function useToast() {
   const toast = ({ title, description, variant }: ToastProps) => {
-    const message = description ? `${title}\n${description}` : title;
-
     if (variant === 'destructive') {
-      alert(`❌ ${message}`);
+      sonner.error(title, { description });
     } else {
-      alert(`✅ ${message}`);
+      sonner.success(title, { description });
     }
   };
 

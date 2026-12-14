@@ -22,7 +22,9 @@ import {
   MessageSquarePlusIcon,
   MapPinIcon,
   StickyNoteIcon,
+  MessageSquareShareIcon,
 } from 'lucide-react';
+import { shareInChat } from '@/components/chat/chat-state';
 import Link from 'next/link';
 import {
   DropdownMenu,
@@ -324,6 +326,18 @@ export default function BusinessDetailPage({ params }: Props) {
                 onClick={() => setCreateNoteDialogOpen(true)}
               >
                 <StickyNoteIcon /> Add note
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className='cursor-pointer'
+                onClick={() =>
+                  shareInChat({
+                    entityType: 'business',
+                    entityId: business.id,
+                    label: toTitleCase(business.registeredName),
+                  })
+                }
+              >
+                <MessageSquareShareIcon /> Share in chat
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem

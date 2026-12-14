@@ -25,6 +25,7 @@ import {
   StickyNoteIcon,
   TrashIcon,
   UsersIcon,
+  MessageSquareShareIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -53,6 +54,7 @@ import { formatPhoneNumber } from '@/lib/utils/phone';
 import { toTitleCase } from '@/lib/utils/string';
 import { cn } from '@/lib/utils';
 import type { Account } from '@/lib/types/account';
+import { shareInChat } from '@/components/chat/chat-state';
 import type { AccountContact } from '@/lib/types/account-contact';
 import type { Business } from '@/lib/types/business';
 
@@ -494,6 +496,13 @@ export function ClientSummaryHeader({
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={onBookAppointment}>
                   <CalendarPlusIcon /> Book appointment
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() =>
+                    shareInChat({ entityType: 'client', entityId: account.id, label: name })
+                  }
+                >
+                  <MessageSquareShareIcon /> Share in chat
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem className='cursor-pointer' onClick={onEdit}>

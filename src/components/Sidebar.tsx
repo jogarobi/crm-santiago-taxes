@@ -12,6 +12,7 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
 } from './ui/sidebar';
@@ -30,6 +31,7 @@ import {
   BarChartIcon,
   Settings,
   FileTextIcon,
+  MessageCircleIcon,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -40,6 +42,7 @@ import {
 import { createClient } from '@/lib/supabase/client';
 import { useSessionUser } from '@/lib/use-session-user';
 import { useState, useEffect, useMemo } from 'react';
+import { useUnreadTotal } from '@/hooks/use-chat';
 
 const items = [
   {
@@ -76,6 +79,11 @@ const items = [
     title: 'Work',
     url: '/work',
     icon: CheckCheckIcon,
+  },
+  {
+    title: 'Messages',
+    url: '/chat',
+    icon: MessageCircleIcon,
   },
   {
     title: 'Bookkeeping',
@@ -117,6 +125,7 @@ export default function Sidebar() {
   const [staffName, setStaffName] = useState<string | null>(null);
   const [isLoadingRole, setIsLoadingRole] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const unreadMessages = useUnreadTotal();
 
   useEffect(() => {
     async function fetchUserInfo() {
@@ -206,6 +215,14 @@ export default function Sidebar() {
                         <span className='text-sm'>{item.title}</span>
                       </Link>
                     </SidebarMenuButton>
+                    {item.url === '/chat' && unreadMessages > 0 && (
+                      <SidebarMenuBadge
+                        className='top-1/2 -translate-y-1/2 rounded-full bg-brand px-1.5 text-brand-foreground peer-hover/menu-button:text-brand-foreground'
+                        aria-label={`${unreadMessages} unread`}
+                      >
+                        {unreadMessages > 99 ? '99+' : unreadMessages}
+                      </SidebarMenuBadge>
+                    )}
                   </SidebarMenuItem>
                 );
               })}

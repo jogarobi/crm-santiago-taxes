@@ -31,7 +31,7 @@ function decodeCursor(raw: string): Cursor | null {
 }
 
 /**
- * GET /api/history?accountId=|businessId=|taskId=&from=&to=&category=&cursor=&limit=
+ * GET /api/history?accountId=|businessId=|taskId=|id=&from=&to=&category=&cursor=&limit=
  *   &includeBusinesses=true (with accountId: also the client's businesses)
  *
  * `category` takes one category or a comma-separated list ("contact,note").
@@ -39,7 +39,8 @@ function decodeCursor(raw: string): Cursor | null {
  * Unified history for a client or a business, newest first, with keyset
  * pagination on (occurredAt, id). With `from` and `to` (ISO timestamps) and
  * no other scope it is the whole office's history for that window, as on
- * the home page's day view.
+ * the home page's day view. With `id` it returns that one entry (used to open
+ * a note or touchpoint linked from chat).
  */
 export async function GET(request: Request) {
   try {
@@ -53,6 +54,7 @@ export async function GET(request: Request) {
     const accountId = searchParams.get('accountId');
     const businessId = searchParams.get('businessId');
     const taskId = searchParams.get('taskId');
+    const entryId = searchParams.get('id');
     const from = searchParams.get('from');
     const to = searchParams.get('to');
     const categories = (searchParams.get('category') ?? '')
@@ -67,11 +69,11 @@ export async function GET(request: Request) {
     );
 
     const hasWindow = !!from && !!to;
-    if (!accountId && !businessId && !taskId && !hasWindow) {
+    if (!accountId && !businessId && !taskId && !entryId && !hasWindow) {
       return NextResponse.json(
         {
           error:
-            'One of accountId, businessId, taskId or from and to is required',
+            'One of accountId, businessId, taskId, id or from and to is required',
         },
         { status: 400 },
       );
@@ -131,6 +133,13 @@ export async function GET(request: Request) {
         return NextResponse.json({ error: 'Invalid task ID' }, { status: 400 });
       }
       query = query.eq('entity', 'task').eq('entityId', id);
+    }
+    if (entryId) {
+      const id = Number(entryId);
+      if (!Number.isInteger(id) || id <= 0) {
+        return NextResponse.json({ error: 'Invalid id' }, { status: 400 });
+      }
+      query = query.eq('id', id);
     }
     if (categories.length === 1) query = query.eq('category', categories[0]);
     else if (categories.length > 1) query = query.in('category', categories);

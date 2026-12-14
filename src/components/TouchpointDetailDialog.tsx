@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { CheckIcon, Edit2Icon, Loader2, TrashIcon, XIcon } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
+import { ShareInChatButton } from './chat/ShareInChat';
 import { Button } from './ui/button';
 import { Label } from './ui/label';
 import { Textarea } from './ui/textarea';
@@ -93,6 +94,16 @@ export function TouchpointDetailDialog({
                   </span>
                   {!editing && (
                     <div className="flex items-center gap-2">
+                      <ShareInChatButton
+                        iconOnly
+                        target={{
+                          entityType: 'activity',
+                          entityId: entry.id,
+                          label: [entry.typeName ?? 'Touchpoint', entry.partyName]
+                            .filter(Boolean)
+                            .join(' · '),
+                        }}
+                      />
                       <Button
                         variant="outline"
                         size="sm"

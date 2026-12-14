@@ -14,12 +14,20 @@ export async function GET(
 
     const { id } = await params;
 
-    const { data: apt, error } = await supabaseAdmin
+    // A Square booking id first; a CRM id (digits only) as the fallback, so
+    // the two can never be confused.
+    let { data: apt, error } = await supabaseAdmin
       .from('Appointments')
       .select('*')
-      .or(`squareId.eq.${id},id.eq.${parseInt(id) || 0}`)
-      .limit(1)
+      .eq('squareId', id)
       .maybeSingle();
+    if (!error && !apt && /^\d+$/.test(id)) {
+      ({ data: apt, error } = await supabaseAdmin
+        .from('Appointments')
+        .select('*')
+        .eq('id', Number(id))
+        .maybeSingle());
+    }
 
     if (error) throw error;
 
@@ -36,6 +44,7 @@ export async function GET(
 
     const serializedAppointment = {
       id: apt.squareId || apt.id?.toString() || '',
+      recordId: apt.id,
       status: apt.status,
       startAt: apt.startAt,
       endAt: apt.endAt,
