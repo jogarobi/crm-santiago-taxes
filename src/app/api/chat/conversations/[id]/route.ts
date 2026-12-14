@@ -24,7 +24,7 @@ export async function GET(_request: Request, { params }: Params) {
     const id = parseId((await params).id);
     if (!id) return notFound();
 
-    const conversation = await loadConversation(id, auth.me.id);
+    const conversation = await loadConversation(id, auth.me.id, auth.role);
     if (!conversation) return notFound();
     return NextResponse.json({ conversation });
   } catch (error) {
@@ -88,7 +88,7 @@ export async function PATCH(request: Request, { params }: Params) {
       if (error) throw error;
     }
 
-    const conversation = await loadConversation(id, me.id);
+    const conversation = await loadConversation(id, me.id, auth.role);
     return NextResponse.json({ conversation });
   } catch (error) {
     logChatError('update conversation', error);

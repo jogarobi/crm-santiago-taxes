@@ -13,11 +13,9 @@ import {
   MoreHorizontalIcon,
   PencilIcon,
   RotateCwIcon,
-  SendHorizontalIcon,
   StickyNoteIcon,
   Trash2Icon,
   UserIcon,
-  XIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -61,7 +59,8 @@ import {
   sameDay,
 } from './chat-format';
 import { ConversationMenu } from './ConversationMenu';
-import { AttachPicker, type Attachment } from './AttachPicker';
+import { MentionComposer, MentionPicker, useMentionInput } from './MentionComposer';
+import { parseBody, extractRefs, toEditable } from '@/lib/chat-markup';
 import {
   markViewing,
   outboxStore,
@@ -235,7 +234,13 @@ export function ChatThread({
           this chat but not reply.
         </p>
       ) : (
-        <Composer conversationId={conversationId} />
+        <MentionComposer
+          members={conversation.members}
+          meId={meId}
+          onSend={(body, attachments) =>
+            outboxStore.enqueue(conversationId, body, attachments)
+          }
+        />
       )}
     </div>
   );
@@ -361,6 +366,8 @@ function MessageList({
                 </p>
               ) : (
                 <MessageBubble
+                  members={conversation.members}
+                  meId={meId}
                   message={m}
                   mine={m.senderStaffId === meId}
                   showSender={conversation.kind === 'group' && !grouped}
@@ -392,7 +399,15 @@ function MessageList({
                 p.status !== 'failed' && 'opacity-70',
               )}
             >
-              {p.body && <MessageText text={p.body} />}
+              {p.body && (
+                <RichText
+                  body={p.body}
+                  links={[]}
+                  members={conversation.members}
+                  mine
+                  meId={meId}
+                />
+              )}
               {p.links.length > 0 && (
                 <div className={cn('flex flex-wrap gap-1.5', p.body && 'mt-1.5')}>
                   {p.links.map((l) => (
@@ -503,6 +518,8 @@ function LinkChip({
 }
 
 function MessageBubble({
+  members,
+  meId,
   message,
   mine,
   showSender,
@@ -510,6 +527,8 @@ function MessageBubble({
   conversationId,
   onLinkClick,
 }: {
+  members: ChatConversation['members'];
+  meId: number | undefined;
   message: ChatMessage;
   mine: boolean;
   showSender: boolean;
@@ -518,26 +537,18 @@ function MessageBubble({
   onLinkClick?: () => void;
 }) {
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(message.body);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const edit = useEditMessage(conversationId);
   const del = useDeleteMessage(conversationId);
   const editable = mine && !message.deleted && canStillEdit(message.createdAt);
-
-  const saveEdit = () => {
-    const body = draft.trim();
-    if (!body || body === message.body) {
-      setEditing(false);
-      return;
-    }
-    edit.mutate(
-      { id: message.id, body },
-      {
-        onSuccess: () => setEditing(false),
-        onError: (e) => toast.error(e.message),
-      },
-    );
-  };
+  // Attached records show as chips; @ references show in the text.
+  const inline = new Set(
+    extractRefs(message.body).links.map((l) => `${l.entityType}:${l.entityId}`),
+  );
+  const chips = message.links.filter(
+    (l) =>
+      l.source === 'attached' ||
+      (l.source == null && !inline.has(`${l.entityType}:${l.entityId}`)),
+  );
 
   return (
     <div className={cn('group flex flex-col', mine ? 'items-end' : 'items-start', grouped ? 'pt-0.5' : 'pt-2')}>
@@ -548,32 +559,13 @@ function MessageBubble({
       )}
       <div className={cn('flex max-w-[85%] items-center gap-1', mine && 'flex-row-reverse')}>
         {editing ? (
-          <div className='w-72 max-w-full space-y-2 rounded-2xl border bg-white p-2'>
-            <Textarea
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              maxLength={4000}
-              autoFocus
-              className='min-h-16 text-sm'
-              aria-label='Edit message'
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') setEditing(false);
-                if (e.key === 'Enter' && !e.shiftKey && !isCoarsePointer()) {
-                  e.preventDefault();
-                  saveEdit();
-                }
-              }}
-            />
-            <div className='flex justify-end gap-2'>
-              <Button size='sm' variant='ghost' onClick={() => setEditing(false)}>
-                Cancel
-              </Button>
-              <Button size='sm' onClick={saveEdit} disabled={edit.isPending}>
-                {edit.isPending && <Loader2 className='animate-spin' />}
-                Save
-              </Button>
-            </div>
-          </div>
+          <EditBox
+            message={message}
+            members={members}
+            meId={meId}
+            conversationId={conversationId}
+            onDone={() => setEditing(false)}
+          />
         ) : (
           <div
             className={cn(
@@ -589,10 +581,19 @@ function MessageBubble({
               'Message deleted'
             ) : (
               <>
-                {message.body && <MessageText text={message.body} />}
-                {message.links.length > 0 && (
+                {message.body && (
+                  <RichText
+                    body={message.body}
+                    links={message.links}
+                    members={members}
+                    mine={mine}
+                    meId={meId}
+                    onLinkClick={onLinkClick}
+                  />
+                )}
+                {chips.length > 0 && (
                   <div className={cn('flex flex-wrap gap-1.5', message.body && 'mt-1.5')}>
-                    {message.links.map((l) => (
+                    {chips.map((l) => (
                       <LinkChip
                         key={`${l.entityType}:${l.entityId}`}
                         link={l}
@@ -621,12 +622,7 @@ function MessageBubble({
             </DropdownMenuTrigger>
             <DropdownMenuContent align={mine ? 'end' : 'start'}>
               {editable && (
-                <DropdownMenuItem
-                  onSelect={() => {
-                    setDraft(message.body);
-                    setEditing(true);
-                  }}
-                >
+                <DropdownMenuItem onSelect={() => setEditing(true)}>
                   <PencilIcon /> Edit
                 </DropdownMenuItem>
               )}
@@ -668,108 +664,186 @@ function MessageBubble({
   );
 }
 
-const MAX_ATTACHMENTS = 10;
+/**
+ * Message text with @ references: records as inline links (their current,
+ * permission-checked title), people as highlighted names.
+ */
+function RichText({
+  body,
+  links,
+  members,
+  mine,
+  meId,
+  onLinkClick,
+}: {
+  body: string;
+  links: ChatLink[];
+  /** Current members: a mention shows as one only for them. */
+  members: ChatConversation['members'];
+  mine: boolean;
+  meId: number | undefined;
+  onLinkClick?: () => void;
+}) {
+  const byKey = new Map(links.map((l) => [`${l.entityType}:${l.entityId}`, l]));
+  const names = new Map(members.map((m) => [m.staffId, m.name]));
+  return (
+    <span className='whitespace-pre-wrap break-words'>
+      {parseBody(body).map((seg, i) => {
+        if (seg.kind === 'text') return <MessageText key={i} text={seg.text} />;
+        if (seg.type === 'staff') {
+          const name = names.get(seg.id);
+          // Not (or no longer) in the conversation: plain text.
+          if (!name) return <span key={i}>@{seg.label}</span>;
+          return (
+            <span
+              key={i}
+              className={cn(
+                'rounded px-0.5 font-semibold',
+                seg.id === meId &&
+                  (mine ? 'bg-white/25' : 'bg-brand-soft text-brand'),
+              )}
+            >
+              @{name}
+            </span>
+          );
+        }
+        const link = byKey.get(`${seg.type}:${seg.id}`);
+        // Sending, or not resolved yet: show what the sender picked.
+        if (!link) {
+          return (
+            <span key={i} className='font-medium underline decoration-dotted underline-offset-2'>
+              @{seg.label}
+            </span>
+          );
+        }
+        return <InlineRef key={i} link={link} mine={mine} onClick={onLinkClick} />;
+      })}
+    </span>
+  );
+}
 
-function Composer({ conversationId }: { conversationId: number }) {
-  const [text, setText] = useState('');
-  const [attachments, setAttachments] = useState<Attachment[]>([]);
-  const ref = useRef<HTMLTextAreaElement>(null);
+function InlineRef({
+  link,
+  mine,
+  onClick,
+}: {
+  link: ChatLink;
+  mine: boolean;
+  onClick?: () => void;
+}) {
+  const Icon = LINK_ICONS[link.entityType];
+  const title = link.available ? link.title : 'Unavailable';
+  const cls = cn(
+    'inline-flex max-w-full items-baseline gap-1 rounded px-1 align-baseline font-medium',
+    mine ? 'bg-white/20 text-brand-foreground' : 'bg-white text-brand ring-1 ring-neutral-200',
+    !link.available && 'opacity-60',
+  );
+  const content = (
+    <>
+      <Icon className='size-3.5 shrink-0 self-center' />
+      <span className='truncate'>{title}</span>
+    </>
+  );
+  if (!link.available) return <span className={cls}>{content}</span>;
+  if (link.entityType === 'task' || link.entityType === 'activity') {
+    return (
+      <button
+        type='button'
+        className={cn(cls, 'hover:underline')}
+        onClick={() => {
+          onClick?.();
+          viewRecord({ entityType: link.entityType, entityId: link.entityId });
+        }}
+      >
+        {content}
+      </button>
+    );
+  }
+  const href = linkHref(link);
+  return href ? (
+    <Link href={href} className={cn(cls, 'hover:underline')} onClick={onClick}>
+      {content}
+    </Link>
+  ) : (
+    <span className={cls}>{content}</span>
+  );
+}
 
-  // Grow with the text, up to a few lines.
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
-  }, [text]);
+/** Editing your own message, with the same @ references as the message box. */
+function EditBox({
+  message,
+  members,
+  meId,
+  conversationId,
+  onDone,
+}: {
+  message: ChatMessage;
+  members: ChatConversation['members'];
+  meId: number | undefined;
+  conversationId: number;
+  onDone: () => void;
+}) {
+  const initial = useMemo(() => toEditable(message.body), [message.body]);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const input = useMentionInput({
+    textareaRef,
+    members,
+    meId,
+    initialText: initial.text,
+    initialRefs: initial.refs,
+  });
+  const edit = useEditMessage(conversationId);
 
-  const canSend = text.trim().length > 0 || attachments.length > 0;
-
-  const submit = () => {
-    if (!canSend) return;
-    outboxStore.enqueue(conversationId, text.trim(), attachments);
-    setText('');
-    setAttachments([]);
-    ref.current?.focus();
+  const save = () => {
+    const body = input.encoded().trim();
+    if (!body || body === message.body) {
+      onDone();
+      return;
+    }
+    edit.mutate(
+      { id: message.id, body },
+      { onSuccess: onDone, onError: (e) => toast.error(e.message) },
+    );
   };
 
-  const attach = (a: Attachment) =>
-    setAttachments((list) =>
-      list.some((x) => x.entityType === a.entityType && x.entityId === a.entityId)
-        ? list
-        : [...list, a].slice(0, MAX_ATTACHMENTS),
-    );
-
   return (
-    <form
-      className='border-t p-2'
-      onSubmit={(e) => {
-        e.preventDefault();
-        submit();
-      }}
-    >
-      {attachments.length > 0 && (
-        <ul className='mb-2 flex flex-wrap gap-1.5' aria-label='Attached records'>
-          {attachments.map((a) => {
-            const Icon = LINK_ICONS[a.entityType];
-            return (
-              <li
-                key={`${a.entityType}:${a.entityId}`}
-                className='inline-flex max-w-full items-center gap-1 rounded-md border bg-neutral-50 py-0.5 pr-0.5 pl-2 text-xs'
-              >
-                <Icon className='size-3.5 shrink-0 text-muted-foreground' />
-                <span className='truncate'>{a.label}</span>
-                <button
-                  type='button'
-                  className='inline-flex size-7 items-center justify-center rounded text-muted-foreground hover:bg-neutral-200 hover:text-foreground'
-                  aria-label={`Remove ${a.label}`}
-                  onClick={() =>
-                    setAttachments((list) =>
-                      list.filter(
-                        (x) =>
-                          !(x.entityType === a.entityType && x.entityId === a.entityId),
-                      ),
-                    )
-                  }
-                >
-                  <XIcon className='size-3.5' />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <div className='flex items-end gap-1'>
-        <AttachPicker
-          onPick={attach}
-          disabled={attachments.length >= MAX_ATTACHMENTS}
-        />
-        <Textarea
-          ref={ref}
-          rows={1}
-          value={text}
-          maxLength={4000}
-          onChange={(e) => setText(e.target.value)}
-          placeholder='Write a message'
-          aria-label='Message'
-          className='max-h-40 min-h-10 resize-none py-2 text-base sm:text-sm'
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey && !isCoarsePointer()) {
-              e.preventDefault();
-              submit();
-            }
-          }}
-        />
-        <Button
-          type='submit'
-          size='icon'
-          disabled={!canSend}
-          aria-label='Send'
-          className='shrink-0'
-        >
-          <SendHorizontalIcon />
+    <div className='relative w-72 max-w-full space-y-2 rounded-2xl border bg-white p-2'>
+      <MentionPicker input={input} />
+      <Textarea
+        ref={textareaRef}
+        {...input.clipboard}
+        value={input.text}
+        onChange={(e) =>
+          input.update(e.target.value, e.target.selectionStart ?? e.target.value.length)
+        }
+        onSelect={(e) => {
+          const t = e.currentTarget;
+          if (t.selectionStart === t.selectionEnd) input.update(t.value, t.selectionStart);
+        }}
+        onBlur={() => setTimeout(input.close, 150)}
+        maxLength={3000}
+        autoFocus
+        className='min-h-16 text-base sm:text-sm'
+        aria-label='Edit message'
+        onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return;
+          if (input.onPickerKey(e)) return;
+          if (e.key === 'Escape') onDone();
+          if (e.key === 'Enter' && !e.shiftKey && !isCoarsePointer()) {
+            e.preventDefault();
+            save();
+          }
+        }}
+      />
+      <div className='flex justify-end gap-2'>
+        <Button size='sm' variant='ghost' onClick={onDone}>
+          Cancel
+        </Button>
+        <Button size='sm' onClick={save} disabled={edit.isPending}>
+          {edit.isPending && <Loader2 className='animate-spin' />}
+          Save
         </Button>
       </div>
-    </form>
+    </div>
   );
 }

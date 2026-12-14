@@ -17,7 +17,7 @@ export async function GET() {
     const auth = await requireChat(['read']);
     if (!auth.ok) return auth.response;
 
-    const conversations = await loadInbox(auth.me.id);
+    const conversations = await loadInbox(auth.me.id, auth.role);
     return NextResponse.json({ conversations });
   } catch (error) {
     logChatError('load inbox', error);
@@ -78,7 +78,7 @@ export async function POST(request: Request) {
       conversationId = data;
     }
 
-    const conversation = await loadConversation(conversationId, me.id);
+    const conversation = await loadConversation(conversationId, me.id, auth.role);
     return NextResponse.json({ conversation }, { status: 201 });
   } catch (error) {
     logChatError('create conversation', error);

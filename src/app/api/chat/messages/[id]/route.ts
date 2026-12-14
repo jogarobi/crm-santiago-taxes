@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { exceedsLinkLimit } from '@/lib/chat-markup';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import {
   MAX_BODY,
+  canonicalizeBody,
   badRequest,
   chatRpcError,
   loadMessage,
@@ -32,11 +34,39 @@ export async function PATCH(request: Request, { params }: Params) {
 
     const parsed = editSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return badRequest('Invalid message');
+    // Only your own, not-deleted message (checked again, with membership and
+    // the edit window, inside chat_edit_message).
+    const { data: current, error: currentError } = await supabaseAdmin
+      .from('ChatMessages')
+      .select('conversationId, ChatMessageLinks(source)')
+      .eq('id', id)
+      .eq('senderStaffId', auth.me.id)
+      .is('deletedAt', null)
+      .maybeSingle();
+    if (currentError) throw currentError;
+    if (!current) return messageNotFound();
+
+    // Same @ reference checks as sending. Inline links and mentions follow
+    // the new text; attached records stay.
+    const canonical = await canonicalizeBody(
+      parsed.data.body,
+      current.conversationId,
+      auth.role,
+    );
+    if (!canonical.ok) return badRequest(canonical.error);
+    if (!canonical.body.trim()) return badRequest('Message is empty');
+    if (canonical.body.length > MAX_BODY) return badRequest('Message is too long');
+    const attached = current.ChatMessageLinks.filter((link) => link.source === 'attached');
+    if (exceedsLinkLimit(attached.length, canonical.inlineLinks.length)) {
+      return badRequest('Too many linked records in one message');
+    }
 
     const { error } = await supabaseAdmin.rpc('chat_edit_message', {
       p_message_id: id,
       p_staff_id: auth.me.id,
-      p_body: parsed.data.body,
+      p_body: canonical.body,
+      p_inline_links: canonical.inlineLinks.map((l) => ({ ...l })),
+      p_mentions: canonical.mentions,
     });
     if (error) {
       const handled = chatRpcError(error, messageNotFound);

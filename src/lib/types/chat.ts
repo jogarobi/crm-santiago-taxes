@@ -31,6 +31,8 @@ export interface ChatLink extends ChatLinkInput {
   category: string | null;
   /** Appointments: the id used in /appointments/[id] (Square id if any). */
   pageId?: string | null;
+  /** attached: paperclip or Share in chat; inline: an @ reference. */
+  source?: 'attached' | 'inline';
 }
 
 export interface ChatMember {
@@ -64,6 +66,8 @@ export interface ChatLastMessage {
   /** First 200 characters; null when deleted. */
   preview: string | null;
   deleted: boolean;
+  /** The message @mentions me. */
+  mentionsMe: boolean;
 }
 
 export interface ChatConversation {
@@ -78,6 +82,8 @@ export interface ChatConversation {
   muted: boolean;
   lastReadMessageId: number | null;
   unreadCount: number;
+  /** Unread messages that @mention me (counted even when muted). */
+  unreadMentions: number;
   lastMessage: ChatLastMessage | null;
   members: ChatMember[];
 }
@@ -98,4 +104,20 @@ export type ChatRealtimeEvent =
 export interface ChatRealtimePayload {
   conversationId: number;
   messageId?: number;
+}
+
+/** An item offered by the @ picker. */
+export interface ChatReference {
+  type: ChatLinkType;
+  id: number;
+  /** Short label inserted as "@Label". */
+  label: string;
+  /** Kind and context, shown under the label in the picker. */
+  detail: string;
+  /** Date to show with the detail (formatted on the device). */
+  at?: string | null;
+  /** at is a time of day too (appointments). */
+  atHasTime?: boolean;
+  /** Clients and businesses: can be opened to pick one of their records. */
+  drill?: boolean;
 }

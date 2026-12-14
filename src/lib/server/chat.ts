@@ -11,6 +11,7 @@ import {
   type Role,
 } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { completePreview, encodeRef, extractRefs, humanize, parseBody, shortLabel } from '@/lib/chat-markup';
 import type {
   ChatConversation,
   ChatLink,
@@ -23,6 +24,14 @@ import type {
 
 export const MAX_BODY = 4000;
 export const MAX_LINKS = 10;
+/** Union of link lists, without duplicates, in order. */
+export function mergeLinks(...lists: ChatLinkInput[][]): ChatLinkInput[] {
+  const seen = new Map<string, ChatLinkInput>();
+  for (const list of lists) {
+    for (const l of list) seen.set(`${l.entityType}:${l.entityId}`, l);
+  }
+  return [...seen.values()];
+}
 export const MAX_GROUP_TITLE = 100;
 
 export const LINK_TYPES: ChatLinkType[] = [
@@ -228,20 +237,31 @@ type InboxRow = {
   muted: boolean;
   last_read_message_id: number | null;
   unread_count: number;
+  unread_mentions: number;
   last_message_id: number | null;
   last_message_kind: string | null;
   last_message_body: string | null;
   last_message_sender_staff_id: number | null;
   last_message_deleted: boolean | null;
+  last_message_mentions: number[] | null;
 };
 
 /** The caller's conversations, newest activity first. */
-export async function loadInbox(meId: number): Promise<ChatConversation[]> {
+export async function loadInbox(
+  meId: number,
+  role: Role,
+): Promise<ChatConversation[]> {
   const { data, error } = await supabaseAdmin.rpc('chat_inbox', {
     p_staff_id: meId,
   });
   if (error) throw error;
   const rows = (data ?? []) as InboxRow[];
+  // Records referenced in previews, shown with their current title (or
+  // "Unavailable"), never the label the sender typed.
+  const previewLinks = await resolveLinks(
+    rows.flatMap((r) => (r.last_message_body ? extractRefs(r.last_message_body).links : [])),
+    role,
+  );
   const members = await loadMembers(rows.map((r) => r.conversation_id));
 
   // Senders of last messages may have left the conversation.
@@ -277,6 +297,7 @@ export async function loadInbox(meId: number): Promise<ChatConversation[]> {
       muted: r.muted,
       lastReadMessageId: r.last_read_message_id,
       unreadCount: r.unread_count,
+      unreadMentions: r.unread_mentions,
       lastMessage:
         r.last_message_id == null
           ? null
@@ -288,8 +309,13 @@ export async function loadInbox(meId: number): Promise<ChatConversation[]> {
                 r.last_message_sender_staff_id == null
                   ? null
                   : (names.get(r.last_message_sender_staff_id) ?? null),
-              preview: r.last_message_body,
+              // References show as "@Label", trimmed to a preview.
+              preview:
+                r.last_message_body == null
+                  ? null
+                  : humanize(redactBody(completePreview(r.last_message_body), previewLinks)).slice(0, 200),
               deleted: !!r.last_message_deleted,
+              mentionsMe: (r.last_message_mentions ?? []).includes(meId),
             },
       members: list,
     };
@@ -426,7 +452,7 @@ export async function resolveLinks(
 }
 
 export const MESSAGE_SELECT =
-  'id, conversationId, kind, senderStaffId, body, createdAt, editedAt, deletedAt, Staff(firstName, lastName), ChatMessageLinks(entityType, entityId)';
+  'id, conversationId, kind, senderStaffId, body, createdAt, editedAt, deletedAt, Staff(firstName, lastName), ChatMessageLinks(entityType, entityId, source)';
 
 type MessageRow = {
   id: number;
@@ -438,7 +464,9 @@ type MessageRow = {
   editedAt: string | null;
   deletedAt: string | null;
   Staff: { firstName: string; lastName: string } | null;
-  ChatMessageLinks: { entityType: string; entityId: number }[] | null;
+  ChatMessageLinks:
+    | { entityType: string; entityId: number; source?: string }[]
+    | null;
 };
 
 /**
@@ -474,6 +502,7 @@ export async function loadMessagesPage(
     ChatMessageLinks: (r.links ?? []) as {
       entityType: string;
       entityId: number;
+      source?: string;
     }[],
   }));
 }
@@ -486,10 +515,13 @@ export async function mapMessages(
   const allLinks = rows.flatMap((r) =>
     r.deletedAt
       ? []
-      : (r.ChatMessageLinks ?? []).map((l) => ({
-          entityType: l.entityType as ChatLinkType,
-          entityId: l.entityId,
-        })),
+      : [
+          ...(r.ChatMessageLinks ?? []).map((l) => ({
+            entityType: l.entityType as ChatLinkType,
+            entityId: l.entityId,
+          })),
+          ...extractRefs(r.body).links,
+        ],
   );
   const resolved = await resolveLinks(allLinks, role);
 
@@ -502,16 +534,16 @@ export async function mapMessages(
       senderStaffId: r.senderStaffId,
       senderName:
         r.senderStaffId == null ? null : (staffName(r.Staff) ?? 'Former staff'),
-      body: deleted ? '' : r.body,
+      body: deleted ? '' : redactBody(r.body, resolved),
       createdAt: r.createdAt,
       editedAt: r.editedAt,
       deleted,
       links: deleted
         ? []
-        : (r.ChatMessageLinks ?? []).map(
-            (l) =>
-              resolved.get(linkKey(l.entityType as ChatLinkType, l.entityId))!,
-          ),
+        : (r.ChatMessageLinks ?? []).map((l) => ({
+            ...resolved.get(linkKey(l.entityType as ChatLinkType, l.entityId))!,
+            source: l.source === 'inline' ? ('inline' as const) : ('attached' as const),
+          })),
     };
   });
 }
@@ -535,7 +567,86 @@ export async function loadMessage(
 export async function loadConversation(
   conversationId: number,
   meId: number,
+  role: Role,
 ): Promise<ChatConversation | null> {
-  const inbox = await loadInbox(meId);
+  const inbox = await loadInbox(meId, role);
   return inbox.find((c) => c.id === conversationId) ?? null;
+}
+
+// @ references --------------------------------------------------------------
+
+/**
+ * Rewrites record references with the viewer's current titles: "Unavailable"
+ * for records they can't see (or that are gone). People keep the name checked
+ * when the message was sent.
+ */
+export function redactBody(body: string, resolved: Map<string, ChatLink>) {
+  return parseBody(body)
+    .map((seg) => {
+      if (seg.kind === 'text') return seg.text;
+      if (seg.type === 'staff') return encodeRef(seg);
+      const link = resolved.get(linkKey(seg.type, seg.id));
+      const label = link?.available ? shortLabel(link.title) : 'Unavailable';
+      return encodeRef({ ...seg, label });
+    })
+    .join('');
+}
+
+export type CanonicalBody =
+  | {
+      ok: true;
+      body: string;
+      inlineLinks: ChatLinkInput[];
+      mentions: number[];
+    }
+  | { ok: false; error: string };
+
+/**
+ * Checks every @ reference before a message is stored. People must be
+ * current members of the conversation and get their real name; anyone else
+ * becomes plain text. Records must exist and be readable by the sender, and
+ * get their real title. So a reference can never show one name and point to
+ * someone or something else.
+ */
+export async function canonicalizeBody(
+  body: string,
+  conversationId: number,
+  role: Role,
+): Promise<CanonicalBody> {
+  const segments = parseBody(body);
+  if (!segments.some((s) => s.kind === 'ref')) {
+    return { ok: true, body, inlineLinks: [], mentions: [] };
+  }
+
+  const members = await loadMembers([conversationId]);
+  const memberNames = new Map(
+    (members.get(conversationId) ?? []).map((m) => [m.staffId, m.name]),
+  );
+  const { links: inlineLinks } = extractRefs(segments);
+  const resolved = await resolveLinks(inlineLinks, role);
+  if (inlineLinks.some((l) => !resolved.get(linkKey(l.entityType, l.entityId))?.available)) {
+    return { ok: false, error: 'One of the referenced records is unavailable' };
+  }
+
+  const mentions = new Set<number>();
+  const out = segments
+    .map((seg) => {
+      if (seg.kind === 'text') return seg.text;
+      if (seg.type === 'staff') {
+        const name = memberNames.get(seg.id);
+        if (!name) return `@${seg.label}`;
+        mentions.add(seg.id);
+        return encodeRef({ ...seg, label: name });
+      }
+      const link = resolved.get(linkKey(seg.type, seg.id))!;
+      return encodeRef({ ...seg, label: shortLabel(link.title) });
+    })
+    .join('');
+
+  return {
+    ok: true,
+    body: out,
+    inlineLinks,
+    mentions: [...mentions],
+  };
 }

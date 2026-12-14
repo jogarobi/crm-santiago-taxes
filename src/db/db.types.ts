@@ -414,6 +414,7 @@ export type Database = {
           entityType: string;
           id: number;
           messageId: number;
+          source: string;
         };
         ComputedFields: never;
         Insert: {
@@ -421,12 +422,14 @@ export type Database = {
           entityType: string;
           id?: never;
           messageId: number;
+          source?: string;
         };
         Update: {
           entityId?: number;
           entityType?: string;
           id?: never;
           messageId?: number;
+          source?: string;
         };
         Relationships: [
           {
@@ -448,6 +451,7 @@ export type Database = {
           editedAt: string | null;
           id: number;
           kind: string;
+          mentionedStaffIds: number[];
           senderStaffId: number | null;
         };
         ComputedFields: never;
@@ -460,6 +464,7 @@ export type Database = {
           editedAt?: string | null;
           id?: never;
           kind?: string;
+          mentionedStaffIds?: number[];
           senderStaffId?: number | null;
         };
         Update: {
@@ -471,6 +476,7 @@ export type Database = {
           editedAt?: string | null;
           id?: never;
           kind?: string;
+          mentionedStaffIds?: number[];
           senderStaffId?: number | null;
         };
         Relationships: [
@@ -1437,8 +1443,22 @@ export type Database = {
         Returns: undefined;
       };
       chat_edit_message: {
-        Args: { p_body: string; p_message_id: number; p_staff_id: number };
+        Args: {
+          p_body: string;
+          p_inline_links?: Json | null;
+          p_mentions?: number[] | null;
+          p_message_id: number;
+          p_staff_id: number;
+        };
         Returns: undefined;
+      };
+      chat_filter_mentions: {
+        Args: {
+          p_conversation_id: number;
+          p_mentions: number[];
+          p_staff_id: number;
+        };
+        Returns: number[];
       };
       chat_inbox: {
         Args: { p_staff_id: number };
@@ -1451,11 +1471,13 @@ export type Database = {
           last_message_deleted: boolean;
           last_message_id: number;
           last_message_kind: string;
+          last_message_mentions: number[];
           last_message_sender_staff_id: number;
           last_read_message_id: number;
           muted: boolean;
           title: string;
           unread_count: number;
+          unread_mentions: number;
         }[];
       };
       chat_lock_active_staff: {
@@ -1513,6 +1535,7 @@ export type Database = {
           p_client_key?: string | null;
           p_conversation_id: number;
           p_links?: Json;
+          p_mentions?: number[];
           p_staff_id: number;
         };
         Returns: number;

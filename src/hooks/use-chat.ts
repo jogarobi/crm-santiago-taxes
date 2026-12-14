@@ -8,6 +8,7 @@ import type {
   ChatConversation,
   ChatMessage,
   ChatMessagesPage,
+  ChatReference,
 } from '@/lib/types/chat';
 
 export const chatKeys = {
@@ -50,11 +51,12 @@ export function useInbox(options?: { refetchInterval?: number | false }) {
   });
 }
 
-/** Unread messages across conversations that aren't muted. */
+/** Unread messages across conversations (mentions only, when muted). */
 export function useUnreadTotal() {
   const { data } = useInbox();
+  // Muted conversations only count messages that @mention me.
   return (data ?? []).reduce(
-    (sum, c) => (c.muted ? sum : sum + c.unreadCount),
+    (sum, c) => sum + (c.muted ? c.unreadMentions : c.unreadCount),
     0,
   );
 }
@@ -225,5 +227,45 @@ export function useRemoveMember(conversationId: number) {
         queryKey: chatKeys.messages(conversationId),
       });
     },
+  });
+}
+
+export type ChatReferenceKind =
+  | 'all'
+  | 'client'
+  | 'business'
+  | 'task'
+  | 'note'
+  | 'touchpoint'
+  | 'appointment';
+
+export type ChatReferenceQuery =
+  | { q: string; type?: ChatReferenceKind }
+  | { clientId: number }
+  | { businessId: number };
+
+/** Items for the @ picker: a search, or one client's / business's records. */
+export function useChatReferences(query: ChatReferenceQuery | null) {
+  const params = new URLSearchParams();
+  if (query && 'q' in query) {
+    params.set('q', query.q.trim());
+    if (query.type && query.type !== 'all') params.set('type', query.type);
+  }
+  if (query && 'clientId' in query) params.set('clientId', String(query.clientId));
+  if (query && 'businessId' in query) params.set('businessId', String(query.businessId));
+  const key = params.toString();
+  const enabled =
+    query != null && (!('q' in query) || query.q.trim().length >= 2);
+  return useQuery({
+    queryKey: [...chatKeys.all, 'references', key],
+    enabled,
+    staleTime: 30_000,
+    queryFn: async () =>
+      (
+        await json<{ references: ChatReference[] }>(
+          await fetch(`/api/chat/references?${key}`),
+          'Search failed',
+        )
+      ).references,
   });
 }
