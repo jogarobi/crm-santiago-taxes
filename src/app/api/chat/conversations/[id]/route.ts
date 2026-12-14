@@ -4,6 +4,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import {
   MAX_GROUP_TITLE,
   badRequest,
+  chatRpcError,
   getMembership,
   loadConversation,
   notFound,
@@ -64,22 +65,15 @@ export async function PATCH(request: Request, { params }: Params) {
       if (membership.conversation.kind !== 'group') {
         return badRequest('Only groups can be renamed');
       }
-      if (title !== membership.conversation.title) {
-        const { error } = await supabaseAdmin
-          .from('Conversations')
-          .update({ title })
-          .eq('id', id);
-        if (error) throw error;
-        const name = `${me.firstName} ${me.lastName}`.trim();
-        const { error: msgError } = await supabaseAdmin
-          .from('ChatMessages')
-          .insert({
-            conversationId: id,
-            senderStaffId: me.id,
-            kind: 'system',
-            body: `${name} renamed the group to "${title}"`,
-          });
-        if (msgError) throw msgError;
+      const { error } = await supabaseAdmin.rpc('chat_rename_group', {
+        p_conversation_id: id,
+        p_staff_id: me.id,
+        p_title: title,
+      });
+      if (error) {
+        const handled = chatRpcError(error);
+        if (handled) return handled;
+        throw error;
       }
     }
 
@@ -88,7 +82,8 @@ export async function PATCH(request: Request, { params }: Params) {
         .from('ConversationMembers')
         .update({ mutedAt: muted ? new Date().toISOString() : null })
         .eq('conversationId', id)
-        .eq('staffId', me.id);
+        .eq('staffId', me.id)
+        .is('leftAt', null);
       if (error) throw error;
     }
 

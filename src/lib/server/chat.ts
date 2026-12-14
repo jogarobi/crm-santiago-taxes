@@ -80,6 +80,22 @@ export function badRequest(message: string) {
   return NextResponse.json({ error: message }, { status: 400 });
 }
 
+/**
+ * Maps errors raised by the chat_* functions: P0002 (not a member, or not
+ * your message) to 404, 22023 (wrong conversation kind) to 400. Returns null
+ * for anything else, which the caller rethrows.
+ */
+export function chatRpcError(
+  error: { code?: string } | null,
+  notFoundResponse: () => NextResponse = notFound,
+): NextResponse | null {
+  if (error?.code === 'P0002') return notFoundResponse();
+  if (error?.code === '22023') {
+    return badRequest('Not allowed for this conversation');
+  }
+  return null;
+}
+
 export function parseId(value: string): number | null {
   const n = Number(value);
   return Number.isInteger(n) && n > 0 ? n : null;

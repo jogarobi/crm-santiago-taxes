@@ -1412,6 +1412,10 @@ export type Database = {
         };
         Returns: undefined;
       };
+      chat_assert_member: {
+        Args: { p_conversation_id: number; p_staff_id: number };
+        Returns: string;
+      };
       chat_broadcast: {
         Args: {
           p_conversation_id: number;
@@ -1424,6 +1428,14 @@ export type Database = {
       chat_create_group: {
         Args: { p_member_ids: number[]; p_staff_id: number; p_title: string };
         Returns: number;
+      };
+      chat_delete_message: {
+        Args: { p_message_id: number; p_staff_id: number };
+        Returns: undefined;
+      };
+      chat_edit_message: {
+        Args: { p_body: string; p_message_id: number; p_staff_id: number };
+        Returns: undefined;
       };
       chat_inbox: {
         Args: { p_staff_id: number };
@@ -1443,6 +1455,10 @@ export type Database = {
           unread_count: number;
         }[];
       };
+      chat_lock_own_message: {
+        Args: { p_message_id: number; p_staff_id: number };
+        Returns: undefined;
+      };
       chat_open_direct: {
         Args: { p_other_staff_id: number; p_staff_id: number };
         Returns: number;
@@ -1452,6 +1468,14 @@ export type Database = {
           p_conversation_id: number;
           p_member_id: number;
           p_staff_id: number;
+        };
+        Returns: boolean;
+      };
+      chat_rename_group: {
+        Args: {
+          p_conversation_id: number;
+          p_staff_id: number;
+          p_title: string;
         };
         Returns: boolean;
       };

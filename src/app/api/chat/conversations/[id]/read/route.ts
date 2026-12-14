@@ -53,6 +53,7 @@ export async function PUT(request: Request, { params }: Params) {
       .update({ lastReadMessageId: messageId })
       .eq('conversationId', id)
       .eq('staffId', me.id)
+      .is('leftAt', null)
       .or(`lastReadMessageId.is.null,lastReadMessageId.lt.${messageId}`);
     if (error) throw error;
 

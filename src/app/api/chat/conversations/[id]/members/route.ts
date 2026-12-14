@@ -4,6 +4,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import {
   activeStaffIds,
   badRequest,
+  chatRpcError,
   getMembership,
   loadConversation,
   notFound,
@@ -45,7 +46,11 @@ export async function POST(request: Request, { params }: Params) {
       p_staff_id: me.id,
       p_member_ids: ids,
     });
-    if (error) throw error;
+    if (error) {
+      const handled = chatRpcError(error);
+      if (handled) return handled;
+      throw error;
+    }
 
     const conversation = await loadConversation(id, me.id);
     return NextResponse.json({ conversation });

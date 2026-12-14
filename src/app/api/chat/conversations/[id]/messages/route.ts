@@ -5,6 +5,7 @@ import {
   MAX_BODY,
   MESSAGE_SELECT,
   badRequest,
+  chatRpcError,
   getMembership,
   linksSchema,
   loadMessage,
@@ -103,14 +104,21 @@ export async function POST(request: Request, { params }: Params) {
         p_links: links,
       },
     );
-    if (error) throw error;
+    if (error) {
+      const handled = chatRpcError(error);
+      if (handled) return handled;
+      throw error;
+    }
 
-    // Sending marks the conversation read up to this message.
+    // Sending marks the conversation read up to this message. Never moves
+    // the marker backwards when two sends race.
     const { error: readError } = await supabaseAdmin
       .from('ConversationMembers')
       .update({ lastReadMessageId: messageId })
       .eq('conversationId', id)
-      .eq('staffId', me.id);
+      .eq('staffId', me.id)
+      .is('leftAt', null)
+      .or(`lastReadMessageId.is.null,lastReadMessageId.lt.${messageId}`);
     if (readError) throw readError;
 
     const message = await loadMessage(messageId, role);

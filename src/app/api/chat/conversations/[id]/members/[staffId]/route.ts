@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import {
   badRequest,
+  chatRpcError,
   getMembership,
   notFound,
   parseId,
@@ -35,7 +36,11 @@ export async function DELETE(_request: Request, { params }: Params) {
       'chat_remove_member',
       { p_conversation_id: id, p_staff_id: me.id, p_member_id: staffId },
     );
-    if (error) throw error;
+    if (error) {
+      const handled = chatRpcError(error);
+      if (handled) return handled;
+      throw error;
+    }
     if (!removed) {
       return NextResponse.json(
         { error: 'Not a member of this group' },
