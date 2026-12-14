@@ -2,6 +2,7 @@ import { SidebarProvider } from '@/components/ui/sidebar';
 import { QueryProvider } from '@/providers/query-provider';
 import { PointerEventsGuard } from '@/providers/pointer-events-guard';
 import { VersionGuard } from '@/providers/version-guard';
+import { Toaster } from '@/components/ui/sonner';
 
 export default function AllProviders({
   children,
@@ -13,6 +14,7 @@ export default function AllProviders({
       <PointerEventsGuard />
       <VersionGuard />
       <SidebarProvider>{children}</SidebarProvider>
+      <Toaster />
     </QueryProvider>
   );
 }

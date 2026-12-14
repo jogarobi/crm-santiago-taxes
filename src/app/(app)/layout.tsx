@@ -3,6 +3,8 @@ import { AppHeader } from '@/components/AppHeader';
 import { CommandPalette } from '@/components/CommandPalette';
 import { WhatsNewTour } from '@/components/WhatsNew';
 import { requireAuth } from '@/lib/auth-utils';
+import { ChatRealtime } from '@/components/chat/ChatRealtime';
+import { ChatLauncher } from '@/components/chat/ChatLauncher';
 
 export default async function AppLayout({
   children,
@@ -21,6 +23,8 @@ export default async function AppLayout({
 
       <CommandPalette />
       <WhatsNewTour />
+      <ChatRealtime />
+      <ChatLauncher />
     </>
   );
 }
