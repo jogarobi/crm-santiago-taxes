@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { exceedsLinkLimit } from '@/lib/chat-markup';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import {
   MAX_BODY,
-  MAX_TOTAL_LINKS,
   canonicalizeBody,
   badRequest,
   chatRpcError,
@@ -38,7 +38,7 @@ export async function PATCH(request: Request, { params }: Params) {
     // the edit window, inside chat_edit_message).
     const { data: current, error: currentError } = await supabaseAdmin
       .from('ChatMessages')
-      .select('conversationId')
+      .select('conversationId, ChatMessageLinks(source)')
       .eq('id', id)
       .eq('senderStaffId', auth.me.id)
       .is('deletedAt', null)
@@ -56,7 +56,8 @@ export async function PATCH(request: Request, { params }: Params) {
     if (!canonical.ok) return badRequest(canonical.error);
     if (!canonical.body.trim()) return badRequest('Message is empty');
     if (canonical.body.length > MAX_BODY) return badRequest('Message is too long');
-    if (canonical.inlineLinks.length > MAX_TOTAL_LINKS) {
+    const attached = current.ChatMessageLinks.filter((link) => link.source === 'attached');
+    if (exceedsLinkLimit(attached.length, canonical.inlineLinks.length)) {
       return badRequest('Too many linked records in one message');
     }
 

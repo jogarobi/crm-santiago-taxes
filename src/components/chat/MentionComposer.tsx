@@ -23,12 +23,17 @@ import {
   applyTextEdit,
   cleanLabel,
   encodeRanges,
+  encodeSelection,
+  replaceSelection,
+  toEditable,
   type RangeRef,
   type RefType,
 } from '@/lib/chat-markup';
 import type { ChatMember, ChatReference } from '@/lib/types/chat';
 import { cn } from '@/lib/utils';
 import { Avatar, referenceDetail } from './chat-format';
+
+const CHAT_CLIPBOARD = 'application/x-santiago-chat';
 
 const ICONS: Record<RefType, typeof UserIcon> = {
   client: UserIcon,
@@ -139,25 +144,53 @@ export function useMentionInput({
     setDrill(null);
   };
 
+  const replace = (
+    start: number,
+    end: number,
+    inserted: { text: string; refs: RangeRef[] },
+  ) => {
+    const next = replaceSelection(text, refs, start, end, inserted);
+    setText(next.text);
+    setRefs(next.refs);
+    close();
+    requestAnimationFrame(() => {
+      const caret = start + inserted.text.length;
+      ref.current?.focus();
+      ref.current?.setSelectionRange(caret, caret);
+    });
+  };
+
+  // Other apps receive readable text. Chat can also restore the exact IDs,
+  // even when two selections have identical visible names.
+  const copy = (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const { selectionStart: start, selectionEnd: end } = event.currentTarget;
+    const plain = text.slice(start, end);
+    const encoded = encodeSelection(text, refs, start, end);
+    if (plain === encoded) return;
+    event.clipboardData.setData('text/plain', plain);
+    event.clipboardData.setData(CHAT_CLIPBOARD, encoded);
+    event.preventDefault();
+    if (event.type === 'cut') replace(start, end, { text: '', refs: [] });
+  };
+
+  const paste = (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const encoded = event.clipboardData.getData(CHAT_CLIPBOARD);
+    if (!encoded) return;
+    const inserted = toEditable(encoded);
+    const plain = event.clipboardData.getData('text/plain').replace(/\r\n/g, '\n');
+    if (inserted.text !== plain || !inserted.refs.length) return;
+    const { selectionStart: start, selectionEnd: end, maxLength } = event.currentTarget;
+    if (text.length - (end - start) + plain.length > maxLength) return;
+    event.preventDefault();
+    replace(start, end, inserted);
+  };
+
   const insert = (label: string, type: RefType, id: number) => {
     if (!mention) return;
     const clean = cleanLabel(label);
-    const caret = ref.current?.selectionStart ?? text.length;
-    const before = text.slice(0, mention.start);
-    const after = text.slice(caret);
-    const token = `@${clean} `;
-    const value = before + token + after;
-    const start = before.length;
-    setText(value);
-    setRefs([
-      ...applyTextEdit(text, value, refs, start + token.length),
-      { label: clean, type, id, start, end: start + token.length - 1 },
-    ]);
-    close();
-    requestAnimationFrame(() => {
-      const pos = before.length + token.length;
-      ref.current?.focus();
-      ref.current?.setSelectionRange(pos, pos);
+    replace(mention.start, ref.current?.selectionStart ?? text.length, {
+      text: `@${clean} `,
+      refs: [{ label: clean, type, id, start: 0, end: clean.length + 1 }],
     });
   };
 
@@ -236,6 +269,7 @@ export function useMentionInput({
 
   return {
     text,
+    clipboard: { onCopy: copy, onCut: copy, onPaste: paste },
     update,
     open,
     drill,
@@ -458,6 +492,7 @@ export function MentionComposer({
         </Button>
         <Textarea
           ref={el}
+          {...input.clipboard}
           rows={1}
           value={input.text}
           maxLength={3000}
@@ -499,4 +534,3 @@ export function MentionComposer({
     </form>
   );
 }
-

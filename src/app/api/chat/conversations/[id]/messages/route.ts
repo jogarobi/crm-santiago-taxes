@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { exceedsLinkLimit } from '@/lib/chat-markup';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import {
   MAX_BODY,
-  MAX_TOTAL_LINKS,
   canonicalizeBody,
   mergeLinks,
   badRequest,
@@ -86,7 +86,7 @@ export async function POST(request: Request, { params }: Params) {
     const body = canonical.body;
     if (!body && attached.length === 0) return badRequest('Message is empty');
     if (body.length > MAX_BODY) return badRequest('Message is too long');
-    if (attached.length + canonical.inlineLinks.length > MAX_TOTAL_LINKS) {
+    if (exceedsLinkLimit(attached.length, canonical.inlineLinks.length)) {
       return badRequest('Too many linked records in one message');
     }
 

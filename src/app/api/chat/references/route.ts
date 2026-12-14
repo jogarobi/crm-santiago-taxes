@@ -3,8 +3,7 @@ import { checkPermissions } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { badRequest, logChatError, requireChat } from '@/lib/server/chat';
 import type { ChatReference } from '@/lib/types/chat';
-
-const LABEL_MAX = 60;
+import { shortLabel } from '@/lib/chat-markup';
 
 const REFERENCE_KINDS = [
   'all',
@@ -18,11 +17,6 @@ const REFERENCE_KINDS = [
 type ReferenceKind = (typeof REFERENCE_KINDS)[number];
 
 type Can = (r: 'client' | 'business' | 'task' | 'note' | 'appointment') => boolean;
-
-function short(text: string | null | undefined, max = LABEL_MAX) {
-  const t = (text ?? '').replace(/\s+/g, ' ').trim();
-  return t.length > max ? `${t.slice(0, max - 1)}…` : t;
-}
 
 function positiveInt(value: string | null) {
   if (!value) return null;
@@ -97,7 +91,7 @@ async function partyReferences(
     out.push({
       type: 'client',
       id: data.id,
-      label: short(`${data.firstName} ${data.lastName}`),
+      label: shortLabel(`${data.firstName} ${data.lastName}`),
       detail: 'Client',
     });
   } else if (businessId && can('business')) {
@@ -107,7 +101,7 @@ async function partyReferences(
       .eq('id', businessId)
       .maybeSingle();
     if (!data) return [];
-    out.push({ type: 'business', id: data.id, label: short(data.name), detail: 'Business' });
+    out.push({ type: 'business', id: data.id, label: shortLabel(data.name), detail: 'Business' });
   } else {
     return [];
   }
@@ -147,7 +141,7 @@ async function partyReferences(
   if (appointments?.error) throw appointments.error;
 
   for (const t of tasks?.data ?? []) {
-    out.push({ type: 'task', id: t.id, label: short(t.title), detail: 'Open work item' });
+    out.push({ type: 'task', id: t.id, label: shortLabel(t.title), detail: 'Open work item' });
   }
   // Dates go to the device as ISO strings and are formatted there, in the
   // viewer's time zone.
@@ -155,7 +149,7 @@ async function partyReferences(
     out.push({
       type: 'activity',
       id: a.id,
-      label: short(a.title),
+      label: shortLabel(a.title),
       detail: a.category === 'note' ? 'Note' : 'Touchpoint',
       at: a.occurredAt,
     });
@@ -165,7 +159,7 @@ async function partyReferences(
     out.push({
       type: 'appointment',
       id: a.id,
-      label: short(a.service || 'Appointment'),
+      label: shortLabel(a.service || 'Appointment'),
       detail: 'Appointment',
       at: a.startAt,
       atHasTime: true,
@@ -199,9 +193,9 @@ async function searchReferences(
     if (error) throw error;
     for (const r of data ?? []) {
       if (r.kind === 'client' && can('client') && (all || type === 'client')) {
-        out.push({ type: 'client', id: r.id, label: short(r.name), detail: 'Client', drill: true });
+        out.push({ type: 'client', id: r.id, label: shortLabel(r.name), detail: 'Client', drill: true });
       } else if (r.kind === 'business' && can('business') && (all || type === 'business')) {
-        out.push({ type: 'business', id: r.id, label: short(r.name), detail: 'Business', drill: true });
+        out.push({ type: 'business', id: r.id, label: shortLabel(r.name), detail: 'Business', drill: true });
       }
     }
   }
@@ -223,7 +217,7 @@ async function searchReferences(
       out.push({
         type: 'task',
         id: t.id,
-        label: short(t.title),
+        label: shortLabel(t.title),
         detail: t.status === 'done' ? 'Work item · Done' : 'Work item',
       });
     }
@@ -246,7 +240,7 @@ async function searchReferences(
       out.push({
         type: 'activity',
         id: a.id,
-        label: short(a.title),
+        label: shortLabel(a.title),
         detail: [type === 'note' ? 'Note' : 'Touchpoint', party]
           .filter(Boolean)
           .join(' · '),
@@ -270,7 +264,7 @@ async function searchReferences(
       out.push({
         type: 'appointment',
         id: a.id,
-        label: short(a.service || 'Appointment'),
+        label: shortLabel(a.service || 'Appointment'),
         detail: [
           'Appointment',
           a.accountName,

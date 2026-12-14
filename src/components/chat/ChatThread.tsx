@@ -811,6 +811,7 @@ function EditBox({
       <MentionPicker input={input} />
       <Textarea
         ref={textareaRef}
+        {...input.clipboard}
         value={input.text}
         onChange={(e) =>
           input.update(e.target.value, e.target.selectionStart ?? e.target.value.length)

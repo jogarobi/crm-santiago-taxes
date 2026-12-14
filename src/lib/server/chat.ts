@@ -11,7 +11,7 @@ import {
   type Role,
 } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
-import { encodeRef, humanize, parseBody } from '@/lib/chat-markup';
+import { completePreview, encodeRef, extractRefs, humanize, parseBody, shortLabel } from '@/lib/chat-markup';
 import type {
   ChatConversation,
   ChatLink,
@@ -24,9 +24,6 @@ import type {
 
 export const MAX_BODY = 4000;
 export const MAX_LINKS = 10;
-/** Attached plus inline-referenced records in one message. */
-export const MAX_TOTAL_LINKS = 25;
-
 /** Union of link lists, without duplicates, in order. */
 export function mergeLinks(...lists: ChatLinkInput[][]): ChatLinkInput[] {
   const seen = new Map<string, ChatLinkInput>();
@@ -262,7 +259,7 @@ export async function loadInbox(
   // Records referenced in previews, shown with their current title (or
   // "Unavailable"), never the label the sender typed.
   const previewLinks = await resolveLinks(
-    rows.flatMap((r) => (r.last_message_body ? recordRefs(r.last_message_body) : [])),
+    rows.flatMap((r) => (r.last_message_body ? extractRefs(r.last_message_body).links : [])),
     role,
   );
   const members = await loadMembers(rows.map((r) => r.conversation_id));
@@ -316,7 +313,7 @@ export async function loadInbox(
               preview:
                 r.last_message_body == null
                   ? null
-                  : humanize(redactBody(r.last_message_body, previewLinks)).slice(0, 200),
+                  : humanize(redactBody(completePreview(r.last_message_body), previewLinks)).slice(0, 200),
               deleted: !!r.last_message_deleted,
               mentionsMe: (r.last_message_mentions ?? []).includes(meId),
             },
@@ -523,7 +520,7 @@ export async function mapMessages(
             entityType: l.entityType as ChatLinkType,
             entityId: l.entityId,
           })),
-          ...recordRefs(r.body),
+          ...extractRefs(r.body).links,
         ],
   );
   const resolved = await resolveLinks(allLinks, role);
@@ -578,22 +575,6 @@ export async function loadConversation(
 
 // @ references --------------------------------------------------------------
 
-const REF_LABEL_MAX = 60;
-
-function shortLabel(text: string) {
-  const t = text.replace(/\s+/g, ' ').trim();
-  return t.length > REF_LABEL_MAX ? `${t.slice(0, REF_LABEL_MAX - 1)}…` : t;
-}
-
-/** Record references (not people) in a message body. */
-export function recordRefs(body: string): ChatLinkInput[] {
-  return parseBody(body).flatMap((seg) =>
-    seg.kind === 'ref' && seg.type !== 'staff'
-      ? [{ entityType: seg.type, entityId: seg.id }]
-      : [],
-  );
-}
-
 /**
  * Rewrites record references with the viewer's current titles: "Unavailable"
  * for records they can't see (or that are gone). People keep the name checked
@@ -641,7 +622,7 @@ export async function canonicalizeBody(
   const memberNames = new Map(
     (members.get(conversationId) ?? []).map((m) => [m.staffId, m.name]),
   );
-  const inlineLinks = recordRefs(body);
+  const { links: inlineLinks } = extractRefs(segments);
   const resolved = await resolveLinks(inlineLinks, role);
   if (inlineLinks.some((l) => !resolved.get(linkKey(l.entityType, l.entityId))?.available)) {
     return { ok: false, error: 'One of the referenced records is unavailable' };
@@ -665,7 +646,7 @@ export async function canonicalizeBody(
   return {
     ok: true,
     body: out,
-    inlineLinks: mergeLinks(inlineLinks),
+    inlineLinks,
     mentions: [...mentions],
   };
 }
