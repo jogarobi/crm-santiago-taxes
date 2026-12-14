@@ -10,6 +10,8 @@ import {
   parseISO,
 } from 'date-fns';
 import { cn } from '@/lib/utils';
+import { fmtDate, fmtDateTime } from '@/lib/dates';
+import type { ChatReference } from '@/lib/types/chat';
 
 /** Edit window for your own messages (matches the database rule). */
 export const EDIT_WINDOW_MS = 15 * 60 * 1000;
@@ -98,4 +100,10 @@ export function MessageText({ text }: { text: string }) {
       )}
     </span>
   );
+}
+
+/** "Note · Maria Lopez · Dec 3", with the date in the device's time zone. */
+export function referenceDetail(r: ChatReference) {
+  if (!r.at) return r.detail;
+  return `${r.detail} · ${r.atHasTime ? fmtDateTime(r.at) : fmtDate(r.at)}`;
 }

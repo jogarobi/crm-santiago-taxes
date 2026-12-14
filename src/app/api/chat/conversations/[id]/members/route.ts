@@ -53,7 +53,7 @@ export async function POST(request: Request, { params }: Params) {
       throw error;
     }
 
-    const conversation = await loadConversation(id, me.id);
+    const conversation = await loadConversation(id, me.id, auth.role);
     return NextResponse.json({ conversation });
   } catch (error) {
     logChatError('add members', error);

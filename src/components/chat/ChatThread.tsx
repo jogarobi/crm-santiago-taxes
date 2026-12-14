@@ -399,7 +399,15 @@ function MessageList({
                 p.status !== 'failed' && 'opacity-70',
               )}
             >
-              {p.body && <RichText body={p.body} links={[]} mine meId={meId} />}
+              {p.body && (
+                <RichText
+                  body={p.body}
+                  links={[]}
+                  members={conversation.members}
+                  mine
+                  meId={meId}
+                />
+              )}
               {p.links.length > 0 && (
                 <div className={cn('flex flex-wrap gap-1.5', p.body && 'mt-1.5')}>
                   {p.links.map((l) => (
@@ -532,12 +540,14 @@ function MessageBubble({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const del = useDeleteMessage(conversationId);
   const editable = mine && !message.deleted && canStillEdit(message.createdAt);
-  // Records referenced inline aren't repeated as chips.
+  // Attached records show as chips; @ references show in the text.
   const inline = new Set(
     extractRefs(message.body).links.map((l) => `${l.entityType}:${l.entityId}`),
   );
   const chips = message.links.filter(
-    (l) => !inline.has(`${l.entityType}:${l.entityId}`),
+    (l) =>
+      l.source === 'attached' ||
+      (l.source == null && !inline.has(`${l.entityType}:${l.entityId}`)),
   );
 
   return (
@@ -575,6 +585,7 @@ function MessageBubble({
                   <RichText
                     body={message.body}
                     links={message.links}
+                    members={members}
                     mine={mine}
                     meId={meId}
                     onLinkClick={onLinkClick}
@@ -660,22 +671,29 @@ function MessageBubble({
 function RichText({
   body,
   links,
+  members,
   mine,
   meId,
   onLinkClick,
 }: {
   body: string;
   links: ChatLink[];
+  /** Current members: a mention shows as one only for them. */
+  members: ChatConversation['members'];
   mine: boolean;
   meId: number | undefined;
   onLinkClick?: () => void;
 }) {
   const byKey = new Map(links.map((l) => [`${l.entityType}:${l.entityId}`, l]));
+  const names = new Map(members.map((m) => [m.staffId, m.name]));
   return (
     <span className='whitespace-pre-wrap break-words'>
       {parseBody(body).map((seg, i) => {
         if (seg.kind === 'text') return <MessageText key={i} text={seg.text} />;
         if (seg.type === 'staff') {
+          const name = names.get(seg.id);
+          // Not (or no longer) in the conversation: plain text.
+          if (!name) return <span key={i}>@{seg.label}</span>;
           return (
             <span
               key={i}
@@ -685,7 +703,7 @@ function RichText({
                   (mine ? 'bg-white/25' : 'bg-brand-soft text-brand'),
               )}
             >
-              @{seg.label}
+              @{name}
             </span>
           );
         }
@@ -797,12 +815,17 @@ function EditBox({
         onChange={(e) =>
           input.update(e.target.value, e.target.selectionStart ?? e.target.value.length)
         }
+        onSelect={(e) => {
+          const t = e.currentTarget;
+          if (t.selectionStart === t.selectionEnd) input.update(t.value, t.selectionStart);
+        }}
         onBlur={() => setTimeout(input.close, 150)}
         maxLength={3000}
         autoFocus
         className='min-h-16 text-base sm:text-sm'
         aria-label='Edit message'
         onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return;
           if (input.onPickerKey(e)) return;
           if (e.key === 'Escape') onDone();
           if (e.key === 'Enter' && !e.shiftKey && !isCoarsePointer()) {

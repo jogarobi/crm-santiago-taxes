@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import { format, parseISO } from 'date-fns';
 import { checkPermissions } from '@/lib/auth-utils';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { badRequest, logChatError, requireChat } from '@/lib/server/chat';
@@ -150,23 +149,26 @@ async function partyReferences(
   for (const t of tasks?.data ?? []) {
     out.push({ type: 'task', id: t.id, label: short(t.title), detail: 'Open work item' });
   }
+  // Dates go to the device as ISO strings and are formatted there, in the
+  // viewer's time zone.
   for (const a of history?.data ?? []) {
-    const date = format(parseISO(a.occurredAt), 'MMM d');
     out.push({
       type: 'activity',
       id: a.id,
       label: short(a.title),
-      detail: `${a.category === 'note' ? 'Note' : 'Touchpoint'} · ${date}`,
+      detail: a.category === 'note' ? 'Note' : 'Touchpoint',
+      at: a.occurredAt,
     });
   }
   for (const a of appointments?.data ?? []) {
     if (a.status?.toUpperCase().startsWith('CANCEL')) continue;
-    const when = format(parseISO(a.startAt), 'MMM d, h:mm a');
     out.push({
       type: 'appointment',
       id: a.id,
-      label: short(`${a.service || 'Appointment'} · ${format(parseISO(a.startAt), 'MMM d')}`),
-      detail: `Appointment · ${when}`,
+      label: short(a.service || 'Appointment'),
+      detail: 'Appointment',
+      at: a.startAt,
+      atHasTime: true,
     });
   }
   return out;
@@ -245,13 +247,10 @@ async function searchReferences(
         type: 'activity',
         id: a.id,
         label: short(a.title),
-        detail: [
-          type === 'note' ? 'Note' : 'Touchpoint',
-          party,
-          format(parseISO(a.occurredAt), 'MMM d'),
-        ]
+        detail: [type === 'note' ? 'Note' : 'Touchpoint', party]
           .filter(Boolean)
           .join(' · '),
+        at: a.occurredAt,
       });
     }
   }
@@ -271,15 +270,16 @@ async function searchReferences(
       out.push({
         type: 'appointment',
         id: a.id,
-        label: short(`${a.service || 'Appointment'} · ${format(parseISO(a.startAt), 'MMM d')}`),
+        label: short(a.service || 'Appointment'),
         detail: [
           'Appointment',
           a.accountName,
-          format(parseISO(a.startAt), 'MMM d, yyyy h:mm a'),
           a.status?.toUpperCase().startsWith('CANCEL') ? 'Cancelled' : null,
         ]
           .filter(Boolean)
           .join(' · '),
+        at: a.startAt,
+        atHasTime: true,
       });
     }
   }

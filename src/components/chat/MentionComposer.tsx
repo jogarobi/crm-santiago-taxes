@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   AtSignIcon,
   BriefcaseIcon,
@@ -19,10 +19,16 @@ import { AttachPicker, type Attachment } from './AttachPicker';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useChatReferences } from '@/hooks/use-chat';
-import { cleanLabel, fromEditable, type Ref, type RefType } from '@/lib/chat-markup';
+import {
+  applyTextEdit,
+  cleanLabel,
+  encodeRanges,
+  type RangeRef,
+  type RefType,
+} from '@/lib/chat-markup';
 import type { ChatMember, ChatReference } from '@/lib/types/chat';
 import { cn } from '@/lib/utils';
-import { Avatar } from './chat-format';
+import { Avatar, referenceDetail } from './chat-format';
 
 const ICONS: Record<RefType, typeof UserIcon> = {
   client: UserIcon,
@@ -37,12 +43,16 @@ type Option =
   | { kind: 'person'; member: ChatMember }
   | { kind: 'record'; ref: ChatReference };
 
-/** The "@query" being typed right before the caret, if any. */
-function activeMention(text: string, caret: number) {
+/**
+ * The "@query" being typed right before the caret, if any. An @ that starts
+ * a finished reference never reopens the picker.
+ */
+function activeMention(text: string, caret: number, refs: RangeRef[]) {
   const before = text.slice(0, caret);
   const at = before.lastIndexOf('@');
   if (at === -1) return null;
   if (at > 0 && !/\s/.test(before[at - 1])) return null;
+  if (refs.some((r) => r.start <= at && at < r.end)) return null;
   const query = before.slice(at + 1);
   if (query.length > 40 || /\n/.test(query) || /\s{2}/.test(query)) return null;
   return { start: at, query };
@@ -75,10 +85,10 @@ export function useMentionInput({
   members: ChatMember[];
   meId: number | undefined;
   initialText?: string;
-  initialRefs?: Ref[];
+  initialRefs?: RangeRef[];
 }) {
   const [text, setText] = useState(initialText);
-  const [refs, setRefs] = useState<Ref[]>(initialRefs);
+  const [refs, setRefs] = useState<RangeRef[]>(initialRefs);
   const [mention, setMention] = useState<{ start: number; query: string } | null>(null);
   const [drill, setDrill] = useState<ChatReference | null>(null);
   const [active, setActive] = useState(0);
@@ -112,10 +122,15 @@ export function useMentionInput({
   const open = mention != null;
 
   const update = (value: string, caret: number) => {
+    const nextRefs = applyTextEdit(text, value, refs, caret);
     setText(value);
-    const next = activeMention(value, caret);
+    setRefs(nextRefs);
+    const next = activeMention(value, caret, nextRefs);
+    // Unchanged query (e.g. the caret moved): keep the list as it is.
+    if (next?.start === mention?.start && next?.query === mention?.query) return;
     setMention(next);
-    if (!next) setDrill(null);
+    // A new query leaves any opened client or business.
+    setDrill(null);
     setActive(0);
   };
 
@@ -132,8 +147,12 @@ export function useMentionInput({
     const after = text.slice(caret);
     const token = `@${clean} `;
     const value = before + token + after;
+    const start = before.length;
     setText(value);
-    setRefs((list) => [...list, { label: clean, type, id }]);
+    setRefs([
+      ...applyTextEdit(text, value, refs, start + token.length),
+      { label: clean, type, id, start, end: start + token.length - 1 },
+    ]);
     close();
     requestAnimationFrame(() => {
       const pos = before.length + token.length;
@@ -167,13 +186,24 @@ export function useMentionInput({
     });
   };
 
-  /** Handles picker keys; returns true when the key was used. */
+  const loading = search.isFetching && records.length === 0;
+
+  /**
+   * Handles keys while the picker is open; returns true when the key was
+   * used. Enter never sends while the picker is open (it picks, or closes the
+   * empty list); Shift+Enter still adds a line.
+   */
   const onPickerKey = (e: React.KeyboardEvent) => {
     if (!open) return false;
     if (e.key === 'Escape') {
       e.preventDefault();
       if (drill) setDrill(null);
       else close();
+      return true;
+    }
+    if (e.key === 'Enter' && !e.shiftKey && options.length === 0) {
+      e.preventDefault();
+      if (!loading) close();
       return true;
     }
     if (options.length === 0) return false;
@@ -187,7 +217,7 @@ export function useMentionInput({
       setActive((i) => (i - 1 + options.length) % options.length);
       return true;
     }
-    if (e.key === 'Enter' || e.key === 'Tab') {
+    if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') {
       e.preventDefault();
       choose(options[Math.min(active, options.length - 1)]);
       return true;
@@ -196,7 +226,7 @@ export function useMentionInput({
   };
 
   /** The text with references encoded, ready to send. */
-  const encoded = () => fromEditable(text, refs);
+  const encoded = () => encodeRanges(text, refs);
 
   const reset = () => {
     setText('');
@@ -214,7 +244,7 @@ export function useMentionInput({
     options,
     active,
     setActive,
-    loading: search.isFetching && records.length === 0,
+    loading,
     choose,
     close,
     startMention,
@@ -228,8 +258,18 @@ export type MentionInput = ReturnType<typeof useMentionInput>;
 
 /** The list of @ suggestions, shown above the text box. */
 export function MentionPicker({ input }: { input: MentionInput }) {
-  if (!input.open) return null;
-  const { options, active, drill, query, loading } = input;
+  const listId = useId();
+  const { options, active, drill, query, loading, open } = input;
+
+  // Keep the highlighted option in view while using the arrow keys.
+  useEffect(() => {
+    if (!open) return;
+    document
+      .getElementById(`${listId}-${active}`)
+      ?.scrollIntoView({ block: 'nearest' });
+  }, [open, active, listId]);
+
+  if (!open) return null;
   const hint = drill
     ? null
     : query.length < 2
@@ -238,7 +278,7 @@ export function MentionPicker({ input }: { input: MentionInput }) {
 
   return (
     <div
-      className='absolute inset-x-2 bottom-full z-10 mb-1 max-h-72 overflow-y-auto rounded-lg border bg-white p-1 shadow-lg'
+      className='absolute inset-x-2 bottom-full z-10 mb-1 max-h-[min(18rem,40dvh)] overflow-y-auto overscroll-contain rounded-lg border bg-white p-1 shadow-lg'
       role='listbox'
       aria-label='Suggestions'
       onMouseDown={(e) => e.preventDefault()}
@@ -262,6 +302,7 @@ export function MentionPicker({ input }: { input: MentionInput }) {
           return (
             <button
               key={`p${o.member.staffId}`}
+              id={`${listId}-${i}`}
               type='button'
               role='option'
               aria-selected={isActive}
@@ -279,6 +320,7 @@ export function MentionPicker({ input }: { input: MentionInput }) {
         return (
           <button
             key={`${o.ref.type}${o.ref.id}`}
+            id={`${listId}-${i}`}
             type='button'
             role='option'
             aria-selected={isActive}
@@ -290,7 +332,7 @@ export function MentionPicker({ input }: { input: MentionInput }) {
             <span className='min-w-0 flex-1'>
               <span className='block truncate'>{o.ref.label}</span>
               <span className='block truncate text-xs text-muted-foreground'>
-                {o.ref.detail}
+                {referenceDetail(o.ref)}
               </span>
             </span>
             {o.ref.drill && !drill && (
@@ -435,6 +477,8 @@ export function MentionComposer({
           aria-expanded={input.open}
           className='max-h-40 min-h-10 resize-none py-2 text-base sm:text-sm'
           onKeyDown={(e) => {
+            // Never act on keys that finish an IME composition.
+            if (e.nativeEvent.isComposing) return;
             if (input.onPickerKey(e)) return;
             if (e.key === 'Enter' && !e.shiftKey && !isCoarsePointer()) {
               e.preventDefault();
@@ -455,3 +499,4 @@ export function MentionComposer({
     </form>
   );
 }
+

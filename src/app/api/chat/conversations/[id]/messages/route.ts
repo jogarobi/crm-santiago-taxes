@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { supabaseAdmin } from '@/lib/supabase/admin';
-import { extractRefs } from '@/lib/chat-markup';
 import {
   MAX_BODY,
   MAX_TOTAL_LINKS,
+  canonicalizeBody,
   mergeLinks,
   badRequest,
   chatRpcError,
@@ -78,23 +78,29 @@ export async function POST(request: Request, { params }: Params) {
 
     const parsed = sendSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return badRequest('Invalid message');
-    const body = parsed.data.body.trim();
-    // Records referenced inline (@[Label](type:id)) are linked too; people
-    // referenced inline are mentions.
-    const inline = extractRefs(body);
-    const links = mergeLinks(parsed.data.links, inline.links);
-    if (!body && links.length === 0) return badRequest('Message is empty');
-    if (links.length > MAX_TOTAL_LINKS) {
+    const attached = mergeLinks(parsed.data.links);
+    // @ references: people must be members (they become mentions), records
+    // must be readable; both get their real names.
+    const canonical = await canonicalizeBody(parsed.data.body.trim(), id, role);
+    if (!canonical.ok) return badRequest(canonical.error);
+    const body = canonical.body;
+    if (!body && attached.length === 0) return badRequest('Message is empty');
+    if (body.length > MAX_BODY) return badRequest('Message is too long');
+    if (attached.length + canonical.inlineLinks.length > MAX_TOTAL_LINKS) {
       return badRequest('Too many linked records in one message');
     }
 
-    // Only link records that exist and the sender can read.
-    if (links.length > 0) {
-      const resolved = await resolveLinks(links, role);
+    // Only attach records that exist and the sender can read.
+    if (attached.length > 0) {
+      const resolved = await resolveLinks(attached, role);
       if ([...resolved.values()].some((l) => !l.available)) {
         return badRequest('One of the linked records is unavailable');
       }
     }
+    const links = [
+      ...attached.map((l) => ({ ...l, source: 'attached' })),
+      ...canonical.inlineLinks.map((l) => ({ ...l, source: 'inline' })),
+    ];
 
     const { data: messageId, error } = await supabaseAdmin.rpc(
       'chat_send_message',
@@ -102,9 +108,9 @@ export async function POST(request: Request, { params }: Params) {
         p_conversation_id: id,
         p_staff_id: me.id,
         p_body: body,
-        p_links: links.map((l) => ({ ...l })),
+        p_links: links,
         p_client_key: parsed.data.clientKey ?? null,
-        p_mentions: inline.mentions,
+        p_mentions: canonical.mentions,
       },
     );
     if (error) {

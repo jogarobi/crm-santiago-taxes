@@ -23,6 +23,7 @@ import {
 import { useChatReferences, type ChatReferenceKind } from '@/hooks/use-chat';
 import type { ChatLinkInput, ChatReference } from '@/lib/types/chat';
 import { cn } from '@/lib/utils';
+import { referenceDetail } from './chat-format';
 
 export type Attachment = ChatLinkInput & { label: string };
 
@@ -31,8 +32,8 @@ const KINDS: { id: ChatReferenceKind; label: string; placeholder: string }[] = [
   { id: 'client', label: 'Clients', placeholder: 'Search clients' },
   { id: 'business', label: 'Businesses', placeholder: 'Search businesses' },
   { id: 'task', label: 'Work items', placeholder: 'Search work item titles' },
-  { id: 'note', label: 'Notes', placeholder: 'Search note text' },
-  { id: 'touchpoint', label: 'Touchpoints', placeholder: 'Search touchpoints' },
+  { id: 'note', label: 'Notes', placeholder: 'Search notes (their first line)' },
+  { id: 'touchpoint', label: 'Touchpoints', placeholder: 'Search touchpoint summaries' },
   { id: 'appointment', label: 'Appointments', placeholder: 'Search service or client' },
 ];
 
@@ -160,7 +161,7 @@ export function AttachPicker({
           </>
         )}
 
-        <div className='mt-2 max-h-64 overflow-y-auto'>
+        <div className='mt-2 max-h-[min(16rem,35dvh)] overflow-y-auto overscroll-contain'>
           {!drill && term.length < 2 ? (
             <p className='px-2 py-3 text-sm text-muted-foreground'>
               Type at least 2 letters.
@@ -191,7 +192,7 @@ export function AttachPicker({
                       <span className='min-w-0 flex-1'>
                         <span className='block truncate'>{r.label}</span>
                         <span className='block truncate text-xs text-muted-foreground'>
-                          {r.detail}
+                          {referenceDetail(r)}
                         </span>
                       </span>
                       {r.drill && !drill && (

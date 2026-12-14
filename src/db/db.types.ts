@@ -414,6 +414,7 @@ export type Database = {
           entityType: string;
           id: number;
           messageId: number;
+          source: string;
         };
         ComputedFields: never;
         Insert: {
@@ -421,12 +422,14 @@ export type Database = {
           entityType: string;
           id?: never;
           messageId: number;
+          source?: string;
         };
         Update: {
           entityId?: number;
           entityType?: string;
           id?: never;
           messageId?: number;
+          source?: string;
         };
         Relationships: [
           {
@@ -1442,11 +1445,20 @@ export type Database = {
       chat_edit_message: {
         Args: {
           p_body: string;
-          p_links?: Json | null;
+          p_inline_links?: Json | null;
+          p_mentions?: number[] | null;
           p_message_id: number;
           p_staff_id: number;
         };
         Returns: undefined;
+      };
+      chat_filter_mentions: {
+        Args: {
+          p_conversation_id: number;
+          p_mentions: number[];
+          p_staff_id: number;
+        };
+        Returns: number[];
       };
       chat_inbox: {
         Args: { p_staff_id: number };

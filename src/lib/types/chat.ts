@@ -31,6 +31,8 @@ export interface ChatLink extends ChatLinkInput {
   category: string | null;
   /** Appointments: the id used in /appointments/[id] (Square id if any). */
   pageId?: string | null;
+  /** attached: paperclip or Share in chat; inline: an @ reference. */
+  source?: 'attached' | 'inline';
 }
 
 export interface ChatMember {
@@ -110,8 +112,12 @@ export interface ChatReference {
   id: number;
   /** Short label inserted as "@Label". */
   label: string;
-  /** Kind and date, shown under the label in the picker. */
+  /** Kind and context, shown under the label in the picker. */
   detail: string;
+  /** Date to show with the detail (formatted on the device). */
+  at?: string | null;
+  /** at is a time of day too (appointments). */
+  atHasTime?: boolean;
   /** Clients and businesses: can be opened to pick one of their records. */
   drill?: boolean;
 }

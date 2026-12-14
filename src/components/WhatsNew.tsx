@@ -132,7 +132,7 @@ const HIGHLIGHTS: Highlight[] = [
     title: 'Mention people and records with @',
     summary: 'Type @ to mention a teammate or point to a client, note or work item.',
     details: [
-      'Type @ and a name to mention someone in the conversation. They get notified, even if they muted it.',
+      'Type @ and a name to mention someone in the conversation. When you send it they’re notified, even if they muted the conversation.',
       'Type @ and a client or business to reference them, or open one to pick their work items, notes, touchpoints or upcoming appointments. Work items can be found by title too.',
       'References show as links in the message: click one to open the record.',
     ],

@@ -69,38 +69,79 @@ export function extractRefs(body: string): {
   return { links: [...links.values()], mentions: [...mentions] };
 }
 
+/** A reference in a plain text box: "@Label" at text[start, end). */
+export type RangeRef = Ref & { start: number; end: number };
+
 /**
  * For editing in a plain text box: the text with "@Label" in place of each
- * reference, plus the references in order.
+ * reference, plus where each one sits.
  */
-export function toEditable(body: string): { text: string; refs: Ref[] } {
-  const refs: Ref[] = [];
+export function toEditable(body: string): { text: string; refs: RangeRef[] } {
+  const refs: RangeRef[] = [];
   let text = '';
   for (const seg of parseBody(body)) {
     if (seg.kind === 'text') text += seg.text;
     else {
-      refs.push({ label: seg.label, type: seg.type, id: seg.id });
-      text += `@${seg.label}`;
+      const token = `@${seg.label}`;
+      refs.push({ label: seg.label, type: seg.type, id: seg.id, start: text.length, end: text.length + token.length });
+      text += token;
     }
   }
   return { text, refs };
 }
 
 /**
- * Turns "@Label" occurrences back into references, in order. A reference
- * whose "@Label" was edited away is dropped (it stays plain text).
+ * Moves references after a text change. A reference the change touches
+ * (typing inside it, or right after it, e.g. "@Ana" to "@Anabel") is
+ * dropped and stays plain text; one before or after the change keeps its
+ * identity, whatever other references share its name.
  */
-export function fromEditable(text: string, refs: Ref[]): string {
-  let out = '';
-  let rest = text;
-  for (const ref of refs) {
-    const token = `@${cleanLabel(ref.label)}`;
-    const at = rest.indexOf(token);
-    if (at === -1) continue;
-    out += rest.slice(0, at) + encodeRef(ref);
-    rest = rest.slice(at + token.length);
+export function applyTextEdit(
+  oldText: string,
+  newText: string,
+  refs: RangeRef[],
+  /** Caret after the change: the edit ends there, which settles ambiguous
+   *  diffs (e.g. deleting the first of two identical references). */
+  caret?: number,
+): RangeRef[] {
+  if (oldText === newText || refs.length === 0) return refs;
+  const max = Math.min(oldText.length, newText.length);
+  let p = 0;
+  while (p < max && oldText[p] === newText[p]) p++;
+  let sfx = 0;
+  const tail = caret == null ? null : newText.slice(caret);
+  if (tail != null && caret! <= newText.length && oldText.endsWith(tail)) {
+    sfx = tail.length;
+    p = Math.min(p, caret!, oldText.length - sfx);
+  } else {
+    while (
+      sfx < max - p &&
+      oldText[oldText.length - 1 - sfx] === newText[newText.length - 1 - sfx]
+    ) {
+      sfx++;
+    }
   }
-  return out + rest;
+  const oldEnd = oldText.length - sfx;
+  const delta = newText.length - oldText.length;
+  return refs.flatMap((r) => {
+    if (r.end < p) return [r];
+    if (r.start >= oldEnd && r.start >= p) {
+      return [{ ...r, start: r.start + delta, end: r.end + delta }];
+    }
+    return [];
+  });
+}
+
+/** The text with each still-intact reference encoded, in document order. */
+export function encodeRanges(text: string, refs: RangeRef[]): string {
+  let out = '';
+  let pos = 0;
+  for (const r of [...refs].sort((a, b) => a.start - b.start)) {
+    if (r.start < pos || text.slice(r.start, r.end) !== `@${r.label}`) continue;
+    out += text.slice(pos, r.start) + encodeRef(r);
+    pos = r.end;
+  }
+  return out + text.slice(pos);
 }
 
 export function isRefType(v: string): v is RefType {
